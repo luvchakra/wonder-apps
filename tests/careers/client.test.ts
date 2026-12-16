@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { baseUrl, CareersError, createClient } from "../../src/lib/careers/wonderjobs";
 import { captureLogs, job, json, KEY, scriptedFetch } from "./helpers";
 
-const BASE = "https://jobs.wonderapps.biz";
+const BASE = "https://works.wonderapps.biz";
 
 test("every call sends the key as a Bearer token to the fixed base URL", async () => {
   const { f, calls } = scriptedFetch([json(200, { site: { name: "x", retentionMonths: 12 }, jobs: [job()] })]);
@@ -16,7 +16,7 @@ test("only https://*.wonderapps.biz may override the base URL", async () => {
   await captureLogs(async () => {
     assert.equal(baseUrl(undefined), BASE);
     assert.equal(baseUrl("https://staging.wonderapps.biz"), "https://staging.wonderapps.biz");
-    for (const bad of ["http://jobs.wonderapps.biz", "https://evil.com", "https://wonderapps.biz.evil.com", "https://x.wonderapps.biz:8443", "https://x.wonderapps.biz/path", "nonsense"])
+    for (const bad of ["http://works.wonderapps.biz", "https://evil.com", "https://wonderapps.biz.evil.com", "https://x.wonderapps.biz:8443", "https://x.wonderapps.biz/path", "nonsense"])
       assert.equal(baseUrl(bad), BASE, bad);
   });
 });
