@@ -2,7 +2,7 @@ import "server-only";
 import { resolveKey } from "./key";
 
 /**
- * The only code that talks to WonderJobs (https://jobs.wonderapps.biz), which runs the careers
+ * The only code that talks to WonderJobs (https://works.wonderapps.biz), which runs the careers
  * pipeline: jobs, applications, emails, decisions and deletion. WonderApps stores no applicant
  * data; it shows the jobs and forwards what an applicant submits.
  *
@@ -11,7 +11,7 @@ import { resolveKey } from "./key";
  * the status code and the time taken.
  */
 
-export const DEFAULT_BASE_URL = "https://jobs.wonderapps.biz";
+export const DEFAULT_BASE_URL = "https://works.wonderapps.biz";
 const TIMEOUT_MS = 8_000;
 const LIST_TTL_MS = 60_000;
 

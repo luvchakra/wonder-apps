@@ -29,7 +29,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 - Startups stand alone: no copy implying a shared platform, chassis, customers or team. The per-product legal security paragraph is deliberate; only the tracker and footer show them together.
 - No internal tech stack in public pages, decks or legal text: no database, framework, cloud, payment or model-vendor names, no test-framework or route/migration counts. Third-party product features (WhatsApp, Alexa, Greenhouse, Okta) are fine. The dashboard is exempt.
 - Outbound links only: "Open the live product" (deep-dive hero), figure sources, the tracker's repo link. Help centres (`<product>/help`) are public; `helpUrl` is data, never rendered.
-- Product `url`/`helpUrl` use custom domains (`home.`, `jobs.`, `creator.`, `ark.`, `id.`, all `.wonderapps.biz`). If one isn't cut over, that is infrastructure: don't revert copy; verify with a request first.
+- Product `url`/`helpUrl` use custom domains (`home.`, `works.` (WonderJobs), `creator.`, `ark.`, `id.`, all `.wonderapps.biz`). If one isn't cut over, that is infrastructure: don't revert copy; verify with a request first.
 - `site.contactEmail` (`connect@wonderapps.biz`) is the one address for every product; only the business name beside it changes. Every `mailto:` goes through `enquiryMailto()` (`src/lib/mailto.ts`).
 - **Never invent traction.** Every number traces to a product's public tracker or live site. Completion percentages are floored: 223 of 224 is 99%.
 - Changes to public numbers or legal text need the founder's review before merge.
