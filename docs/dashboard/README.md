@@ -153,7 +153,7 @@ bound to `$1..$4`, and schema-qualified. Locally, `DASHBOARD_DEMO=1` renders syn
 `/dashboard/development` shows where each app is being built: one card per product (completion,
 what is being worked on, what is next, last update) and one section per product with its own
 progress files rendered in full, collapsible by heading. The files are read live from the
-products' public GitHub repos (`DEV_SOURCES` in `src/lib/dashboard/development.ts`) and cached
+products' GitHub repos (`DEV_SOURCES` in `src/lib/dashboard/development.ts`, through `src/lib/github-source.ts`) and cached
 for five minutes. The numbers (completion, done, left) come only from the latest recorded progress
 snapshot, which the daily progress cron parses from the same file with the same parser as the
 public tracker; completion is floored. Raw HTML in the files is dropped, images are not loaded, and relative links open the file

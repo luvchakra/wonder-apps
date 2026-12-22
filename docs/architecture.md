@@ -38,7 +38,8 @@ src/app/
   appstracker/page.tsx      portfolio engineering tracker (TrackerClient)
   api/contact/route.ts      POST → `src/lib/mailer.ts` (SMTP). Honeypot field, zod validation.
   api/tracker/route.ts      GET → reads the five products' tracker markdown
-                            from raw.githubusercontent.com and returns parsed rows
+                            from GitHub (`src/lib/github-source.ts`; authenticated when
+                            GITHUB_SOURCE_TOKEN is set) and returns parsed rows
   api/cron/progress/route.ts  daily (Vercel Cron) → records today's snapshot of every
                             tracker through record_progress_snapshot (PROGRESS_WRITE_KEY)
 src/lib/tracker-parsers.ts  deterministic markdown-table parsers, one per product;
