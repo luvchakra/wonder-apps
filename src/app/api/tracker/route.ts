@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { TRACKER_SOURCES } from "@/lib/tracker-parsers";
 import type { ProgressRow } from "@/content/progress";
+import { fetchSourceFile } from "@/lib/github-source";
 import { clientIp, limited } from "@/lib/dashboard/request-guards";
 
 export const runtime = "nodejs";
@@ -12,10 +13,7 @@ export type TrackerRefreshResult =
 
 async function fetchOne(slug: string, source: (typeof TRACKER_SOURCES)[string]): Promise<TrackerRefreshResult> {
   try {
-    const res = await fetch(source.raw, { signal: AbortSignal.timeout(8000), cache: "no-store" });
-    if (!res.ok) return { slug, ok: false, error: `GitHub returned ${res.status}` };
-    const md = await res.text();
-    const parsed = source.parse(md);
+    const parsed = source.parse(await fetchSourceFile(source.raw));
     return { slug, ok: true, rows: parsed.rows, lastUpdated: parsed.lastUpdated, currentFocus: parsed.currentFocus };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
@@ -23,7 +21,7 @@ async function fetchOne(slug: string, source: (typeof TRACKER_SOURCES)[string]):
   }
 }
 
-// GET only: this reads five public GitHub files server-side (avoids browser CORS) and
+// GET only: this reads five fixed GitHub files server-side (avoids browser CORS) and
 // never accepts input, so there is nothing here for a caller to inject or abuse.
 export async function GET(req: Request) {
   // Generous: the page calls this on load and on Refresh. A burst far above that is logged and slowed.

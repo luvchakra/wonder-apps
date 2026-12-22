@@ -1,10 +1,11 @@
 import { totalsFor, type PortfolioTotals } from "@/content/progress";
 import { getLatestProgress } from "@/lib/content/load";
+import { fetchSourceFile } from "@/lib/github-source";
 
 /**
  * Development progress per product. Numbers come only from the latest snapshot WonderApps
  * recorded (the daily progress cron); with none recorded the section shows no numbers, never
- * zeros. Each product's own public progress files are still read live from GitHub for reading,
+ * zeros. Each product's own progress files are still read live from GitHub for reading,
  * with a five-minute in-memory cache.
  */
 
@@ -56,9 +57,7 @@ async function fetchText(url: string): Promise<{ ok: true; text: string } | { ok
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < TTL_MS) return { ok: true, text: hit.text };
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000), cache: "no-store" });
-    if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
-    const text = await res.text();
+    const text = await fetchSourceFile(url);
     cache.set(url, { at: Date.now(), text });
     return { ok: true, text };
   } catch (e) {
