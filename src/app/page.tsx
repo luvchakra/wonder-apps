@@ -8,12 +8,13 @@ import { ContactForm } from "@/components/ContactForm";
 import { SectionHeading } from "@/components/ui";
 import { deckFile } from "@/content/decks";
 import { totalsFor } from "@/content/progress";
+import { CountWord, countWord } from "@/content/visibility";
 import { getLatestProgress, getStartups } from "@/lib/content/load";
 
 export default async function Home() {
   const [startups, latest] = await Promise.all([getStartups(), getLatestProgress()]);
   // Floored to the hundred so the copy can never overstate what the trackers show.
-  const shippedFloor = Math.floor(totalsFor([...latest.values()].flatMap((l) => l.rows)).done / 100) * 100;
+  const shippedFloor = Math.floor(totalsFor(startups.flatMap((s) => latest.get(s.slug)?.rows ?? [])).done / 100) * 100;
   const citedFigures = startups.reduce((n, s) => n + s.market.figures.length, 0);
   return (
     <>
@@ -25,7 +26,7 @@ export default async function Home() {
           <Reveal>
             <SectionHeading
               eyebrow="Portfolio at a glance"
-              title={<span id="snapshot-title">Five startups. Pick the market you believe in.</span>}
+              title={<span id="snapshot-title">{CountWord(startups.length)} startups. Pick the market you believe in.</span>}
               lede="Each company is its own opportunity with its own customer, market and business model. Compare them here, then open the deep dive or the deck for the one that fits your thesis."
             />
           </Reveal>
@@ -86,7 +87,7 @@ export default async function Home() {
         <div className="theme-dark bg-bg text-fg">
           <div className="container pt-24 pb-4 text-center sm:pt-32">
             <Reveal>
-              <SectionHeading eyebrow="The portfolio" title="Five startups. Each a complete company." lede="Scroll through each product, then open its deep dive for problem, market, model, moat, execution, roadmap and deck." align="center" />
+              <SectionHeading eyebrow="The portfolio" title={`${CountWord(startups.length)} startups. Each a complete company.`} lede="Scroll through each product, then open its deep dive for problem, market, model, moat, execution, roadmap and deck." align="center" />
             </Reveal>
           </div>
         </div>
@@ -107,7 +108,7 @@ export default async function Home() {
                 WonderApps is built by a solo technical founder who designs each product as a complete specification — architecture decisions, security baseline, module backlogs with acceptance criteria — and then directs coordinated AI coding agents to implement it story by story, with typecheck, lint, tests and tenant-isolation proofs required before anything merges.
               </p>
               <p className="mt-5 leading-relaxed text-fg-muted">
-                The result is unusual leverage: five production deployments and more than {shippedFloor.toLocaleString("en-US")} tracked stories shipped, with every decision and every deviation recorded in the repositories for anyone doing diligence to read. The founder&apos;s operating history and background are shared directly in conversation.
+                The result is unusual leverage: {countWord(startups.length)} production deployments and more than {shippedFloor.toLocaleString("en-US")} tracked stories shipped, with every decision and every deviation recorded in the repositories for anyone doing diligence to read. The founder&apos;s operating history and background are shared directly in conversation.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/contact" className="inline-flex h-11 items-center gap-2 rounded-full bg-fg px-5 font-medium text-bg transition-opacity hover:opacity-85">

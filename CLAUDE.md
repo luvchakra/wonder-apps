@@ -38,6 +38,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 ## Pages and components
 
 - Device frames, screenshots, the way back to `/` (`BackToMain`, `ScrollMemory`) and theme details: `docs/ui.md`. Rules: one phone capture per startup; devices never overlap or get hand-cropped; WonderID shows public pages only; the way back returns to `/` at the scroll position left; dark and light bands use `.theme-dark` and `.theme-light`; colours are CSS variables; motion respects `prefers-reduced-motion`.
+- `HIDDEN_PRODUCTS` in `src/content/visibility.ts` takes a product off the public pages, decks and tracker (its addresses go to `/`); the dashboard keeps it. Empty the list to show everything again.
 - `startups/[slug]` is pre-rendered, so a new product needs a build.
 
 ## Database (Supabase `wonderapps`)

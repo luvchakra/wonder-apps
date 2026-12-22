@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ArrowUpRight, RefreshCw } from "lucide-react";
 import { totalsFor, type ProductProgress } from "@/content/progress";
+import { CountWord, countWord } from "@/content/visibility";
 import type { TrackerRefreshResult } from "@/app/api/tracker/route";
 import { PortfolioStackedBar, StatusBar, StatusLegend } from "./StatusBar";
 import { RingCluster } from "./ProgressRing";
@@ -117,8 +118,8 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
           </Reveal>
 
           <Reveal delay={0.1} className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Products live" value={String(products.length)} note="All five, all free to try today" />
-            <Stat label="Tracked stories" value={String(portfolio.total)} note="Across every backlog, all five products" />
+            <Stat label="Products live" value={String(products.length)} note={`All ${countWord(products.length)}, all free to try today`} />
+            <Stat label="Tracked stories" value={String(portfolio.total)} note={`Across every backlog, all ${countWord(products.length)} products`} />
             <Stat label="Done" value={String(portfolio.done)} note={`${portfolio.partial} in progress · ${portfolio.setAside} set aside`} />
             <Stat label="Active completion" value={`${portfolio.activeCompletionPct}%`} note="Done ÷ (total − set-aside work)" accent="var(--good)" />
           </Reveal>
@@ -135,7 +136,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
       <section className="theme-light section bg-bg text-fg" aria-labelledby="overview">
         <div className="container">
           <Reveal>
-            <SectionHeading eyebrow="High level" title={<span id="overview">Five products, one glance.</span>} lede="Active completion per product: done stories over everything that is still in scope. Outer ring to inner follows the order below." />
+            <SectionHeading eyebrow="High level" title={<span id="overview">{CountWord(products.length)} products, one glance.</span>} lede="Active completion per product: done stories over everything that is still in scope. Outer ring to inner follows the order below." />
           </Reveal>
           <div className="mt-12 grid items-center gap-12 lg:grid-cols-2">
             <Reveal className="flex justify-center">

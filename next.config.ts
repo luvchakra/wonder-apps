@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { hiddenRedirects } from "./src/content/visibility";
 
 // Pages only: /api routes set their own headers (the newsletter preview frames itself with its own CSP).
 // No 'unsafe-eval'; inline scripts stay allowed for Next's hydration payload. No global
@@ -39,7 +40,8 @@ const nextConfig: NextConfig = {
   },
   // WonderAgent was renamed WonderID on 2026-09-26; keep links already shared with investors working.
   async redirects() {
-    return [{ source: "/startups/wonderagent", destination: "/startups/wonderid", permanent: true }];
+    // A hidden product's addresses come first, so they win over the rename.
+    return [...hiddenRedirects(), { source: "/startups/wonderagent", destination: "/startups/wonderid", permanent: true }];
   },
 };
 

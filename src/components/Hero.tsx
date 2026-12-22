@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import type { Startup } from "@/content/types";
+import { CountWord, countWord } from "@/content/visibility";
 import { DevicePair } from "./DevicePair";
 import { Button } from "./ui";
 import { Logo } from "./Logo";
@@ -73,7 +74,7 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
             Ideas for a brighter tomorrow
           </motion.p>
           <h1 id="hero-title" className="display mt-6 text-[clamp(2.75rem,8.5vw,6.75rem)]">
-            {["Five startups.", "Five markets.", "Built for the"].map((line, i) => (
+            {[`${CountWord(startups.length)} startups.`, `${CountWord(startups.length)} markets.`, "Built for the"].map((line, i) => (
               <span key={line} className="block overflow-hidden">
                 <motion.span
                   className="block"
@@ -100,7 +101,7 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
             transition={{ duration: 0.9, ease, delay: 0.6 }}
             className="lede mx-auto mt-7 max-w-2xl text-[clamp(1.0625rem,1.7vw,1.375rem)] text-fg-muted"
           >
-            An investor portfolio of five AI-native startups, each in a different market and each live today. Read the case for
+            An investor portfolio of {countWord(startups.length)} AI-native startups, each in a different market and each live today. Read the case for
             the one that fits your thesis: problem, market with cited sources, model, traction and a downloadable deck.
           </motion.p>
           <motion.div

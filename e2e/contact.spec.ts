@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { isPublic } from "../src/content/visibility";
 
 /**
  * The contact form, end to end. The test server has no mail password (playwright.config.ts), so
@@ -9,7 +10,8 @@ import { expect, test } from "@playwright/test";
 test("a complete message reaches the send step (and is not sent: no mail configured)", async ({ page }) => {
   await page.goto("/contact?interest=wonderagent");
   // The old WonderAgent slug preselects WonderID.
-  await expect(page.getByRole("button", { name: "WonderID", pressed: true })).toBeVisible();
+  if (isPublic("wonderid")) await expect(page.getByRole("button", { name: "WonderID", pressed: true })).toBeVisible();
+  else await expect(page.getByRole("button", { name: "WonderID" })).toHaveCount(0);
 
   await page.getByLabel("Name").fill("E2E Test");
   await page.getByLabel("Email").fill("e2e@example.invalid");

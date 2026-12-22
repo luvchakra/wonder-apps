@@ -4,11 +4,12 @@ import { ContactForm } from "@/components/ContactForm";
 import { EmailCTA } from "@/components/EmailCTA";
 import { Reveal } from "@/components/Reveal";
 import { site } from "@/content/site";
+import { countWord, isPublic, publicCopy } from "@/content/visibility";
 import { getStartups } from "@/lib/content/load";
 
 export const metadata: Metadata = {
   title: "Contact the founder",
-  description: "Investors, partners and design customers: start a conversation about WonderHome, WonderJobs, WonderArk or WonderID.",
+  description: publicCopy("Investors, partners and design customers: start a conversation about WonderHome, WonderJobs, WonderArk or WonderID."),
 };
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ interest?: string }> }) {
@@ -28,11 +29,11 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           <dl className="mt-10 grid gap-5 text-sm">
             <div>
               <dt className="font-semibold">Investors</dt>
-              <dd className="mt-1 text-fg-muted">Early-stage conversations across all five startups, together or individually.</dd>
+              <dd className="mt-1 text-fg-muted">Early-stage conversations across all {countWord(startups.length)} startups, together or individually.</dd>
             </div>
             <div>
               <dt className="font-semibold">Design partners &amp; customers</dt>
-              <dd className="mt-1 text-fg-muted">Families for WonderHome, enterprises governing people, machines and AI agents for WonderID, field-service and distribution businesses for WonderArk, career services for WonderJobs.</dd>
+              <dd className="mt-1 text-fg-muted">Families for WonderHome, {isPublic("wonderid") ? "enterprises governing people, machines and AI agents for WonderID, " : ""}field-service and distribution businesses for WonderArk, career services for WonderJobs.</dd>
             </div>
             <div>
               <dt className="font-semibold">Response time</dt>

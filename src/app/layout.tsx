@@ -6,6 +6,7 @@ import { SiteChrome } from "@/components/SiteChrome";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { Motion } from "@/components/Motion";
+import { publicCopy } from "@/content/visibility";
 import { getSiteCopy, getStartups } from "@/lib/content/load";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
       url: site.url,
       siteName: site.name,
       type: "website",
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${site.name} — five AI-native startups` }],
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${site.name} — ${publicCopy("five AI-native startups")}` }],
     },
     twitter: { card: "summary_large_image", title: site.name, description: copy.description },
     robots: { index: true, follow: true },

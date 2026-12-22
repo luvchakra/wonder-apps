@@ -1,4 +1,4 @@
-import { getStartups } from "@/lib/content/load";
+import { getAllStartups } from "@/lib/content/load";
 import { apps } from "./registry";
 
 export type DashProduct = { slug: string; name: string; oneLiner: string | null };
@@ -8,7 +8,7 @@ export type DashProduct = { slug: string; name: string; oneLiner: string | null 
  * that read fails, so a product then falls back to its slug rather than taking the page down.
  */
 export async function dashProducts(): Promise<DashProduct[]> {
-  const list = await getStartups().catch((e: unknown) => {
+  const list = await getAllStartups().catch((e: unknown) => {
     console.error("[dashboard] product names unavailable:", e instanceof Error ? e.message : e);
     return null;
   });

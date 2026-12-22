@@ -3,6 +3,7 @@ import { z } from "zod";
 import { buildDeck, type Deck } from "@/content/decks";
 import { site } from "@/content/site";
 import { fillTemplate, tractionVars, type ProductProgress, type ProgressRow } from "@/content/progress";
+import { isPublic, publicCopy } from "@/content/visibility";
 import { CONTENT_REVALIDATE, restGet } from "./supabase";
 import {
   DeckCopySchema,
@@ -131,14 +132,14 @@ export const getProductHistory = cache(async (slug: string): Promise<{ snapshot:
 export const getSiteCopy = cache(async (): Promise<SiteCopy> => {
   const [main] = parseAll("site", SiteCopySchema, (await docsOf("site")).filter((d) => d.slug === "main"));
   if (!main) throw new Error("Content site/main is missing.");
-  return main.data;
+  return { ...main.data, description: publicCopy(main.data.description), positioning: publicCopy(main.data.positioning) };
 });
 
 /**
- * The five startups in display order. Live traction items are filled from the product's latest
+ * Every startup in display order, those the public site hides included (the dashboard needs them). Live traction items are filled from the product's latest
  * snapshot; one whose product has no snapshot yet is left out rather than shown as a template.
  */
-export const getStartups = cache(async (): Promise<Startup[]> => {
+export const getAllStartups = cache(async (): Promise<Startup[]> => {
   const [docs, latest] = await Promise.all([docsOf("startup"), getLatestProgress()]);
   return parseAll("startup", StartupSchema, docs).map(({ data: s }) => {
     const rows = latest.get(s.slug)?.rows;
@@ -151,6 +152,9 @@ export const getStartups = cache(async (): Promise<Startup[]> => {
     return { ...s, traction };
   });
 });
+
+/** The startups the public site shows, in display order. */
+export const getStartups = cache(async (): Promise<Startup[]> => (await getAllStartups()).filter((s) => isPublic(s.slug)));
 
 export async function getStartup(slug: string): Promise<Startup | undefined> {
   return (await getStartups()).find((s) => s.slug === slug);
@@ -181,7 +185,7 @@ export const getLegalDocs = cache(async (): Promise<LegalDoc[]> => {
     lastUpdated: copy.lastUpdated,
   };
   const fill = (t: string) =>
-    t.replace(/\{\{(\w+)\}\}/g, (_, k: string) => {
+    publicCopy(t).replace(/\{\{(\w+)\}\}/g, (_, k: string) => {
       if (!(k in vars)) throw new Error(`Unknown placeholder {{${k}}} in legal text`);
       return vars[k];
     });
@@ -210,7 +214,7 @@ export const getTrackerMeta = cache(async (): Promise<{ slug: string; meta: Trac
  */
 export const getTrackerProducts = cache(async (): Promise<ProductProgress[]> => {
   const [metas, latest] = await Promise.all([getTrackerMeta(), getLatestProgress()]);
-  return metas.map(({ slug, meta }) => {
+  return metas.filter(({ slug }) => isPublic(slug)).map(({ slug, meta }) => {
     const l = latest.get(slug);
     if (!l?.rows.length) throw new Error(`No progress snapshot for ${slug}; run the progress recorder first.`);
     return {

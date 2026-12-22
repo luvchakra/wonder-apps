@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { HIDDEN_PRODUCTS, isPublic, PRODUCT_NAMES, PUBLIC_SLUGS } from "../src/content/visibility";
 
 /**
  * Every public page in the sitemap loads, has its heading, throws no script errors and fits a
@@ -33,7 +34,7 @@ test("every page in the sitemap renders with a heading and no script errors", as
 
 test("each deep dive links to its live product and carries its deck", async ({ page }) => {
   const deepDives = (await sitemapPaths(page)).filter((p) => p.startsWith("/startups/"));
-  expect(deepDives).toHaveLength(5);
+  expect(deepDives).toHaveLength(PUBLIC_SLUGS.length);
   for (const path of deepDives) {
     await page.goto(path);
     const live = page.getByRole("link", { name: /open the live product/i }).first();
@@ -47,9 +48,21 @@ test("each deep dive links to its live product and carries its deck", async ({ p
   }
 });
 
-test("the old WonderAgent address goes to WonderID", async ({ page }) => {
+test("the old WonderAgent address goes to WonderID, or home while it is hidden", async ({ page }) => {
   await page.goto("/startups/wonderagent");
-  await expect(page).toHaveURL(/\/startups\/wonderid$/);
+  await expect(page).toHaveURL(isPublic("wonderid") ? /\/startups\/wonderid$/ : /:\d+\/$/);
+});
+
+test("no public page names a hidden product, and its deck file is not served", async ({ page }) => {
+  const paths = await sitemapPaths(page);
+  for (const slug of HIDDEN_PRODUCTS) {
+    for (const path of paths) {
+      const html = await (await page.request.get(path)).text();
+      expect(html.includes(PRODUCT_NAMES[slug]), `${path} names ${PRODUCT_NAMES[slug]}`).toBe(false);
+    }
+    const pdf = await page.request.get(`/decks/${slug}-investor-deck.pdf`, { maxRedirects: 0 });
+    expect(pdf.status()).toBe(307);
+  }
 });
 
 test("every page but the home page offers a way back to it", async ({ page, isMobile }) => {

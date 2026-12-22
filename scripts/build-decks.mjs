@@ -31,6 +31,8 @@ try {
   for (const slug of slugs) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     await page.goto(`${base}/decks/${slug}/print`, { waitUntil: "load" });
+    // A product the public site hides (src/content/visibility.ts) redirects home; keep its committed PDF.
+    if (!page.url().endsWith("/print")) { console.log("skipped (hidden):", slug); await page.close(); continue; }
     const broken = await page.evaluate(() => [...document.querySelectorAll('.deck-print img')].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src));
     if (broken.length) throw new Error(`${slug}: ${broken.length} image(s) did not load: ${broken.slice(0, 3).join(", ")}`);
     const out = `public/decks/${slug}-investor-deck.pdf`;
