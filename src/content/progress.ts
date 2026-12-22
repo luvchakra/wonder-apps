@@ -35,7 +35,6 @@ export type ProductProgress = {
   currentFocus: string;
   lastUpdated: string;
   sourceLabel: string;
-  sourceUrl: string;
   rowLabel: string;
   methodology: string;
   rows: ProgressRow[];

@@ -18,6 +18,12 @@ test("the tracker shows all five products with real completion figures", async (
   for (const c of counts) expect(c, c).not.toMatch(/^0 of/);
 });
 
+test("the tracker names its source files without linking to them", async ({ page }) => {
+  await page.goto("/appstracker");
+  await expect(page.getByText(/^Source: /)).toHaveCount(5);
+  expect(await page.content()).not.toContain("github.com/");
+});
+
 test("the live tracker API parses every product", async ({ request }) => {
   const res = await request.get("/api/tracker");
   expect(res.status()).toBe(200);

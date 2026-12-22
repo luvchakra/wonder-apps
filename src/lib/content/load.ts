@@ -221,7 +221,6 @@ export const getTrackerProducts = cache(async (): Promise<ProductProgress[]> => 
       currentFocus: l.snapshot.current_focus ?? meta.currentFocus,
       lastUpdated: l.snapshot.source_last_updated ?? l.snapshot.captured_on,
       sourceLabel: meta.sourceLabel,
-      sourceUrl: meta.sourceUrl,
       rowLabel: meta.rowLabel,
       methodology: meta.methodology,
       rows: l.rows.map((r) => ({ ...r, ...(r.note ? {} : meta.notes[r.id] ? { note: meta.notes[r.id] } : {}) })),
