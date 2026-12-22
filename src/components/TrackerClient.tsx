@@ -4,7 +4,7 @@ import { scrub } from "@/lib/scrub";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowUpRight, ExternalLink, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, RefreshCw } from "lucide-react";
 import { totalsFor, type ProductProgress } from "@/content/progress";
 import type { TrackerRefreshResult } from "@/app/api/tracker/route";
 import { PortfolioStackedBar, StatusBar, StatusLegend } from "./StatusBar";
@@ -198,7 +198,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
       <section className="theme-dark section bg-bg text-fg" aria-labelledby="detail">
         <div className="container">
           <Reveal>
-            <SectionHeading eyebrow="Low level" title={<span id="detail">Every module and epic, by product.</span>} lede="Read straight from each repository's own tracking document, linked under each table." />
+            <SectionHeading eyebrow="Low level" title={<span id="detail">Every module and epic, by product.</span>} lede="Read straight from each product's own tracking document, named under each table." />
           </Reveal>
 
           <div className="mt-12 space-y-16">
@@ -275,11 +275,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                 </div>
 
                 <p className="mt-4 text-xs text-fg-subtle">
-                  Source:{" "}
-                  <a href={p.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline-offset-2 hover:underline">
-                    {p.sourceLabel} <ExternalLink className="size-3" />
-                  </a>{" "}
-                  · tracker last updated {p.lastUpdated}
+                  Source: {p.sourceLabel} · tracker last updated {p.lastUpdated}
                   {live.fetchedAt && !live.errors[p.slug] ? ` · fetched ${fetchedLabel}` : ""}
                 </p>
               </div>
