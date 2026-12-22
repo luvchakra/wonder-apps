@@ -21,3 +21,13 @@ Reference values and one-off steps. The rules that apply to every change are in 
 1. Set the new `PROGRESS_WRITE_KEY` in Vercel.
 2. In the Supabase SQL editor, store its hash:
    `update private.write_keys set sha256 = extensions.digest('<key>', 'sha256') where name = 'progress';`
+
+## Tracker source token (optional)
+
+`GITHUB_SOURCE_TOKEN` lets the site read the product progress files through GitHub's API. Unset, or
+refused by GitHub, the files are read without signing in.
+
+1. On GitHub, create a fine-grained personal access token: only the five product repositories,
+   repository permission Contents: Read-only, nothing else.
+2. Set it as `GITHUB_SOURCE_TOKEN` in Vercel (Production) and redeploy.
+3. Replace it before it expires. A refused token shows in the logs as `[github-source]`.

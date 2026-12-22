@@ -40,12 +40,12 @@ export function today(timeZone = process.env.DASHBOARD_TIMEZONE || "Asia/Kolkata
 export type RecordResult = { slug: string; ok: true; snapshotId: number | null } | { slug: string; ok: false; error: string };
 
 export async function recordAll(writeKey: string, capturedOn = today()): Promise<RecordResult[]> {
+  // Loaded here, not at the top: it is server-only, and scripts/backfill-progress.ts imports this file.
+  const { fetchSourceFile } = await import("@/lib/github-source");
   return Promise.all(
     Object.entries(TRACKER_SOURCES).map(async ([slug, source]): Promise<RecordResult> => {
       try {
-        const res = await fetch(source.raw, { signal: AbortSignal.timeout(8000), cache: "no-store" });
-        if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
-        const payload = payloadFor(slug, source.parse(await res.text()), capturedOn, "live");
+        const payload = payloadFor(slug, source.parse(await fetchSourceFile(source.raw)), capturedOn, "live");
         const snapshotId = await restRpc<number | null>("record_progress_snapshot", { write_key: writeKey, payload });
         return { slug, ok: true, snapshotId };
       } catch (e) {
