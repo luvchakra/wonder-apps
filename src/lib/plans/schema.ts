@@ -1,0 +1,81 @@
+import { z } from "zod";
+
+/**
+ * The shape of the founder's plan records. The content itself is private and lives only in the
+ * database (migration 0007): never put any of it in this repository, which is public.
+ */
+
+const text = (max: number) => z.string().max(max);
+const date = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
+const status = z.enum(["todo", "doing", "waiting", "done"]);
+const focus = z.enum(["live", "market", ""]);
+const owner = z.enum(["you", "claude", "pro", "both"]);
+const approval = z.enum(["pending", "approved", "declined"]);
+
+const golive = z.object({ safe: date, charge: date, gate: text(500) });
+const gtm = z.object({ who: text(1000), offer: text(1000), channel: text(1000), weekly: text(1000), gate: text(1000), stop: text(1000) });
+
+/** What each collection must hold. Unknown fields are kept, so the import loses nothing. */
+export const COLLECTIONS = {
+  businesses: z.looseObject({ name: text(80), order: z.number(), golive: golive.optional(), gtm: gtm.optional() }),
+  tasks: z.looseObject({ title: text(300), biz: text(40), owner, status, due: date.optional(), how: text(4000).optional(), focus: focus.optional() }),
+  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional() }),
+  decisions: z.looseObject({ q: text(500), why: text(2000).optional(), options: z.array(text(300)), answer: text(300), note: text(4000), order: z.number().optional(), focus: focus.optional() }),
+  drafts: z.looseObject({ title: text(200), subject: text(300), body: text(20_000), status: approval, note: text(4000), order: z.number() }),
+  prices: z.looseObject({ title: text(200), amount: text(100), detail: text(2000), status: approval, note: text(4000), order: z.number() }),
+  documents: z.looseObject({ title: text(200), markdown: text(150_000), order: z.number() }),
+  firms: z.looseObject({ name: text(200), trade: text(80), city: text(80), group: text(40), order: z.number(), mark: z.enum(["", "keep", "skip"]), note: text(2000), website: text(500).optional(), email: text(200).optional(), phone: text(60).optional(), shows: text(1000).optional(), contracts: text(200).optional() }),
+  ready: z.looseObject({ cells: z.array(z.object({ s: text(10), t: text(500) })) }),
+  keys: z.looseObject({ items: z.array(z.object({ n: text(200), g: text(80), s: text(20) })) }),
+  log: z.looseObject({ at: date, text: text(4000) }),
+} as const;
+
+export type Collection = keyof typeof COLLECTIONS;
+export type RecordOf<C extends Collection> = z.infer<(typeof COLLECTIONS)[C]> & { id: string; version: number; updatedAt: string; updatedBy: string };
+export type Plans = { [C in Collection]: RecordOf<C>[] };
+
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
+const base = { id, version: z.number().int().min(1) };
+const some = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape).partial().refine((p) => Object.keys(p).length > 0, "Nothing to change.");
+
+/** The only changes the page can make. Everything else in a record is read-only. */
+export const edit = z.discriminatedUnion("collection", [
+  z.strictObject({ ...base, collection: z.literal("businesses"), patch: some({ golive, gtm }) }),
+  z.strictObject({ ...base, collection: z.literal("tasks"), patch: some({ status, focus, due: date, title: text(300).min(1), how: text(4000) }) }),
+  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000) }) }),
+  z.strictObject({ ...base, collection: z.literal("decisions"), patch: some({ answer: text(300), note: text(4000), focus }) }),
+  z.strictObject({ ...base, collection: z.literal("drafts"), patch: some({ subject: text(300), body: text(20_000).min(1), note: text(4000), status: approval }) }),
+  z.strictObject({ ...base, collection: z.literal("prices"), patch: some({ amount: text(100).min(1), detail: text(2000), note: text(4000), status: approval }) }),
+  z.strictObject({ ...base, collection: z.literal("documents"), patch: some({ title: text(200).min(1), markdown: text(150_000).min(1) }) }),
+  z.strictObject({ ...base, collection: z.literal("firms"), patch: some({ mark: z.enum(["", "keep", "skip"]), note: text(2000) }) }),
+]);
+export type Edit = z.infer<typeof edit>;
+
+export const newTask = z.strictObject({ title: z.string().trim().min(1).max(300), biz: text(40), owner, due: date });
+export type NewTask = z.infer<typeof newTask>;
+
+/** An import file: { records: [{ collection, id, data }] }, each checked against its collection. */
+export function parseImport(input: unknown): { ok: true; records: { collection: Collection; id: string; data: object }[] } | { ok: false; error: string } {
+  const shell = z.object({ records: z.array(z.object({ collection: z.string(), id, data: z.record(z.string(), z.unknown()) })).min(1).max(2000) }).safeParse(input);
+  if (!shell.success) return { ok: false, error: "That isn't a plans file." };
+  const seen = new Set<string>();
+  for (const r of shell.data.records) {
+    const where = `${r.collection}/${r.id}`;
+    if (!Object.hasOwn(COLLECTIONS, r.collection)) return { ok: false, error: `Unknown kind of record: ${where}.` };
+    if (seen.has(where)) return { ok: false, error: `Listed twice: ${where}.` };
+    seen.add(where);
+    const check = COLLECTIONS[r.collection as Collection].safeParse(r.data);
+    if (!check.success) return { ok: false, error: `${where}: ${check.error.issues[0].path.join(".")} is not right.` };
+  }
+  return { ok: true, records: shell.data.records as { collection: Collection; id: string; data: object }[] };
+}
+
+/**
+ * An approval covers the exact words approved. Changing the words without approving them in the
+ * same step puts the record back to waiting.
+ */
+export function withApproval(e: Edit): Edit {
+  if (e.collection === "drafts" && !e.patch.status && (e.patch.subject !== undefined || e.patch.body !== undefined)) return { ...e, patch: { ...e.patch, status: "pending" } };
+  if (e.collection === "prices" && !e.patch.status && (e.patch.amount !== undefined || e.patch.detail !== undefined)) return { ...e, patch: { ...e.patch, status: "pending" } };
+  return e;
+}

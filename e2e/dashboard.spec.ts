@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -29,6 +29,11 @@ test.describe("without a session", () => {
   test("refresh refuses anonymous calls", async ({ request }) => {
     const res = await request.post("/api/dashboard/refresh", { maxRedirects: 0 });
     expect([401, 403, 307], `refresh → ${res.status()}`).toContain(res.status());
+  });
+
+  test("plans can't be changed or loaded anonymously", async ({ request }) => {
+    const res = await request.post("/api/dashboard/plans", { data: { action: "import", file: { records: [] } }, maxRedirects: 0 });
+    expect(res.status()).toBe(401);
   });
 
   test("search engines are told to stay out of the dashboard", async ({ request }) => {
@@ -54,6 +59,23 @@ test.describe("with a session", () => {
   test("a product page shows the empty state too", async ({ page }) => {
     await page.goto("/dashboard/wonderid");
     await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
+  });
+
+  test("every plans page opens and says why there is nothing to show", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "Plans" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/plans$/);
+    for (const name of ["Go live", "Go to market", "Shortlist", "Documents", "Backlog"]) {
+      const tab = page.getByRole("navigation", { name: "Plans" }).getByRole("link", { name });
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
+    }
+  });
+
+  test("a plans change from another site is refused", async ({ request }) => {
+    const res = await request.post("/api/dashboard/plans", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("development shows the portfolio trends", async ({ page }) => {

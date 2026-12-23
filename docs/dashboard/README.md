@@ -11,6 +11,7 @@ build-progress section.
 ```
 /dashboard                 portfolio pulse: totals, signups by product, "needs you", product cards
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
+/dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
 /dashboard/newsletter      preview any period, send a test, send to the list, see the schedule
 ```
 
@@ -121,6 +122,22 @@ What protects it:
 
 Rate limits on sign-in are per serverless instance (a speed bump); the boundary is the signed,
 browser-bound, short-lived link plus the allow-list.
+
+## Plans
+
+`/dashboard/plans` is where the founder reads, edits and approves the business plans. **The content
+is private and this repository is public, so none of it is ever committed**, including in tests,
+seeds and screenshots.
+
+- Records live in `private.plan_records` (migration `0007_plans.sql`), one JSON document per row,
+  read and written only by `src/lib/plans/store.ts` through `public.plan_*` with `PROGRESS_WRITE_KEY`.
+  Shapes and the fields the page may change are in `src/lib/plans/schema.ts`.
+- Every version is kept in `private.plan_revisions` with who and when.
+- A save names the version it was based on; if the record moved on, the page says so and saves nothing.
+- Approvals cover the exact words approved: changing a draft or a price puts it back to waiting.
+  Approving only records the answer. Nothing on these pages sends a message or changes a live price.
+- First load: apply the migration, open the page and choose the plans file. Loading again adds what is
+  missing and updates records nobody has edited; edited ones are never touched.
 
 ## Newsletters
 
