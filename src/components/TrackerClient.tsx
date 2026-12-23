@@ -1,6 +1,5 @@
 "use client";
 
-import { scrub } from "@/lib/scrub";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -50,7 +49,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
             return p;
           }
           // Keep editorial notes from the recorded snapshot where the row still exists.
-          const rows = r.rows.map((row) => ({ ...row, name: scrub(row.name), note: scrub(row.note ?? p.rows.find((x) => x.id === row.id)?.note) }));
+          const rows = r.rows.map((row) => ({ ...row, note: row.note ?? p.rows.find((x) => x.id === row.id)?.note }));
           return { ...p, rows, lastUpdated: r.lastUpdated ?? p.lastUpdated, currentFocus: r.currentFocus ?? p.currentFocus };
         }),
       );
@@ -80,7 +79,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
             <p className="eyebrow text-accent">Portfolio engineering tracker</p>
             <h1 className="display balance mt-4 text-[clamp(2.25rem,6vw,4rem)]">Verifiable, not aspirational.</h1>
             <p className="lede mt-6 text-lg text-fg-muted">
-              Every number is read live from each product&apos;s own public engineering tracker on GitHub — not estimated,
+              Every number is read live from each product&apos;s own engineering tracker — not estimated,
               not rounded up. High level first, then every module and epic underneath, for anyone doing diligence.
             </p>
           </Reveal>
@@ -102,11 +101,11 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                     <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--good)] opacity-60" />
                     <span className="relative inline-flex size-2.5 rounded-full bg-[var(--good)]" />
                   </span>
-                  Live from GitHub · {fetchedLabel}
+                  Live from the trackers · {fetchedLabel}
                 </motion.span>
               ) : live.state === "error" ? (
                 <motion.span key="err" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="inline-flex items-center gap-2 text-sm text-[var(--warn)]">
-                  <AlertTriangle className="size-4" /> Couldn&apos;t reach GitHub — showing the last synced snapshot
+                  <AlertTriangle className="size-4" /> Couldn&apos;t reach the trackers — showing the last synced snapshot
                 </motion.span>
               ) : live.state === "idle" ? (
                 <motion.span key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-fg-subtle">
@@ -275,7 +274,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                 </div>
 
                 <p className="mt-4 text-xs text-fg-subtle">
-                  Source: {p.sourceLabel} · tracker last updated {p.lastUpdated}
+                  Source: the {p.name} engineering tracker · last updated {p.lastUpdated}
                   {live.fetchedAt && !live.errors[p.slug] ? ` · fetched ${fetchedLabel}` : ""}
                 </p>
               </div>

@@ -305,7 +305,7 @@ export function MoatAndTraction({ s }: { s: Startup }) {
           ))}
         </div>
         <Reveal className="mt-24">
-          <SectionHeading eyebrow="Execution to date" title="Verifiable, not aspirational." lede="Pulled from the product's own public engineering trackers. Source code, trackers and live demos are available to serious parties on request." accent={s.accent} />
+          <SectionHeading eyebrow="Execution to date" title="Verifiable, not aspirational." lede="Pulled from the product's own engineering trackers. Trackers and live demos are available to serious parties on request." accent={s.accent} />
         </Reveal>
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {s.traction.map((t, i) => (

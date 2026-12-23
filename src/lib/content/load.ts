@@ -2,6 +2,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { buildDeck, type Deck } from "@/content/decks";
 import { site } from "@/content/site";
+import { scrub } from "@/lib/scrub";
 import { fillTemplate, tractionVars, type ProductProgress, type ProgressRow } from "@/content/progress";
 import { CONTENT_REVALIDATE, restGet } from "./supabase";
 import {
@@ -218,12 +219,14 @@ export const getTrackerProducts = cache(async (): Promise<ProductProgress[]> => 
       name: meta.name,
       accent: meta.accent,
       stage: meta.stage,
-      currentFocus: l.snapshot.current_focus ?? meta.currentFocus,
+      currentFocus: scrub(l.snapshot.current_focus ?? meta.currentFocus),
       lastUpdated: l.snapshot.source_last_updated ?? l.snapshot.captured_on,
-      sourceLabel: meta.sourceLabel,
       rowLabel: meta.rowLabel,
-      methodology: meta.methodology,
-      rows: l.rows.map((r) => ({ ...r, ...(r.note ? {} : meta.notes[r.id] ? { note: meta.notes[r.id] } : {}) })),
+      methodology: scrub(meta.methodology),
+      rows: l.rows.map((r) => {
+        const note = scrub(r.note ?? meta.notes[r.id]);
+        return { ...r, name: scrub(r.name), ...(note ? { note } : {}) };
+      }),
     };
   });
 });

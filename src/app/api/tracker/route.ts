@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { TRACKER_SOURCES } from "@/lib/tracker-parsers";
+import { scrub } from "@/lib/scrub";
 import type { ProgressRow } from "@/content/progress";
 import { fetchSourceFile } from "@/lib/github-source";
 import { clientIp, limited } from "@/lib/dashboard/request-guards";
@@ -14,10 +15,17 @@ export type TrackerRefreshResult =
 async function fetchOne(slug: string, source: (typeof TRACKER_SOURCES)[string]): Promise<TrackerRefreshResult> {
   try {
     const parsed = source.parse(await fetchSourceFile(source.raw));
-    return { slug, ok: true, rows: parsed.rows, lastUpdated: parsed.lastUpdated, currentFocus: parsed.currentFocus };
+    return {
+      slug,
+      ok: true,
+      rows: parsed.rows.map((r) => ({ ...r, name: scrub(r.name), ...(r.note ? { note: scrub(r.note) } : {}) })),
+      lastUpdated: parsed.lastUpdated,
+      currentFocus: parsed.currentFocus ? scrub(parsed.currentFocus) : null,
+    };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { slug, ok: false, error: message.length > 200 ? message.slice(0, 200) : message };
+    // The reason names the file host, so it goes to the log and the page gets a plain sentence.
+    console.warn("[tracker] refresh failed", { slug, reason: err instanceof Error ? err.message : "Unknown error" });
+    return { slug, ok: false, error: "The tracker could not be read just now" };
   }
 }
 

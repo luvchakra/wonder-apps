@@ -320,7 +320,7 @@ function Traction({ s, deck, index, slide }: { s: Startup; deck: Deck; index: nu
   return (
     <Frame s={s} deck={deck} index={index} eyebrow={slide.eyebrow}>
       <H>{slide.title}</H>
-      <p style={{ margin: "18px 0 0", fontSize: 25, color: muted, maxWidth: 1300 }}>Read from the product&apos;s own public engineering tracker and live site. Code, trackers and demos are available to serious parties on request.</p>
+      <p style={{ margin: "18px 0 0", fontSize: 25, color: muted, maxWidth: 1300 }}>Read from the product&apos;s own engineering tracker and live site. Trackers and demos are available to serious parties on request.</p>
       <div style={{ marginTop: 46, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 26 }}>
         {slide.items.map((t) => (
           <div key={t.label} style={{ padding: "32px 32px 30px", background: panel, border: `1px solid ${rule}`, borderRadius: 26, minHeight: 400 }}>
