@@ -5,6 +5,8 @@ import { expect, test } from "@playwright/test";
  * from each product's tracker on GitHub. Never zeros.
  */
 
+/** What no public page may carry. */
+const PRIVATE = /github|luvchakra|supabase|vercel|postgres|playwright|godaddy|\brepositor(y|ies)\b/i;
 const PRODUCTS = ["WonderHome", "WonderJobs", "Wonder Creator", "WonderArk", "WonderID"];
 
 test("the tracker shows all five products with real completion figures", async ({ page }) => {
@@ -18,10 +20,11 @@ test("the tracker shows all five products with real completion figures", async (
   for (const c of counts) expect(c, c).not.toMatch(/^0 of/);
 });
 
-test("the tracker names its source files without linking to them", async ({ page }) => {
+test("the tracker and its API never name the code host, the stack or a person", async ({ page, request }) => {
   await page.goto("/appstracker");
   await expect(page.getByText(/^Source: /)).toHaveCount(5);
-  expect(await page.content()).not.toContain("github.com/");
+  expect(await page.content()).not.toMatch(PRIVATE);
+  expect(await (await request.get("/api/tracker")).text()).not.toMatch(PRIVATE);
 });
 
 test("the live tracker API parses every product", async ({ request }) => {

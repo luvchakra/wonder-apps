@@ -31,6 +31,14 @@ test("every page in the sitemap renders with a heading and no script errors", as
   }
 });
 
+test("no public page or its source names the code host or the stack", async ({ page }) => {
+  for (const path of await sitemapPaths(page)) {
+    const html = await (await page.request.get(path)).text();
+    const hit = html.match(/.{0,40}(github|luvchakra|supabase|vercel|postgres|playwright|godaddy|\brepositor(y|ies)\b).{0,40}/i);
+    expect(hit?.[0], path).toBeUndefined();
+  }
+});
+
 test("each deep dive links to its live product and carries its deck", async ({ page }) => {
   const deepDives = (await sitemapPaths(page)).filter((p) => p.startsWith("/startups/"));
   expect(deepDives).toHaveLength(5);

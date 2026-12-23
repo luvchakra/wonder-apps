@@ -23,7 +23,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           <p className="eyebrow text-accent">Contact</p>
           <h1 className="display balance mt-4 text-[clamp(2.5rem,6vw,4.5rem)]">Let&apos;s talk.</h1>
           <p className="lede mt-6 text-lg text-fg-muted">
-            Every message goes straight to the founder&apos;s inbox — not a CRM, not an SDR. Tell us what you invest in or build, which product caught your eye, and how you&apos;d like to proceed. Decks, trackers, code access and live walkthroughs are available on request.
+            Every message goes straight to the founder&apos;s inbox — not a CRM, not an SDR. Tell us what you invest in or build, which product caught your eye, and how you&apos;d like to proceed. Decks, trackers and live walkthroughs are available on request.
           </p>
           <dl className="mt-10 grid gap-5 text-sm">
             <div>

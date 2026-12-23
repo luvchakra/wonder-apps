@@ -75,7 +75,7 @@ export default async function Home() {
               <Stat label="Cited market figures" value={String(citedFigures)} note="Every one links to its publisher" />
             </Reveal>
             <Reveal delay={0.18}>
-              <Stat label="Public engineering trackers" value={String(startups.length)} note="Progress you can check, story by story" />
+              <Stat label="Engineering trackers" value={String(startups.length)} note="Progress you can check, story by story" />
             </Reveal>
           </div>
         </div>
@@ -99,15 +99,15 @@ export default async function Home() {
       <section id="founder" className="theme-light section bg-bg-soft text-fg" aria-labelledby="founder-title">
         <div className="container grid items-start gap-12 lg:grid-cols-12">
           <Reveal className="lg:col-span-5">
-            <SectionHeading eyebrow="Who's building this" title={<span id="founder-title">Founder-led. Specified in writing, verified in public.</span>} />
+            <SectionHeading eyebrow="Who's building this" title={<span id="founder-title">Founder-led. Specified in writing, checked story by story.</span>} />
           </Reveal>
           <Reveal delay={0.1} className="lg:col-span-7">
             <div className="card p-7 sm:p-10">
               <p className="lede text-lg text-fg-muted">
-                WonderApps is built by a solo technical founder who designs each product as a complete specification — architecture decisions, security baseline, module backlogs with acceptance criteria — and then directs coordinated AI coding agents to implement it story by story, with typecheck, lint, tests and tenant-isolation proofs required before anything merges.
+                WonderApps is led by its founder, who designs each product as a complete specification, with a security baseline and acceptance criteria for every part, and has it built and checked story by story before anything goes live.
               </p>
               <p className="mt-5 leading-relaxed text-fg-muted">
-                The result is unusual leverage: five production deployments and more than {shippedFloor.toLocaleString("en-US")} tracked stories shipped, with every decision and every deviation recorded in the repositories for anyone doing diligence to read. The founder&apos;s operating history and background are shared directly in conversation.
+                The result: five live products and more than {shippedFloor.toLocaleString("en-US")} tracked stories shipped, with progress anyone doing diligence can follow on the tracker page. The founder&apos;s operating history and background are shared directly in conversation.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/contact" className="inline-flex h-11 items-center gap-2 rounded-full bg-fg px-5 font-medium text-bg transition-opacity hover:opacity-85">
@@ -126,7 +126,7 @@ export default async function Home() {
       <section id="contact" className="theme-dark section bg-bg text-fg" aria-labelledby="contact-title">
         <div className="container grid gap-12 lg:grid-cols-12">
           <Reveal className="lg:col-span-5">
-            <SectionHeading eyebrow="Get in touch" title={<span id="contact-title">Interested in one? Or more than one?</span>} lede="Investors, strategic partners and design customers: tell us which product caught your eye. Decks are on each page; engineering trackers, code access and live walkthroughs are available on request." />
+            <SectionHeading eyebrow="Get in touch" title={<span id="contact-title">Interested in one? Or more than one?</span>} lede="Investors, strategic partners and design customers: tell us which product caught your eye. Decks are on each page; engineering trackers and live walkthroughs are available on request." />
             <ul className="mt-10 grid gap-3">
               {startups.map((s) => (
                 <li key={s.slug}>
