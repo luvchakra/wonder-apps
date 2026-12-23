@@ -24,7 +24,7 @@ Vercel builds the site on `main` and fails the deployment if the build breaks; `
 | `public.spec.ts` | Every page in the sitemap: loads, has a heading, no script errors, no sideways scroll (desktop and phone); each deep dive's live-product link and deck PDF; the old WonderAgent address; the Back button |
 | `contact.spec.ts` | The contact form end to end up to sending, server validation (bad email, short message, malformed body), the honeypot |
 | `tracker.spec.ts` | `/appstracker` shows five products with non-zero figures; `/api/tracker` parses every product's live tracker |
-| `dashboard.spec.ts` | Signed out: every dashboard page goes to sign-in, dashboard and cron endpoints refuse anonymous calls, robots.txt excludes the dashboard. Signed in: overview, development trends, a product's trend and "moved" list |
+| `dashboard.spec.ts` | Signed out: every dashboard page goes to sign-in, dashboard and cron endpoints refuse anonymous calls, robots.txt excludes the dashboard. Signed in: overview, development trends, a product's trend and "moved" list, every plans page's empty state, and refusal of cross-site plan changes |
 
 Tests run against a **local production build** (`next build` + `next start`, started by
 `playwright.config.ts`), never against wonderapps.biz. The server they start has:

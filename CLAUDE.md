@@ -44,7 +44,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, visitor data or product users' data. Product KPIs are read live by the dashboard, never copied here.
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, visitor data or product users' data. Product KPIs are read live by the dashboard, never copied here. One exception: the founder's private plans (below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The first snapshot of a day wins.
@@ -72,6 +72,11 @@ Full guide: `docs/dashboard/README.md`.
 - Newsletters (`newsletter.ts`) use the same data. `DASHBOARD_DEMO=1` shows synthetic numbers locally and is ignored in production.
 - `/dashboard/development` reads progress files live from GitHub (`DEV_SOURCES`, `src/lib/dashboard/development.ts`). Its numbers come only from the latest recorded snapshot; none → no numbers.
 - The dashboard's database functions require `PROGRESS_WRITE_KEY`; its table is private because the publishable key is public.
+
+## Plans (/dashboard/plans): private
+
+- The founder's plans, drafts, prices and shortlist live only in `private.plan_records` (migration `0007`), through `src/lib/plans/store.ts`. This repo is public: never commit any of the content, in code, tests, docs or seeds.
+- Edits carry the version they were based on; every version is kept. Approving records an answer; nothing here sends or publishes. Guide: `docs/dashboard/README.md`, Plans.
 
 ## Careers (/careers): run by WonderJobs
 
