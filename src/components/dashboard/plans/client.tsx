@@ -78,19 +78,27 @@ export function useRecord<R extends { id: string; version: number }, K extends k
   return { base, v, busy, note, save, set: (p: Partial<Pick<R, K>>) => setV((old) => ({ ...old, ...p })), changed, dirty: Object.keys(changed).length > 0 };
 }
 
-export function PlanTabs() {
-  const path = usePathname();
-  const tabs = [
+const TABS = {
+  Plans: [
     ["/dashboard/plans", "Go live"],
     ["/dashboard/plans/market", "Go to market"],
     ["/dashboard/plans/shortlist", "Shortlist"],
     ["/dashboard/plans/documents", "Documents"],
     ["/dashboard/plans/backlog", "Backlog"],
-  ];
+  ],
+  Tickets: [
+    ["/dashboard/tickets", "List"],
+    ["/dashboard/tickets/board", "Kanban board"],
+    ["/dashboard/tickets/map", "What blocks what"],
+  ],
+} as const;
+
+export function PlanTabs({ section }: { section: keyof typeof TABS }) {
+  const path = usePathname();
   return (
-    <nav aria-label="Plans" className="flex gap-1.5 overflow-x-auto">
-      {tabs.map(([href, label]) => {
-        const on = href === "/dashboard/plans" ? path === href : path.startsWith(href);
+    <nav aria-label={section} className="flex gap-1.5 overflow-x-auto">
+      {TABS[section].map(([href, label], i) => {
+        const on = i === 0 ? path === href : path.startsWith(href);
         return (
           <Link key={href} href={href} aria-current={on ? "page" : undefined} className="shrink-0 rounded-full px-4 py-2 text-sm" style={{ background: on ? "#fff" : "var(--d-card)", color: on ? "#0c0c0e" : "var(--d-ink-2)" }}>
             {label}

@@ -7,22 +7,24 @@ import { Check, Copy, X } from "lucide-react";
 import { btn, field, fieldStyle, outline, soft, solid, useRecord, useSave } from "@/components/dashboard/plans/client";
 import { IMAGE_TYPES, MAX_IMAGE } from "@/lib/plans/schema";
 import { blockedByThis, blockersOf, openBlockersOf, relatedTo } from "@/lib/plans/ticket-links";
+import { STANDS, standOf } from "@/lib/plans/ticket-summary";
 import { commentsOf, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, severityOf, SORTS, sortTickets, STATUS, ticketNumber, ticketText, TYPE, type Activity, type Sort, type Ticket } from "@/lib/plans/tickets";
 
 type App = { id: string; name: string };
 type Status = keyof typeof STATUS;
 
-const select = "h-10 rounded-xl border px-2 text-sm";
+export const select = "h-10 rounded-xl border px-2 text-sm";
 /* Marks, never text colours: the word beside each dot carries the meaning. */
 const DOT: Record<Status, string> = { todo: "#8c8b84", doing: "#5b9dff", waiting: "#fab219", done: "#0ca30c" };
-const Dot = ({ status }: { status: Status }) => <span className="size-2 shrink-0 rounded-full" style={{ background: DOT[status] }} aria-hidden />;
+export const Dot = ({ status }: { status: Status }) => <span className="size-2 shrink-0 rounded-full" style={{ background: DOT[status] }} aria-hidden />;
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-const options = (o: Record<string, string> | readonly string[]) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
+export const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+export const options = (o: Record<string, string> | readonly string[]) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
-const FILTERS = [["open", "Open"], ["todo", "To do"], ["doing", STATUS.doing], ["waiting", "Waiting"], ["blocked", "Blocked"], ["done", "Done"], ["all", "All"]] as const;
-const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : f === "blocked" ? openBlockersOf(t, all).length > 0 : f === "open" ? t.status !== "done" : t.status === f);
+/* "active" is open without the parked ones. */
+const FILTERS = [["open", "Open"], ["active", "Not parked"], ["todo", STANDS.todo], ["doing", STANDS.doing], ["waiting", STANDS.waiting], ["blocked", "Blocked"], ["parked", STANDS.parked], ["done", STANDS.done], ["all", "All"]] as const;
+const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : f === "blocked" ? openBlockersOf(t, all).length > 0 : f === "open" ? t.status !== "done" : f === "active" ? t.status !== "done" && !t.parked : standOf(t) === f);
 
 /** The list. Filters and order live in the address, so coming back from a ticket keeps them; the search text doesn't, because it can quote a ticket. */
 export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }) {
@@ -131,7 +133,7 @@ const Blocked = ({ t, all }: { t: Ticket; all: Ticket[] }) => {
 };
 
 export const StatusOf = ({ t }: { t: Ticket }) => (
-  <span className="inline-flex items-center gap-2 text-xs"><Dot status={t.status} />{t.parked && t.status !== "done" ? "Parked" : STATUS[t.status]}</span>
+  <span className="inline-flex items-center gap-2 text-xs"><Dot status={t.status} />{STANDS[standOf(t)]}</span>
 );
 
 const BLANK = { title: "", type: "bug", pri: 1, severity: 1, who: "claude", next: "", due: "", fix: "", why: "" };

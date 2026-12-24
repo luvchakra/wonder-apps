@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, Empty } from "@/components/dashboard/parts";
-import { chains, clearFirst, openBlockersOf, type Chain } from "@/lib/plans/ticket-links";
-import { OWNER, priorityOf, ticketNumber, type Ticket } from "@/lib/plans/tickets";
+import { chains, clearFirst, type Chain } from "@/lib/plans/ticket-links";
+import { OWNER, ticketNumber, type Ticket } from "@/lib/plans/tickets";
 import { StatusOf } from "./client";
 
 const soft = { color: "var(--d-ink-3)" };
@@ -47,15 +47,11 @@ function ChainMap({ chain }: { chain: Chain }) {
   );
 }
 
-export function TicketMap({ tickets, apps }: { tickets: Ticket[]; apps: { id: string; name: string }[] }) {
-  const open = tickets.filter((t) => t.status !== "done");
+export function TicketMap({ tickets }: { tickets: Ticket[] }) {
   const maps = chains(tickets);
   const first = clearFirst(tickets);
-  const counts = (l: Ticket[]) => [l.length, l.filter((t) => t.status === "doing").length, l.filter((t) => openBlockersOf(t, tickets).length).length, l.filter((t) => !t.parked && (t.who === "you" || t.who === "both")).length, l.filter((t) => priorityOf(t) === 0).length, l.filter((t) => t.parked).length];
-  const rows = apps.map((a) => ({ ...a, n: counts(open.filter((t) => t.app === a.id)) })).filter((r) => r.n[0]);
   return (
     <>
-      <Link href="/dashboard/tickets" className="text-sm underline underline-offset-2">All tickets</Link>
       <Card title="Clear these first" hint="Nothing blocks these, and others wait on them. The ones holding up the most come first.">
         {first.length ? (
           <ul>
@@ -77,23 +73,6 @@ export function TicketMap({ tickets, apps }: { tickets: Ticket[]; apps: { id: st
           {maps.map((c) => <ChainMap key={c.columns[0][0].id} chain={c} />)}
         </Card>
       ) : null}
-      <Card title="Open tickets by app" hint="A ticket can count in more than one column.">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-left text-sm tabular-nums" style={{ color: "var(--d-ink-2)" }}>
-            <thead>
-              <tr className="text-xs" style={soft}>{["App", "Open", "In progress", "Blocked", "Needs you", "Urgent", "Parked"].map((h) => <th key={h} scope="col" className="py-2 pr-3 font-medium">{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {[...rows, { id: "", name: "All apps", n: counts(open) }].map((r) => (
-                <tr key={r.id} className="border-t" style={{ borderColor: "var(--d-line)", ...(r.id ? {} : { color: "#fff", fontWeight: 500 }) }}>
-                  <th scope="row" className="py-2.5 pr-3 font-medium" style={{ color: "#fff" }}>{r.id ? <Link href={`/dashboard/tickets?app=${r.id}`} className="underline-offset-2 hover:underline">{r.name}</Link> : r.name}</th>
-                  {r.n.map((n, i) => <td key={i} className="py-2.5 pr-3">{n}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </>
   );
 }
