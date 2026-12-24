@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyEdit, chartProblem, clash, forChart, loops, stagesOf, toBars, withDates, withWaits, type Bar, type ChartPlans } from "../../src/lib/plans/chart";
+import { applyEdit, chartProblem, clash, forChart, loops, milestonesOf, stagesOf, standing, toBars, withDates, withWaits, type Bar, type ChartPlans } from "../../src/lib/plans/chart";
 import { edit, newTask, type Edit } from "../../src/lib/plans/schema";
 import { saveEdit } from "../../src/lib/plans/store";
 import { describeChange } from "../../src/lib/plans/tickets";
@@ -93,4 +93,17 @@ test("the server refuses a loop between tasks and saves nothing", async () => {
   } finally {
     globalThis.fetch = orig;
   }
+});
+
+test("items go under the key date that waits for them, else the next one after they end", () => {
+  const p = plans();
+  const t = (id: string, due: string, over = {}) => ({ id, title: id, biz: "app", owner: "you" as const, status: "todo" as const, due, ...meta, ...over });
+  p.tasks = [t("early", "2027-01-05", { status: "done" }), t("mid", "2027-02-05"), t("late", "2027-06-01"), t("linked", "2027-01-06"), t("behind", "2027-01-04")];
+  p.tasks[3] = { ...p.tasks[3], after: ["tasks/behind"] };
+  p.businesses[0] = { ...p.businesses[0], holds: { safe: [], charge: ["tasks/linked"] } };
+  const m = milestonesOf(toBars(p).filter((b) => b.app === "app"));
+  assert.deepEqual(m.map((x) => [x.title, x.items.map((b) => b.id)]), [["Pilot", []], ["Safe for real people", ["early"]], ["Can charge", ["behind", "linked", "mid"]], ["Paid", []], ["After these dates", ["late"]]]);
+  assert.deepEqual(standing(m.flatMap((x) => x.items), "2027-01-05"), { total: 5, done: 1, late: 1 });
+  p.tasks = [t("a", "2027-01-05", { biz: "hub", phase: "clear" }), t("b", "2027-01-06", { biz: "hub", phase: "added" })];
+  assert.deepEqual(milestonesOf(toBars(p).filter((b) => b.app === "hub")).map((x) => x.title), ["Get ready", "Other shared work"]);
 });

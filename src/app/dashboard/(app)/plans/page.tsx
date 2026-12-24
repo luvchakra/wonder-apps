@@ -16,7 +16,7 @@ export default function GoLivePage() {
         const shared = items.filter((i) => i.app === "hub");
         return (
           <>
-            <Card title="Timeline" hint="Drag a bar to move it, or its ends to make it longer or shorter. Click it to rename it, set exact dates or link it. On a phone, tap a bar first, then drag it.">
+            <Card title="Timeline" hint="One line per app: open it for its milestones, and open a milestone for what belongs to it. Drag a bar to move it, or its ends to make it longer or shorter. Click it to rename it, set exact dates or link it. Ctrl+Z undoes a change and Ctrl+Y brings it back. On a phone, tap a bar first, then drag it.">
               <GoLiveChart plans={forChart(plans)} today={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })} />
             </Card>
             <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
