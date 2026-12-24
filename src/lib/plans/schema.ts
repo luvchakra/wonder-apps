@@ -13,7 +13,8 @@ const owner = z.enum(["you", "claude", "pro", "both"]);
 const type = z.enum(["bug", "feature", "task"]);
 const pri = z.number().int().min(0).max(2);
 const severity = z.number().int().min(0).max(2);
-const activity = z.array(z.object({ at: text(40), by: text(200), kind: z.enum(["comment", "change"]), text: text(4000) }));
+const activity = z.array(z.object({ at: text(40), by: text(200), kind: z.enum(["comment", "change"]), text: text(4000), file: z.object({ id: z.uuid(), name: text(120) }).optional() }));
+const links = z.array(z.string().regex(/^[a-z0-9_-]{1,80}$/)).max(30);
 const approval = z.enum(["pending", "approved", "declined"]);
 
 const golive = z.object({ safe: date, charge: date, gate: text(500) });
@@ -23,7 +24,7 @@ const gtm = z.object({ who: text(1000), offer: text(1000), channel: text(1000), 
 export const COLLECTIONS = {
   businesses: z.looseObject({ name: text(80), order: z.number(), golive: golive.optional(), gtm: gtm.optional() }),
   tasks: z.looseObject({ title: text(300), biz: text(40), owner, status, due: date.optional(), how: text(4000).optional(), focus: focus.optional() }),
-  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), area: text(80).optional(), activity: activity.optional() }),
+  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), area: text(80).optional(), blockedBy: links.optional(), related: links.optional(), activity: activity.optional() }),
   decisions: z.looseObject({ q: text(500), why: text(2000).optional(), options: z.array(text(300)), answer: text(300), note: text(4000), order: z.number().optional(), focus: focus.optional() }),
   drafts: z.looseObject({ title: text(200), subject: text(300), body: text(20_000), status: approval, note: text(4000), order: z.number() }),
   prices: z.looseObject({ title: text(200), amount: text(100), detail: text(2000), status: approval, note: text(4000), order: z.number() }),
@@ -46,7 +47,7 @@ const some = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape).partia
 export const edit = z.discriminatedUnion("collection", [
   z.strictObject({ ...base, collection: z.literal("businesses"), patch: some({ golive, gtm }) }),
   z.strictObject({ ...base, collection: z.literal("tasks"), patch: some({ status, focus, due: date, title: text(300).min(1), how: text(4000) }) }),
-  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000), why: text(4000), type, pri, severity, who: owner, next: text(1000), waits: text(300), ask: text(500), parked: z.boolean(), due: date, area: text(80) }) }),
+  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000), why: text(4000), type, pri, severity, who: owner, next: text(1000), waits: text(300), ask: text(500), parked: z.boolean(), due: date, area: text(80), blockedBy: links, related: links }) }),
   z.strictObject({ ...base, collection: z.literal("decisions"), patch: some({ answer: text(300), note: text(4000), focus }) }),
   z.strictObject({ ...base, collection: z.literal("drafts"), patch: some({ subject: text(300), body: text(20_000).min(1), note: text(4000), status: approval }) }),
   z.strictObject({ ...base, collection: z.literal("prices"), patch: some({ amount: text(100).min(1), detail: text(2000), note: text(4000), status: approval }) }),
@@ -60,7 +61,12 @@ export type NewTask = z.infer<typeof newTask>;
 
 export const newTicket = z.strictObject({ title: z.string().trim().min(1).max(300), app: z.string().regex(/^[a-z]{1,30}$/), type, pri, severity, who: owner, next: text(1000), due: date, fix: text(4000), why: text(4000) });
 export type NewTicket = z.infer<typeof newTicket>;
-export const newComment = z.strictObject({ id, text: z.string().trim().min(1).max(4000) });
+/** A screenshot, base64. The page shrinks it first; the limit keeps the request and the database row small. */
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const MAX_IMAGE = 1_400_000;
+const image = z.strictObject({ name: z.string().trim().min(1).max(120), type: z.enum(IMAGE_TYPES), data: z.base64().min(1).max(Math.ceil(MAX_IMAGE / 3) * 4) });
+export type NewImage = z.infer<typeof image>;
+export const newComment = z.strictObject({ id, text: z.string().trim().max(4000), image: image.optional() }).refine((c) => c.text || c.image, "Nothing to add.");
 export type NewComment = z.infer<typeof newComment>;
 
 /** An import file: { records: [{ collection, id, data }] }, each checked against its collection. */

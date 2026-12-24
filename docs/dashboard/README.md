@@ -13,6 +13,7 @@ build-progress section.
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
 /dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
 /dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
+/dashboard/tickets/map     what blocks what, and open tickets by app
 /dashboard/newsletter      preview any period, send a test, send to the list, see the schedule
 ```
 
@@ -165,6 +166,11 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 - `activity` holds the comments and the audit history (`{ at, by, kind: "comment" | "change", text }`), shown
   apart on the ticket. A change entry says what each field was and became. The site adds one on every save and
   refuses a change it can't record; a change made straight in the database must add its own entry.
+- `blockedBy` and `related` hold other tickets' ids (`src/lib/plans/ticket-links.ts`). Only the blocked ticket
+  stores the link, and a done blocker no longer blocks. The site refuses loops and unknown numbers.
+  `/dashboard/tickets/map` ("What blocks what") draws the chains and lists what to clear first.
+- A comment can carry one screenshot (PNG, JPEG or WebP, up to 1.4 MB; the page shrinks larger ones). It is
+  stored in `private.ticket_files` (migration `0009`) and served only to a signed-in admin.
 - **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
 
 ## Connections
