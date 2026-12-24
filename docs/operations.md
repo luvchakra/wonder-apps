@@ -7,7 +7,8 @@ Reference values and one-off steps. The rules that apply to every change are in 
 - Account `kunals-projects-9f64757f` (Hobby, team `team_nGnxn1FrUI78kVpMm12R7FIF`; moved from
   `luvchakras-projects` on 2026-10-15). Project `prj_eAN93HE8LG4URCWU0JlhBQtokWuM`.
 - The deployment cap is shared with WonderHome, which is in the same account.
-- Crons (`vercel.json`, UTC): progress `01:10` daily; dashboard `02:40` daily; newsletter
+- Crons (`vercel.json`, UTC): progress every four hours from `01:10`; dashboard every four
+  hours from `02:40` (one daily entry per run, told apart by `?run=`, because Hobby allows each once a day); newsletter
   weekly `Mon 03:30`; newsletter monthly `1st 03:45`.
 - Schedules (`vercel.json`, India time): ticket email `08:00` and `18:00` daily.
 

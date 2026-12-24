@@ -52,6 +52,8 @@ export type Snapshot = {
   id: number;
   product_slug: string;
   captured_on: string;
+  /** When that day's reading was taken (its last one). */
+  captured_at: string;
   source: "live" | "backfill";
   source_last_updated: string | null;
   current_focus: string | null;
@@ -76,7 +78,7 @@ type SnapshotRowDb = {
   note: string | null;
 };
 
-const SNAPSHOT_COLS = "id,product_slug,captured_on,source,source_last_updated,current_focus,total,done,partial,not_started,set_aside";
+const SNAPSHOT_COLS = "id,product_slug,captured_on,captured_at,source,source_last_updated,current_focus,total,done,partial,not_started,set_aside";
 
 const toRow = (r: SnapshotRowDb): ProgressRow => ({
   id: r.row_id,

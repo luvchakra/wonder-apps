@@ -9,6 +9,8 @@ import { dailySeries, pctOf } from "@/lib/progress/trends";
 import { dashProducts } from "@/lib/dashboard/products";
 import { appColor } from "@/lib/dashboard/colors";
 import { loadDevSection } from "@/lib/dashboard/development";
+import { asOfLabel } from "@/components/dashboard/StoreNotice";
+import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +19,13 @@ export default async function DevelopmentPage() {
   await requireSession();
   const apps = (await dashProducts()).map((s) => ({ slug: s.slug, name: s.name, color: appColor(s.slug) }));
   const [sections, history] = await Promise.all([
-    Promise.all(apps.map((a) => loadDevSection(a.slug))),
+    Promise.all(apps.map((a) => loadDevSection(a.slug, 20_000))),
     getProgressHistory().catch((e: unknown) => {
       console.error("[development] progress history unavailable:", e instanceof Error ? e.message : e);
       return null;
     }),
   ]);
+  const tz = dashboardConfig.timeZone();
   const slugs = apps.map((a) => a.slug);
   const end = today();
   const pct = history ? dailySeries(history, slugs, pctOf, end) : null;
@@ -34,7 +37,7 @@ export default async function DevelopmentPage() {
         <p className="dash-eyebrow">Development</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Where each app is being built.</h1>
         <p className="mt-2 max-w-2xl text-[15px]" style={{ color: "var(--d-ink-2)" }}>
-          Numbers from the snapshot WonderApps records of each product&rsquo;s tracker every day; the progress files are read live. Open an app for its full progress: phases, decisions, what is left, story by story.
+          Read from each product&rsquo;s own tracker every few hours and stored here. Open an app for its full progress: phases, decisions, what is left, story by story.
         </p>
       </header>
       <DevTabs apps={apps} />
@@ -60,7 +63,7 @@ export default async function DevelopmentPage() {
                   </p>
                   <p className="mt-1 text-xs" style={{ color: "#8c8b84" }}>
                     {updatedLabel(s)}
-                    {s.recordedOn ? ` · recorded ${s.recordedOn}` : ""}
+                    {s.readAt ? ` · read ${asOfLabel(s.readAt, tz)}` : ""}
                   </p>
                 </div>
                 <p className="text-3xl font-semibold tabular-nums" style={{ color: "#fff" }}>

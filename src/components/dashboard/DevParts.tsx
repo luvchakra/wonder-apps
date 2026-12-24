@@ -90,5 +90,5 @@ export function DevFacts({ s, limit }: { s: DevSection; limit?: number }) {
 }
 
 export function updatedLabel(s: DevSection) {
-  return s.lastUpdated ? `Updated ${s.lastUpdated}` : "Update date not stated";
+  return s.lastUpdated ? `Its team last updated the tracker on ${s.lastUpdated}` : "The tracker doesn't say when its team last updated it";
 }

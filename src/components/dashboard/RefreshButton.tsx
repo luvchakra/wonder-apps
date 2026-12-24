@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 
-type Result = { ok: boolean; stored?: number; ms?: number; error?: string; products?: { slug: string; status: string }[] };
+type Result = { ok: boolean; stored?: number; ms?: number; error?: string; unread?: number; products?: { slug: string; status: string }[] };
 
 /** Collects every product's numbers now, stores them, then re-renders the page from the stored copy. */
 export function RefreshButton() {
@@ -21,7 +21,7 @@ export function RefreshButton() {
       const r = (await res.json().catch(() => ({ ok: false, error: `Refresh failed (${res.status}).` }))) as Result;
       const missing = (r.products ?? []).filter((p) => p.status === "unreachable" || p.status === "not_configured").length;
       if (r.ok) {
-        setMsg({ ok: true, text: `Collected and stored${r.ms ? ` in ${Math.round(r.ms / 1000)} s` : ""}${missing ? ` · ${missing} product${missing > 1 ? "s" : ""} not reachable` : ""}.` });
+        setMsg({ ok: true, text: `Collected and stored${r.ms ? ` in ${Math.round(r.ms / 1000)} s` : ""}${missing ? ` · ${missing} product${missing > 1 ? "s" : ""} not reachable` : ""}${r.unread ? ` · ${r.unread} build tracker file${r.unread > 1 ? "s" : ""} couldn't be read` : ""}.` });
         startTransition(() => router.refresh());
       } else setMsg({ ok: false, text: r.error ?? `Refresh failed (${res.status}).` });
     } catch {

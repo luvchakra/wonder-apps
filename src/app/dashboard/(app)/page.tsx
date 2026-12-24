@@ -7,7 +7,7 @@ import { dashProducts, namesOf } from "@/lib/dashboard/products";
 import { appColor } from "@/lib/dashboard/colors";
 import { delta, formatValue } from "@/lib/dashboard/format";
 import { loadStored, parseRange, result } from "@/lib/dashboard/load";
-import { asOfLabel, NoStoredData } from "@/components/dashboard/StoreNotice";
+import { asOfLabel, NoStoredData, StaleNotice } from "@/components/dashboard/StoreNotice";
 import { PortfolioHistory } from "@/components/dashboard/History";
 import { readStatHistory } from "@/lib/dashboard/store";
 import { attention, headlineStats, rollup } from "@/lib/dashboard/portfolio";
@@ -47,6 +47,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const roll = rollup(snaps, w);
   const todo = attention(snaps);
   const stamp = `${windowLabel(w)} · as of ${asOfLabel(stored.asOf, w.tz)}`;
+  const asOf = asOfLabel(stored.asOf, w.tz);
   const unplugged = apps.filter((a) => snaps[a.slug]?.status === "not_configured");
 
   return (
@@ -56,11 +57,13 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <p className="dash-eyebrow">Portfolio pulse · {RANGES[key].label.toLowerCase()}</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{greeting(w.tz)}.</h1>
           <p className="mt-2 max-w-xl text-[15px]" style={{ color: "var(--d-ink-2)" }}>
-            {roll.live} of {roll.total} products are reporting. Collected from each product&apos;s own database once a day (or when you press Refresh) and stored here, counts only.
+            {roll.live} of {roll.total} products are reporting. Collected from each product&apos;s own database every few hours (or when you press Refresh) and stored here, counts only.
           </p>
         </div>
         <RangeTabs base="/dashboard" current={key} stamp={stamp} />
       </header>
+
+      {apps.map((a) => (snaps[a.slug] ? <StaleNotice key={a.slug} name={nameOf(a.slug)} snap={snaps[a.slug]} tz={w.tz} /> : null))}
 
       {unplugged.length ? (
         <div className="flex items-start gap-3 rounded-2xl px-4 py-3 text-sm" style={{ background: "rgba(250,178,25,0.09)", color: "#e9cf8a" }}>
@@ -72,10 +75,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       ) : null}
 
       <section aria-label="Portfolio totals" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatTile label="Users" value={roll.users} format="int" snapshot color="#fff" big hint="People with an account today, summed across products (for WonderArk and WonderID, the people inside customer businesses)." />
+        <StatTile label="Users" value={roll.users} format="int" snapshot asOf={asOf} color="#fff" big hint="People with an account today, summed across products (for WonderArk and WonderID, the people inside customer businesses)." />
         <StatTile label="New signups" value={roll.newUsers} prev={roll.prevNewUsers} format="int" color="#fff" big hint="Signups in the window, summed. A signup is a person for the consumer products and a business or tenant for WonderArk and WonderID." />
-        <StatTile label="Monthly active users" value={roll.mau} format="int" snapshot color="#fff" big hint="Users active in the last 30 days, summed across products (each product defines 'active' itself)." />
-        <StatTile label="Paying customers" value={roll.paying} format="int" snapshot color="#fff" big hint="Accounts on a paid plan today, for the products that report one (WonderJobs and Wonder Creator are free today)." />
+        <StatTile label="Monthly active users" value={roll.mau} format="int" snapshot asOf={asOf} color="#fff" big hint="Users active in the last 30 days, summed across products (each product defines 'active' itself)." />
+        <StatTile label="Paying customers" value={roll.paying} format="int" snapshot asOf={asOf} color="#fff" big hint="Accounts on a paid plan today, for the products that record one." />
       </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
@@ -144,7 +147,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 </div>
                 <ArrowUpRight className="size-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" style={{ color: "#8c8b84" }} />
               </div>
-              <div className="mt-2"><StatusPill status={s?.status ?? "not_configured"} /></div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <StatusPill status={s?.failed ? "unreachable" : (s?.status ?? "not_configured")} />
+                {s && (s.status === "ok" || s.status === "partial") ? <span className="text-xs" style={{ color: "#8c8b84" }}>Updated {asOfLabel(s.fetchedAt, w.tz)}</span> : null}
+              </div>
               {s && (s.status === "ok" || s.status === "partial") ? (
                 <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4">
                   {stats.map((m) => {

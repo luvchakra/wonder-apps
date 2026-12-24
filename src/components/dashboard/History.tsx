@@ -19,7 +19,7 @@ export function PortfolioHistory({ h, apps }: { h: StatHistory; apps: { slug: st
   const lines = (pick: "users" | "mau") => apps.map((a) => ({ name: a.name, color: a.color, values: historySeries(h, a.slug, PORTFOLIO_KEYS[a.slug]?.[pick]) }));
   return (
     <section aria-label="Recorded history" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <Card title="People with an account, day by day" hint="Recorded once a day from each product (and on Refresh). Days before the first collection are blank, never zero.">
+      <Card title="People with an account, day by day" hint="One point a day: the last collection of that day. Days before the first collection are blank, never zero.">
         {ready ? <TimeChart days={h.days} series={lines("users")} format="int" kind="area" label="history-users" height={240} /> : <Empty>{building(h)}</Empty>}
       </Card>
       <Card title="Monthly active people, day by day" hint="People active in the 30 days to each recorded day, as each product defines active.">

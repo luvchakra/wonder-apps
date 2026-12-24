@@ -125,6 +125,10 @@ export type AppSnapshot = {
   note?: string;
   results: Record<string, MetricResult>;
   fetchedAt: string;
+  /** The newest attempt couldn't reach the product, so these are the last numbers that were read. */
+  failed?: { at: string; note: string | null };
+  /** The window these numbers were computed for; older than the page's when `failed` is set. */
+  w?: Window;
 };
 
 export type RangeKey = "7d" | "30d" | "90d";

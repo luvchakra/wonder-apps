@@ -35,7 +35,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   const recipients = dashboardConfig.recipients();
   const tz = dashboardConfig.timeZone();
   const checks = [
-    { ok: !empty, label: empty ? "No stored numbers for this period yet" : `Stored numbers as of ${asOfLabel(asOf, w.tz)}`, env: "Collected daily; a send collects first if today's are missing" },
+    { ok: !empty, label: empty ? "No stored numbers for this period yet" : `Stored numbers as of ${asOfLabel(asOf, w.tz)}`, env: "Collected every few hours; a send collects first if today's are missing" },
     { ok: mailConfigured(), label: "Email (SMTP)", env: "SMTP_PASS" },
     { ok: (process.env.CRON_SECRET ?? "").length >= 16, label: "Scheduler secret", env: "CRON_SECRET" },
     { ok: recipients.length > 0, label: `${recipients.length} recipient${recipients.length === 1 ? "" : "s"}`, env: "NEWSLETTER_RECIPIENTS" },

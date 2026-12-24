@@ -50,6 +50,7 @@ export function StatTile({
   good,
   hint,
   snapshot,
+  asOf,
   color,
   spark,
   big = false,
@@ -61,6 +62,8 @@ export function StatTile({
   good?: "up" | "down" | "neutral";
   hint?: string;
   snapshot?: boolean;
+  /** When a point-in-time number was read, e.g. "24 Dec, 08:12". */
+  asOf?: string;
   color: string;
   spark?: number[];
   big?: boolean;
@@ -79,7 +82,7 @@ export function StatTile({
       <p className={`mt-3 font-semibold tabular-nums tracking-tight ${big ? "text-[2rem] sm:text-5xl" : "text-[1.6rem] sm:text-[2rem]"}`} style={{ color: "#fff", lineHeight: 1 }}>
         {formatValue(value, format)}
       </p>
-      <div className="mt-3 min-h-5">{snapshot ? <span className="text-xs" style={{ color: "#8c8b84" }}>as of now</span> : <DeltaChip d={d} good={good} />}</div>
+      <div className="mt-3 min-h-5">{snapshot ? <span className="text-xs" style={{ color: "#8c8b84" }}>{asOf ? `as of ${asOf}` : "point in time"}</span> : <DeltaChip d={d} good={good} />}</div>
       {spark ? (
         <div className="mt-4">
           <Sparkline values={spark} color={color} />

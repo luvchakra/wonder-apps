@@ -1,12 +1,12 @@
 import type { ProgressChange } from "@/lib/progress/trends";
 import { appColor } from "./colors";
 import { dashboardConfig } from "./config";
-import { delta, formatValue, tone, type Delta } from "./format";
+import { delta, formatValue, shortDay, tone, type Delta } from "./format";
 import { result } from "./load";
 import { PORTFOLIO_KEYS, attention, headlineStats, rollup } from "./portfolio";
 import { apps } from "./registry";
 import type { AppSnapshot, Format, Window } from "./types";
-import { daysIn, windowLabel } from "./window";
+import { daysIn, windowLabel, zonedDate } from "./window";
 
 export type Cadence = "weekly" | "monthly" | "custom";
 
@@ -109,6 +109,7 @@ export function buildNewsletter(opts: {
       const s = snaps[a.slug];
       const color = appColor(a.slug);
       const live = s && (s.status === "ok" || s.status === "partial");
+      const old = s?.failed ? `<p style="margin:12px 14px 0;font-size:13px;color:#8a5a00">Couldn't reach this product's database this time. These numbers were read on ${shortDay(zonedDate(new Date(s.fetchedAt), w.tz))}.</p>` : "";
       let body: string;
       if (!live) {
         body = `<p style="margin:12px 0 0;font-size:13px;color:#8a8a8f">${s?.status === "unreachable" ? "Couldn't reach this product's database this time." : "Not connected to the dashboard yet."}</p>`;
@@ -132,7 +133,7 @@ export function buildNewsletter(opts: {
           }
           chart = `<div style="padding:4px 14px 14px"><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a8a8f;margin-top:10px">New signups per day</div>${bars(vals, color)}</div>`;
         }
-        const flags = attention({ [a.slug]: s }).filter((t) => t.level !== "info").slice(0, 2);
+        const flags = attention({ [a.slug]: { ...s, failed: undefined } }).filter((t) => t.level !== "info").slice(0, 2);
         const flagHtml = flags.length
           ? `<div style="margin:0 14px 14px;padding:10px 12px;background:#fff6e6;border-radius:10px;font-size:12.5px;color:#7a5200">${flags.map((t) => `<div>⚠ ${esc(t.title)}${t.detail ? `: ${esc(t.detail)}` : ""}</div>`).join("")}</div>`
           : "";
@@ -141,7 +142,7 @@ export function buildNewsletter(opts: {
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border:1px solid #ececef;border-radius:14px;background:#fff;border-top:4px solid ${color}"><tr><td style="padding:16px 14px 0">
 <div style="font-size:17px;font-weight:700;color:#111">${esc(nameOf(a.slug))}</div>
 <div style="font-size:12.5px;color:#6e6e73;margin-top:3px;line-height:1.45">${esc(a.focus)}</div>
-${body}
+${old}${body}
 </td></tr></table>`;
     })
     .join("");
@@ -158,7 +159,7 @@ ${hl.map((h) => `<div style="margin-top:9px;font-size:14px;line-height:1.5;color
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border:1px solid #ececef;border-radius:14px;background:#fff"><tr><td style="padding:16px 18px">
 <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a8a8f">Build progress this period</div>
 ${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-height:1.5;color:#222"><span style="color:${appColor(p.slug)}">●</span>&nbsp; ${esc(build[i])}</div>`).join("")}
-<div style="margin-top:10px;font-size:11.5px;color:#8a8a8f">From each product's public engineering tracker, recorded daily.</div>
+<div style="margin-top:10px;font-size:11.5px;color:#8a8a8f">From each product's public engineering tracker, as last recorded.</div>
 </td></tr></table>`
     : "";
 
@@ -178,7 +179,7 @@ ${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-h
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:26px 0 8px">
 <a href="${origin}/dashboard" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:999px">Open the full dashboard</a>
 </td></tr></table>
-<p style="text-align:center;font-size:11.5px;line-height:1.6;color:#8a8a8f;margin:14px 0 0">Aggregate counts only, read live from each product. No names, emails or content.<br>Period: ${esc(period)} (${esc(w.tz.replace("_", " "))}). Sent to the WonderApps founder list.</p>
+<p style="text-align:center;font-size:11.5px;line-height:1.6;color:#8a8a8f;margin:14px 0 0">Aggregate counts only, collected from each product. No names, emails or content.<br>Period: ${esc(period)} (${esc(w.tz.replace("_", " "))}). Sent to the WonderApps founder list.</p>
 </td></tr></table></td></tr></table></body></html>`;
 
   const lines = [
@@ -194,6 +195,7 @@ ${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-h
       return [
         "",
         nameOf(a.slug),
+        ...(s.failed ? [`  Couldn't be reached this time; numbers read on ${shortDay(zonedDate(new Date(s.fetchedAt), w.tz))}.`] : []),
         ...headlineStats(a).slice(0, 4).flatMap((m) => {
           if (m.kind !== "stat") return [];
           const r = result(s, m.id, "stat");

@@ -40,8 +40,8 @@ src/app/
   api/tracker/route.ts      GET → reads the five products' tracker markdown
                             from GitHub (`src/lib/github-source.ts`; authenticated when
                             GITHUB_SOURCE_TOKEN is set) and returns parsed rows
-  api/cron/progress/route.ts  daily (Vercel Cron) → records today's snapshot of every
-                            tracker through record_progress_snapshot (PROGRESS_WRITE_KEY)
+  api/cron/progress/route.ts  every four hours (Vercel Cron) → records today's snapshot of every
+                            tracker and copies its progress files through record_progress_snapshot (PROGRESS_WRITE_KEY)
   api/cron/tickets/route.ts  08:00 and 18:00 India time (Vercel Schedules) → emails the
                             top tickets with their next steps (TICKET_EMAIL_TO)
 src/lib/tracker-parsers.ts  deterministic markdown-table parsers, one per product;

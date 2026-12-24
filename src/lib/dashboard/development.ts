@@ -1,12 +1,14 @@
 import { totalsFor, type PortfolioTotals } from "@/content/progress";
 import { getLatestProgress } from "@/lib/content/load";
+import { restRpc } from "@/lib/content/supabase";
 import { fetchSourceFile } from "@/lib/github-source";
 
 /**
  * Development progress per product. Numbers come only from the latest snapshot WonderApps
  * recorded (the daily progress cron); with none recorded the section shows no numbers, never
- * zeros. Each product's own progress files are still read live from GitHub for reading,
- * with a five-minute in-memory cache.
+ * zeros. The progress files themselves are copied into the database by the same runs
+ * (private.progress_documents, migration 0011) and shown from there. Only a deployment without
+ * the write key (local runs), or a file not copied yet, reads the source directly.
  */
 
 const GH = "https://github.com/luvchakra";
@@ -65,6 +67,43 @@ async function fetchText(url: string): Promise<{ ok: true; text: string } | { ok
   }
 }
 
+type StoredDoc = { source: string; body: string; fetched_at: string };
+const sourceOf = (d: DevDoc) => `${d.repo}/${d.path}`;
+
+export type DocResult = { source: string; ok: boolean; error?: string };
+
+/** Copies every progress file into the database. A file that can't be read keeps its last copy. */
+export async function recordDocuments(writeKey: string): Promise<DocResult[]> {
+  return Promise.all(
+    Object.entries(DEV_SOURCES).flatMap(([slug, { docs }]) =>
+      docs.map(async (doc): Promise<DocResult> => {
+        const source = sourceOf(doc);
+        try {
+          const body = await fetchSourceFile(rawUrl(doc));
+          if (!body.trim()) throw new Error("the file is empty");
+          await restRpc("record_progress_document", { write_key: writeKey, p_source: source, p_product: slug, p_body: body });
+          return { source, ok: true };
+        } catch (e) {
+          return { source, ok: false, error: (e instanceof Error ? e.message : "failed").slice(0, 200) };
+        }
+      }),
+    ),
+  );
+}
+
+/** The stored copies for one product; `head` keeps only the start of each file. Empty without a write key. */
+async function storedDocs(slug: string, head: number | null): Promise<Map<string, StoredDoc>> {
+  const key = process.env.PROGRESS_WRITE_KEY;
+  if (!key) return new Map();
+  try {
+    const rows = await restRpc<StoredDoc[]>("progress_documents", { write_key: key, p_product: slug, p_head: head });
+    return new Map(rows.map((r) => [r.source, r]));
+  } catch (e) {
+    console.error(`[development] ${slug} stored files unavailable:`, e instanceof Error ? e.message : e);
+    return new Map();
+  }
+}
+
 export type Fact = { label: string; value: string };
 
 const FACT_KEYS = /last updated|current|next|phase/i;
@@ -114,21 +153,27 @@ export type DevSection = {
   lastUpdated: string | null;
   currentFocus: string | null;
   facts: Fact[];
-  docs: { doc: DevDoc; markdown: string | null; error: string | null }[];
+  /** When the numbers were last read from the product's tracker. */
+  readAt: string | null;
+  docs: { doc: DevDoc; markdown: string | null; error: string | null; readAt: string }[];
 };
 
-export async function loadDevSection(slug: string): Promise<DevSection | null> {
+/** `head` limits each file to its start, for pages that only need the headline facts. */
+export async function loadDevSection(slug: string, head: number | null = null): Promise<DevSection | null> {
   const src = DEV_SOURCES[slug];
   if (!src) return null;
+  const stored = await storedDocs(slug, head);
   const docs = await Promise.all(
     src.docs.map(async (doc) => {
+      const copy = stored.get(sourceOf(doc));
+      if (copy) return { doc, markdown: copy.body, error: null, readAt: copy.fetched_at };
       const r = await fetchText(rawUrl(doc));
-      return { doc, markdown: r.ok ? r.text : null, error: r.ok ? null : r.error };
+      return { doc, markdown: r.ok ? r.text : null, error: r.ok ? null : r.error, readAt: new Date().toISOString() };
     }),
   );
 
-  // Numbers: the latest snapshot WonderApps recorded (the daily progress recorder parses the same
-  // file with the same parser as /appstracker). The files below are still read live for reading.
+  // Numbers: the latest snapshot WonderApps recorded (the progress recorder parses the same file
+  // with the same parser as /appstracker).
   const recorded = await getLatestProgress()
     .then((m) => m.get(slug) ?? null)
     .catch(() => null);
@@ -145,6 +190,7 @@ export async function loadDevSection(slug: string): Promise<DevSection | null> {
     slug,
     totals,
     recordedOn,
+    readAt: recorded?.snapshot.captured_at ?? null,
     lastUpdated,
     currentFocus: currentFocus ? brief(currentFocus) : null,
     facts: facts.filter((f) => !/last updated/i.test(f.label)),

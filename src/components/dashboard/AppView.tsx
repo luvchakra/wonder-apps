@@ -5,6 +5,7 @@ import { result } from "@/lib/dashboard/load";
 import { SECTION_TITLES, type AppDashboard, type AppSnapshot, type SectionId, type SeriesDef, type Window } from "@/lib/dashboard/types";
 import { daysIn } from "@/lib/dashboard/window";
 import { CohortGrid, TimeChart, type ChartSeries } from "./charts";
+import { asOfLabel } from "./StoreNotice";
 import { BreakdownBars, Card, Empty, FunnelBars, StatTile, StatusPill } from "./parts";
 
 /** Fixed categorical order (dark-surface steps) for stacked series inside one app. */
@@ -57,7 +58,7 @@ export function SetupPanel({ app, snap }: { app: AppDashboard; snap: AppSnapshot
       ) : (
         <>
           <p className="mt-2 max-w-xl text-sm leading-relaxed" style={{ color: "#c3c2b7" }}>
-            WonderApps keeps no database of its own. It reads this product&apos;s numbers live through a read-only connection that you control.
+            WonderApps collects this product&apos;s numbers every few hours through a read-only connection that you control, and stores the totals in its own database.
           </p>
           <ol className="mt-6 grid grid-cols-1 max-w-xl gap-4 text-sm" style={{ color: "#c3c2b7" }}>
             <li className="flex gap-3">
@@ -83,6 +84,7 @@ const ORDER: SectionId[] = ["audience", "engagement", "product", "revenue", "ai"
 
 export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot; w: Window }) {
   const color = appColor(app.slug);
+  const asOf = asOfLabel(snap.fetchedAt, w.tz);
   if (snap.status === "not_configured" || snap.status === "unreachable") return <SetupPanel app={app} snap={snap} />;
 
   const errors = Object.values(snap.results).filter((r) => r.kind === "error");
@@ -95,7 +97,7 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
         {headline.map((m) => {
           if (m.kind !== "stat") return null;
           const r = result(snap, m.id, "stat");
-          return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} color={color} big /> : <Unavailable key={m.id} message={`${m.label} is unavailable.`} />;
+          return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} asOf={asOf} color={color} big /> : <Unavailable key={m.id} message={`${m.label} is unavailable.`} />;
         })}
       </div>
 
@@ -126,7 +128,7 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
                 {stats.map((m) => {
                   if (m.kind !== "stat") return null;
                   const r = result(snap, m.id, "stat");
-                  return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} color={color} /> : null;
+                  return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} asOf={asOf} color={color} /> : null;
                 })}
               </div>
             ) : null}
@@ -188,7 +190,7 @@ export function AppHeader({ app, name, snap, tagline }: { app: AppDashboard; nam
       <div className="flex flex-wrap items-center gap-3">
         <span className="size-3 rounded-full" style={{ background: color }} aria-hidden />
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{name}</h1>
-        <StatusPill status={snap.status} />
+        <StatusPill status={snap.failed ? "unreachable" : snap.status} />
       </div>
       {tagline && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: "#c3c2b7" }}>{tagline}</p>}
       <div className="mt-3 grid grid-cols-1 max-w-2xl gap-1.5 text-xs leading-relaxed" style={{ color: "#8c8b84" }}>

@@ -341,7 +341,7 @@ WHERE s.enabled AND s.trigger = 'schedule'`,
     /* ------------------------------------------------------------- revenue */
     {
       kind: "breakdown", id: "plan-mix", section: "revenue", label: "Plan mix (accounts)", format: "int",
-      hint: "Accounts by plan flag. WonderJobs has no billing yet, so every account is on the free plan.",
+      hint: "Accounts by the plan recorded on them.",
       sql: `WITH ${PARAMS}
 -- NOTE: no price, subscription or payment data exists in the schema, so there is no MRR/ARR. The plan flag is never set to 'pro' by the app today.
 SELECT CASE c.plan WHEN 'pro' THEN 'Pro' ELSE 'Free' END AS label, count(*)::numeric AS value

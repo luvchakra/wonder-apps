@@ -12,10 +12,11 @@ export const maxDuration = 60;
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /**
- * Vercel Cron calls this daily (vercel.json), before the newsletters, with
+ * Vercel Cron calls this every four hours (vercel.json; the first run is before the newsletters) with
  * `Authorization: Bearer $CRON_SECRET`. It collects every dashboard period for every product
  * and stores them as today's numbers; pages and newsletters read only what is stored. If the
  * store fails or a connected product can't be read, the people who can sign in get one email.
+ * Only the morning run (no `run` in the address) emails, so a long outage is one email a day.
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -27,8 +28,8 @@ export async function GET(req: Request) {
   if (!same(given, secret)) return NextResponse.json({ ok: false }, { status: 401, headers: noStore });
 
   const r = await collectAndStore();
-  console.log(`[dashboard] daily collection: stored ${r.stored} rows in ${r.ms} ms; ${r.products.map((p) => `${p.slug}=${p.status}`).join(", ")}`);
+  console.log(`[dashboard] collection: stored ${r.stored} rows in ${r.ms} ms; ${r.products.map((p) => `${p.slug}=${p.status}`).join(", ")}`);
   const names = await dashProducts().then(namesOf).catch(() => ({}) as Record<string, string>);
-  const alerted = await alertOnProblems(r, names);
+  const alerted = new URL(req.url).searchParams.has("run") ? false : await alertOnProblems(r, names);
   return NextResponse.json({ ok: r.ok, stored: r.stored, ms: r.ms, products: r.products, error: r.storeError, alerted }, { status: r.ok ? 200 : 502, headers: noStore });
 }

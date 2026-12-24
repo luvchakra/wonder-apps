@@ -152,6 +152,9 @@ async function snapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> {
     }),
   );
   const failed = Object.values(results).filter((r) => r.kind === "error").length;
+  // It answered the probe and then nothing else: that is an unreachable product, not 36 bad metrics.
+  if (failed > 0 && failed === app.metrics.length)
+    return { slug: app.slug, status: "unreachable", note: "The database stopped answering while it was being read.", results: {}, fetchedAt };
   return { slug: app.slug, status: failed === 0 ? "ok" : "partial", note: failed ? `${failed} of ${app.metrics.length} metrics could not be read.` : undefined, results, fetchedAt };
 }
 
