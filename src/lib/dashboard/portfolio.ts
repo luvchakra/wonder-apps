@@ -97,7 +97,8 @@ export function attention(snaps: Record<string, AppSnapshot>): Attention[] {
   for (const a of apps) {
     const s = snaps[a.slug];
     if (!s) continue;
-    if (s.status === "unreachable") out.push({ slug: a.slug, level: "critical", title: "Database unreachable", detail: s.note });
+    if (s.failed) out.push({ slug: a.slug, level: "critical", title: "Couldn't be reached", detail: "its last numbers are shown" });
+    else if (s.status === "unreachable") out.push({ slug: a.slug, level: "critical", title: "Database unreachable", detail: s.note });
     else if (s.status === "not_configured") out.push({ slug: a.slug, level: "info", title: "Not connected yet", detail: `Set ${a.envVar} to start reading it.` });
     else if (s.status === "partial") out.push({ slug: a.slug, level: "info", title: s.note ?? "Some metrics unavailable" });
     for (const m of a.metrics) {

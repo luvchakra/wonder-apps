@@ -11,6 +11,8 @@ import { DevBar, DevFacts, DevStats, DevTabs, updatedLabel } from "@/components/
 import { dashProducts } from "@/lib/dashboard/products";
 import { appColor } from "@/lib/dashboard/colors";
 import { blobUrl, DEV_SOURCES, loadDevSection } from "@/lib/dashboard/development";
+import { asOfLabel } from "@/components/dashboard/StoreNotice";
+import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +31,7 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
     }),
   ]);
   if (!s) notFound();
+  const tz = dashboardConfig.timeZone();
   const end = today();
   const snaps = history?.map((h) => h.snapshot) ?? [];
   const doneSeries = dailySeries(snaps, [slug], (x) => x.done, end);
@@ -50,7 +53,7 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
           {startup.name}
         </h1>
         <p className="mt-2 text-sm" style={{ color: "var(--d-ink-3)" }}>
-          {updatedLabel(s)} · numbers recorded {s.recordedOn ?? "—"} · progress files read live from GitHub
+          {updatedLabel(s)} · numbers read {asOfLabel(s.readAt, tz)}
         </p>
       </header>
       <DevTabs apps={apps} current={slug} />
@@ -112,13 +115,13 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
         </Card>
       </div>
 
-      {s.docs.map(({ doc, markdown, error }, i) => (
+      {s.docs.map(({ doc, markdown, error, readAt }, i) => (
         <section key={doc.path} className="dash-card p-5 sm:p-6">
           <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold" style={{ color: "#fff" }}>{doc.label}</h2>
               <p className="mt-0.5 text-xs" style={{ color: "#8c8b84" }}>
-                <code>{doc.repo}/{doc.path}</code>
+                <code>{doc.repo}/{doc.path}</code>{markdown ? ` · read ${asOfLabel(readAt, tz)}` : ""}
               </p>
             </div>
             <a href={blobUrl(doc)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm transition-colors hover:bg-white/10" style={{ color: "#c3c2b7" }}>

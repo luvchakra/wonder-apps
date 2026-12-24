@@ -112,7 +112,7 @@ function sampleSnapshots(slugs) {
   return out;
 }
 
-/** Starts the database and resolves to `{ url, stop }`. */
+/** Starts the database and resolves to `{ url, writeKey, stop }` (the key is made for this run). */
 export async function startTestDb() {
   const bin = postgresBin();
   const postgrest = postgrestBin();
@@ -212,7 +212,7 @@ export async function startTestDb() {
     await until("The REST layer", () => rpc("import_content_documents", { write_key: writeKey, docs }));
     const slugs = docs.filter((d) => d.kind === "tracker").map((d) => d.slug);
     for (const payload of sampleSnapshots(slugs)) await rpc("record_progress_snapshot", { write_key: writeKey, payload });
-    return { url, stop };
+    return { url, writeKey, stop };
   } catch (e) {
     await stop();
     throw e;

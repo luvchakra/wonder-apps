@@ -9,8 +9,8 @@ import { lastCalendarMonth, lastCompleteWeek, lastDays, zonedDate } from "./wind
 
 /**
  * The dashboard's numbers live in WonderApps' own database (private.dashboard_snapshots,
- * migration 0004), not in the products at request time. Collection runs once a day (Vercel
- * Cron), when the founder presses Refresh, and when a newsletter's period has no row from
+ * migration 0004), not in the products at request time. Collection runs every few hours
+ * (vercel.json), when the founder presses Refresh, and when a newsletter's period has no row from
  * today; it is the only code that opens a product database. Pages and newsletters read the
  * latest stored row per product and period. Rows are finished aggregates only.
  *
@@ -42,6 +42,8 @@ type Row = {
   note: string | null;
   results: AppSnapshot["results"];
   fetched_at: string;
+  failed_at?: string | null;
+  failed_note?: string | null;
 };
 
 export type StoredPeriodData = {
@@ -87,12 +89,21 @@ export async function readStored(): Promise<StoreState> {
   for (const r of rows) {
     if (!known.has(r.product_slug) || !STORED_PERIODS.includes(r.period)) continue;
     const p = (periods[r.period] ??= emptyPeriod());
-    p.snaps[r.product_slug] = { slug: r.product_slug, status: r.status, note: r.note ?? undefined, results: r.results ?? {}, fetchedAt: r.fetched_at };
+    const w: Window = { start: new Date(r.window_start), end: new Date(r.window_end), prevStart: new Date(r.window_prev_start), tz: r.window_tz, days: r.window_days };
+    p.snaps[r.product_slug] = {
+      slug: r.product_slug,
+      status: r.status,
+      note: r.note ?? undefined,
+      results: r.results ?? {},
+      fetchedAt: r.fetched_at,
+      w,
+      ...(r.failed_at ? { failed: { at: r.failed_at, note: r.failed_note ?? null } } : {}),
+    };
     // All products share one window per collection; if they differ (one product failed to store
     // in a later run), the most recent one wins for the labels.
     if (!p.capturedOn || r.captured_on >= p.capturedOn) {
       p.capturedOn = r.captured_on;
-      p.w = { start: new Date(r.window_start), end: new Date(r.window_end), prevStart: new Date(r.window_prev_start), tz: r.window_tz, days: r.window_days };
+      p.w = w;
     }
     if (!p.asOf || r.fetched_at < p.asOf) p.asOf = r.fetched_at;
   }

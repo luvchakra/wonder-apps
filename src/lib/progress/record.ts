@@ -6,7 +6,7 @@ import { scrub } from "@/lib/scrub";
  * Records today's snapshot of every product's public tracker in the database. Same files and
  * same parsers as /appstracker, so the history matches what the tracker showed that day. A
  * product whose file can't be read or parsed is skipped (and reported), never recorded as
- * zeros; the first snapshot of a day wins, so re-running is harmless.
+ * zeros; a later reading on the same day replaces the earlier one, so a day keeps its last reading.
  */
 
 export type RecordPayload = {

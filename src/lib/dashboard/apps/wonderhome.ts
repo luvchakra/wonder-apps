@@ -327,7 +327,7 @@ const defs: MetricDef[] = [
   /* ------------------------------------------------------------------- revenue */
   {
     kind: "breakdown", id: "plan-mix", section: "revenue", label: "Households by plan", format: "int",
-    hint: "Open households by plan. A household with no subscription row is on Free. Pro and Max are currently free during early access unless billed, so this is not a paid count.",
+    hint: "Open households by plan. A household with no subscription row is on Free. A plan can be given without charging for it, so this is not a paid count.",
     sql: `SELECT coalesce(s.plan_key, 'free') AS label, count(*)::numeric AS value
           FROM public.households h
           LEFT JOIN public.household_subscriptions s ON s.household_id = h.id

@@ -2,7 +2,7 @@
 
 One private page at `/dashboard` that shows activity across all five products, plus a weekly
 and monthly emailed briefing. **WonderApps collects each product's numbers into its own
-database once a day and the dashboard reads them from there** (founder's decision, 2026-10-18).
+database every four hours and the dashboard reads them from there** (founder's decision, 2026-10-18).
 Collection reads each product through a read-only connection you control and stores only the
 finished aggregates, never anything about a person. The public engineering tracker history
 (`progress_snapshots`) is kept too and drives the development trends and the newsletter's
@@ -30,7 +30,7 @@ build-progress section.
    week and the last full month). They take only a date window and a time zone and return
    **aggregates**. The results are stored as today's row per product and period in
    `private.dashboard_snapshots` (migration `supabase/migrations/0004_dashboard_snapshots.sql`).
-4. Collection runs **once a day** (Vercel Cron, `/api/cron/dashboard`, 02:40 UTC / 08:10 IST,
+4. Collection runs **every four hours** (Vercel Cron, `/api/cron/dashboard`, from 02:40 UTC / 08:10 IST,
    before the newsletters), whenever you press **Refresh** at the top of the dashboard (overwrites
    today's rows), and before a newsletter is sent if its period has no row from today.
 5. Every page and the newsletter preview read only the stored rows, through
@@ -44,11 +44,12 @@ progress recorder uses). Without the key (local runs, the E2E server) pages show
 show yet" instead of figures; `DASHBOARD_DEMO=1` still shows synthetic numbers locally.
 
 A product whose variable was unset at collection shows "Not connected"; one that couldn't be
-reached shows "Unreachable"; a single failing metric is listed without breaking the page.
+reached keeps its last numbers under a notice saying when they were read and when the attempt
+failed ("Unreachable" with no numbers only if it was never read); a single failing metric is listed without breaking the page.
 
 ### History and alerts
 
-Each day's collection is kept, so the overview shows people with an account and monthly active
+Each day's last collection is kept, so the overview shows people with an account and monthly active
 people day by day per product, and every product page its headline numbers over time
 (`public.dashboard_stat_history`, migration `0005_dashboard_stat_history.sql`, which returns only
 the single-number results of the rolling-7-day rows). Totals read as they stood each day; range
@@ -57,7 +58,7 @@ back-filled; until two days exist the cards say so.
 
 If the daily run can't store the numbers, or a connected product is unreachable or only partly
 read, the addresses in `DASHBOARD_ALLOWED_EMAILS` get one email that day
-(`src/lib/dashboard/alerts.ts`). A product that was never connected doesn't trigger it.
+(`src/lib/dashboard/alerts.ts`). Only the morning run emails; the later runs carry `?run=` and stay quiet. A product that was never connected doesn't trigger it.
 
 ## Setup (once per product)
 
@@ -216,7 +217,8 @@ credential spreadsheet the pages will be designed from.
 `vercel.json` schedules two crons (UTC): weekly **Mondays 03:30 (09:00 IST)** and monthly on the
 **1st at 03:45 (09:15 IST)**. Weekly covers the last seven complete days; monthly the previous
 calendar month; both compare with the period before. A retried cron can't double-send (idempotency
-key per period). Vercel Hobby allows these because they run at most daily.
+key per period). Vercel Hobby allows each cron at most once a day, so the four-hourly
+collections are separate entries that differ by `?run=`.
 
 The email is drafted from the stored numbers (collected first if today's are missing): portfolio totals, auto-written highlights (the biggest
 real movements, then anything that needs a look), and one block per product with its headline
@@ -259,10 +261,10 @@ bound to `$1..$4`, and schema-qualified. Locally, `DASHBOARD_DEMO=1` renders syn
 
 `/dashboard/development` shows where each app is being built: one card per product (completion,
 what is being worked on, what is next, last update) and one section per product with its own
-progress files rendered in full, collapsible by heading. The files are read live from the
-products' GitHub repos (`DEV_SOURCES` in `src/lib/dashboard/development.ts`, through `src/lib/github-source.ts`) and cached
-for five minutes. The numbers (completion, done, left) come only from the latest recorded progress
-snapshot, which the daily progress cron parses from the same file with the same parser as the
+progress files rendered in full, collapsible by heading. The files are copied from the
+products' repos (`DEV_SOURCES` in `src/lib/dashboard/development.ts`, through `src/lib/github-source.ts`) into
+`private.progress_documents` every four hours and on Refresh, and shown from there with the time they were read. The numbers (completion, done, left) come only from the latest recorded progress
+snapshot, which the progress cron parses from the same file with the same parser as the
 public tracker; completion is floored. Raw HTML in the files is dropped, images are not loaded, and relative links open the file
 on GitHub.
 
