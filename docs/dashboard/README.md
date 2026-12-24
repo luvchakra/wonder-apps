@@ -167,6 +167,22 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   refuses a change it can't record; a change made straight in the database must add its own entry.
 - **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
 
+## Connections
+
+`/dashboard/connections` will hold each app's platforms, links and logins. So far it takes the
+credential spreadsheet the pages will be designed from.
+
+- The browser opens the .xlsx or .csv and shows its outline: headings, row counts, and the values of
+  the columns the admin ticks as readable. Everything else shows as dots, and so does anything in a
+  readable column that looks like a password or key (`outline.ts`). Nothing is sent before the upload
+  button is pressed.
+- The server rebuilds the outline itself, encrypts the whole file (`vault.ts`, AES-256-GCM, key from
+  `CONNECTIONS_KEY_SECRET`) and stores both in `private.connection_secrets` (migration `0008`).
+  No page or answer gives a stored file back. Removing one wipes it.
+- `vault.ts` is the only code that locks or unlocks a value, so an outside vault can replace it.
+- Losing or changing `CONNECTIONS_KEY_SECRET` makes everything stored unreadable.
+- This repo is public: never commit a real sheet, value or outline, in tests or docs either.
+
 ## Newsletters
 
 | Variable | What it does |
