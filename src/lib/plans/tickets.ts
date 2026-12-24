@@ -42,8 +42,10 @@ export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
   if (patch.who) moved("Owner", OWNER[before.who], OWNER[patch.who]);
   if (patch.severity !== undefined) moved("Severity", severityOf(before), severityOf(patch));
   if (patch.parked !== undefined) moved("Parked", before.parked ? "Yes" : "No", patch.parked ? "Yes" : "No");
+  if (patch.start !== undefined) moved("Start", before.start || "No date", patch.start || "No date");
   if (patch.due !== undefined) moved("Due", before.due || "No date", patch.due || "No date");
   if (patch.blockedBy) moved("Blocked by", numbers(before.blockedBy), numbers(patch.blockedBy));
+  if (patch.after) moved("Waits for, on the go-live chart", before.after?.join(", ") || "none", patch.after.join(", ") || "none");
   if (patch.related) moved("Related to", numbers(before.related), numbers(patch.related));
   for (const k of Object.keys(TEXTS) as (keyof typeof TEXTS)[]) {
     const to = patch[k];

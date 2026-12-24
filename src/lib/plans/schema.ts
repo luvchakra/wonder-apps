@@ -15,6 +15,13 @@ const pri = z.number().int().min(0).max(2);
 const severity = z.number().int().min(0).max(2);
 const activity = z.array(z.object({ at: text(40), by: text(200), kind: z.enum(["comment", "change"]), text: text(4000), file: z.object({ id: z.uuid(), name: text(120) }).optional() }));
 const links = z.array(z.string().regex(/^[a-z0-9_-]{1,80}$/)).max(30);
+/** What an item on the Go live chart waits for: "tasks/x", "issues/x", "decisions/x", or an app's "businesses/x/safe", "…/charge" or "…/<stage id>". */
+const after = z.array(z.string().regex(/^(tasks|issues|decisions)\/[A-Za-z0-9_-]{1,80}$|^businesses\/[A-Za-z0-9_-]{1,80}\/[a-z0-9-]{1,40}$/)).max(30);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A stretch of an app's plan on the chart, such as a pilot. */
+const stage = z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/), title: text(300).min(1), start: day, end: day, after: after.optional() }).refine((s) => s.start <= s.end, "It ends before it starts.");
+const stages = z.array(stage).max(40);
+const holds = z.object({ safe: after, charge: after });
 const approval = z.enum(["pending", "approved", "declined"]);
 
 const golive = z.object({ safe: date, charge: date, gate: text(500) });
@@ -22,10 +29,10 @@ const gtm = z.object({ who: text(1000), offer: text(1000), channel: text(1000), 
 
 /** What each collection must hold. Unknown fields are kept, so the import loses nothing. */
 export const COLLECTIONS = {
-  businesses: z.looseObject({ name: text(80), order: z.number(), golive: golive.optional(), gtm: gtm.optional() }),
-  tasks: z.looseObject({ title: text(300), biz: text(40), owner, status, due: date.optional(), how: text(4000).optional(), focus: focus.optional() }),
-  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), area: text(80).optional(), blockedBy: links.optional(), related: links.optional(), activity: activity.optional() }),
-  decisions: z.looseObject({ q: text(500), why: text(2000).optional(), options: z.array(text(300)), answer: text(300), note: text(4000), order: z.number().optional(), focus: focus.optional() }),
+  businesses: z.looseObject({ name: text(80), order: z.number(), golive: golive.optional(), gtm: gtm.optional(), stages: stages.optional(), holds: holds.optional() }),
+  tasks: z.looseObject({ title: text(300), biz: text(40), owner, status, due: date.optional(), how: text(4000).optional(), focus: focus.optional(), start: date.optional(), after: after.optional(), removed: z.boolean().optional() }),
+  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), area: text(80).optional(), blockedBy: links.optional(), start: date.optional(), after: after.optional(), related: links.optional(), activity: activity.optional() }),
+  decisions: z.looseObject({ q: text(500), why: text(2000).optional(), options: z.array(text(300)), answer: text(300), note: text(4000), order: z.number().optional(), focus: focus.optional(), start: date.optional(), due: date.optional(), after: after.optional() }),
   drafts: z.looseObject({ title: text(200), subject: text(300), body: text(20_000), status: approval, note: text(4000), order: z.number() }),
   prices: z.looseObject({ title: text(200), amount: text(100), detail: text(2000), status: approval, note: text(4000), order: z.number() }),
   documents: z.looseObject({ title: text(200), markdown: text(150_000), order: z.number() }),
@@ -45,10 +52,10 @@ const some = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape).partia
 
 /** The only changes the page can make. Everything else in a record is read-only. */
 export const edit = z.discriminatedUnion("collection", [
-  z.strictObject({ ...base, collection: z.literal("businesses"), patch: some({ golive, gtm }) }),
-  z.strictObject({ ...base, collection: z.literal("tasks"), patch: some({ status, focus, due: date, title: text(300).min(1), how: text(4000) }) }),
-  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000), why: text(4000), type, pri, severity, who: owner, next: text(1000), waits: text(300), ask: text(500), parked: z.boolean(), due: date, area: text(80), blockedBy: links, related: links }) }),
-  z.strictObject({ ...base, collection: z.literal("decisions"), patch: some({ answer: text(300), note: text(4000), focus }) }),
+  z.strictObject({ ...base, collection: z.literal("businesses"), patch: some({ golive, gtm, stages, holds }) }),
+  z.strictObject({ ...base, collection: z.literal("tasks"), patch: some({ status, focus, due: date, title: text(300).min(1), how: text(4000), owner, biz: text(40).min(1), start: date, after, removed: z.boolean() }) }),
+  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000), why: text(4000), type, pri, severity, who: owner, next: text(1000), waits: text(300), ask: text(500), parked: z.boolean(), due: date, area: text(80), blockedBy: links, related: links, start: date, after }) }),
+  z.strictObject({ ...base, collection: z.literal("decisions"), patch: some({ answer: text(300), note: text(4000), focus, q: text(500).min(1), start: date, due: date, after }) }),
   z.strictObject({ ...base, collection: z.literal("drafts"), patch: some({ subject: text(300), body: text(20_000).min(1), note: text(4000), status: approval }) }),
   z.strictObject({ ...base, collection: z.literal("prices"), patch: some({ amount: text(100).min(1), detail: text(2000), note: text(4000), status: approval }) }),
   z.strictObject({ ...base, collection: z.literal("documents"), patch: some({ title: text(200).min(1), markdown: text(150_000).min(1) }) }),
@@ -56,7 +63,7 @@ export const edit = z.discriminatedUnion("collection", [
 ]);
 export type Edit = z.infer<typeof edit>;
 
-export const newTask = z.strictObject({ title: z.string().trim().min(1).max(300), biz: text(40), owner, due: date });
+export const newTask = z.strictObject({ title: z.string().trim().min(1).max(300), biz: text(40), owner, due: date, start: date.optional(), focus: focus.optional() });
 export type NewTask = z.infer<typeof newTask>;
 
 export const newTicket = z.strictObject({ title: z.string().trim().min(1).max(300), app: z.string().regex(/^[a-z]{1,30}$/), type, pri, severity, who: owner, next: text(1000), due: date, fix: text(4000), why: text(4000) });
