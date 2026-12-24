@@ -134,7 +134,7 @@ seeds and screenshots.
   Shapes and the fields the page may change are in `src/lib/plans/schema.ts`.
 - Every version is kept in `private.plan_revisions` with who and when.
 - A save names the version it was based on; if the record moved on, the page says so and saves nothing.
-- Approvals cover the exact words approved: changing a draft or a price puts it back to waiting.
+- Approvals cover the exact words approved: changing a draft, a price or its terms puts it back to waiting (a price shows "Not set yet").
   Approving only records the answer. Nothing on these pages sends a message or changes a live price.
 - First load: apply the migration, open the page and choose the plans file. Loading again adds what is
   missing and updates records nobody has edited; edited ones are never touched.

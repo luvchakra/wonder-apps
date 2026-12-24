@@ -176,11 +176,11 @@ function Note({ label, value, onChange }: { label: string; value: string; onChan
 }
 
 const APPROVAL = { pending: { t: "Waiting for your answer", c: "#fab219" }, approved: { t: "Approved", c: "#0ca30c" }, declined: { t: "Not approved", c: "#e66767" } } as const;
-function ApprovalMark({ status }: { status: keyof typeof APPROVAL }) {
+function ApprovalMark({ status, pending = APPROVAL.pending.t }: { status: keyof typeof APPROVAL; pending?: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: "var(--d-ink-2)" }}>
       <span className="size-2 rounded-full" style={{ background: APPROVAL[status].c }} aria-hidden />
-      {APPROVAL[status].t}
+      {status === "pending" ? pending : APPROVAL[status].t}
     </span>
   );
 }
@@ -221,17 +221,17 @@ export function DraftForm({ d }: { d: RecordOf<"drafts"> }) {
 }
 
 export function PriceForm({ p }: { p: RecordOf<"prices"> }) {
-  const { v, set, changed, dirty, busy, save, note } = useRecord("prices", p, ["amount", "note"]);
+  const { v, set, changed, dirty, busy, save, note } = useRecord("prices", p, ["amount", "detail", "note"]);
   const act = (status?: "approved" | "declined") =>
-    void save({ ...changed, ...(status ? { amount: v.amount, status } : {}) }, status === "approved" ? "Approved. No live price has changed." : "Saved.");
+    void save({ ...changed, ...(status ? { amount: v.amount, detail: v.detail, status } : {}) }, status === "approved" ? "Approved. No live price has changed." : "Saved.");
   return (
     <article className="border-t py-5 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-medium" style={{ color: "#fff" }}>{p.title}</h4>
-        <ApprovalMark status={p.status} />
+        <ApprovalMark status={p.status} pending="Not set yet" />
       </div>
-      <p className="mt-1 text-sm" style={{ color: "var(--d-ink-2)" }}>{p.detail}</p>
       <input aria-label={`Price: ${p.title}`} value={v.amount} maxLength={100} onChange={(e) => set({ amount: e.target.value })} className={`${field} mt-3 max-w-xs`} style={fieldStyle} />
+      <textarea aria-label={`Terms of ${p.title}`} value={v.detail} rows={3} maxLength={2000} onChange={(e) => set({ detail: e.target.value })} className={`${field} mt-2 leading-relaxed`} style={fieldStyle} />
       <Note label={`Note on ${p.title}`} value={v.note} onChange={(note) => set({ note })} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <ApprovalButtons status={p.status} dirty={dirty} busy={busy} valid={!!v.amount.trim()} act={act} />
