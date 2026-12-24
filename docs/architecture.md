@@ -42,6 +42,8 @@ src/app/
                             GITHUB_SOURCE_TOKEN is set) and returns parsed rows
   api/cron/progress/route.ts  daily (Vercel Cron) → records today's snapshot of every
                             tracker through record_progress_snapshot (PROGRESS_WRITE_KEY)
+  api/cron/tickets/route.ts  daily, 08:00 India time (Vercel Schedules) → emails the top
+                            tickets with their next steps (TICKETS_EMAIL_TO)
 src/lib/tracker-parsers.ts  deterministic markdown-table parsers, one per product;
                             a parser THROWS when its table isn't found so the client
                             keeps the last good data instead of showing wrong numbers

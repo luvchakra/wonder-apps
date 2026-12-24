@@ -158,12 +158,18 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 | `NEWSLETTER_RECIPIENTS` | Comma-separated recipients; defaults to `DASHBOARD_ALLOWED_EMAILS`. |
 | `NEWSLETTER_CADENCE` | `weekly` (default), `monthly`, `both` or `off`. |
 | `NEWSLETTER_FROM` | Optional sender; defaults to `CONTACT_FROM`. |
+| `TICKETS_EMAIL_TO` | Who gets the morning ticket email. No default: empty means it is not sent. |
 | `CRON_SECRET` | 16+ random characters. Vercel Cron sends it as a Bearer token; without it automatic sends refuse to run. |
 
 `vercel.json` schedules two crons (UTC): weekly **Mondays 03:30 (09:00 IST)** and monthly on the
 **1st at 03:45 (09:15 IST)**. Weekly covers the last seven complete days; monthly the previous
 calendar month; both compare with the period before. A retried cron can't double-send (idempotency
 key per period). Vercel Hobby allows these because they run at most daily.
+
+**Morning tickets.** Every day at **08:00 India time** `/api/cron/tickets` emails the top open tickets,
+by priority then severity, each with its next step (`src/lib/plans/morning-email.ts`). It is a Vercel
+*Schedule* (`schedules` in `vercel.json`), not a cron: on Hobby a cron can start any time in its hour, a
+Schedule starts within 15 minutes. If the tickets can't be read, the email says so.
 
 The email is drafted from the stored numbers (collected first if today's are missing): portfolio totals, auto-written highlights (the biggest
 real movements, then anything that needs a look), and one block per product with its headline
