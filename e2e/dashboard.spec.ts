@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/connections"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/connections", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -39,7 +39,7 @@ test.describe("without a session", () => {
   });
 
   test("dashboard and cron endpoints refuse anonymous calls", async ({ request }) => {
-    for (const path of ["/api/dashboard/newsletter/preview", "/api/dashboard/tickets/file/00000000-0000-4000-8000-000000000000", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning"]) {
+    for (const path of ["/api/dashboard/newsletter/preview", "/api/dashboard/tickets/file/00000000-0000-4000-8000-000000000000", "/api/dashboard/pitch/any/deck.pptx", "/api/dashboard/pitch/image/any", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning"]) {
       const res = await request.get(path, { maxRedirects: 0 });
       expect([401, 403, 405, 503, 307], `${path} → ${res.status()}`).toContain(res.status());
     }
@@ -133,6 +133,18 @@ test.describe("with a session", () => {
     await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
     await page.goto("/dashboard/tickets/app-1");
     await expect(page.getByRole("heading", { name: "APP-1" })).toBeVisible();
+  });
+
+  test("Pitch decks opens and says why there is nothing to show", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "Pitch decks" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/pitch$/);
+    await expect(page.getByRole("heading", { name: "Pitch decks aren't available on this deployment" })).toBeVisible();
+  });
+
+  test("a pitch deck change from another site is refused", async ({ request }) => {
+    const res = await request.post("/api/dashboard/pitch", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("Connections opens and says why nothing can be stored", async ({ page }) => {

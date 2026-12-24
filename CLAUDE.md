@@ -80,6 +80,10 @@ Full guide: `docs/dashboard/README.md`.
 - The ticket email's answer links (`/ticket-answer`) work without sign-in: a signed token opens one ticket and can only add a comment. A GET never records anything. Guide: Ticket email.
 - Tickets (`/dashboard/tickets`) are the `issues` records; the id is the ticket number (`ark-11` = ARK-11). Never a second list.
 
+## Pitch decks (/dashboard/pitch): private
+
+- Investor material lives only in `private.pitch_packs` and `private.pitch_images` (migration `0013`), through `src/lib/pitch/store.ts`. Never commit any of the content. No invented customers, revenue or answers: a missing one shows as "[To add: …]". Guide: `docs/dashboard/README.md`, Pitch decks.
+
 ## Connections (/dashboard/connections): private
 
 - Credentials are encrypted by `src/lib/connections/vault.ts` (key: `CONNECTIONS_KEY_SECRET`, hosting settings only) before they reach `private.connection_secrets` (migration `0008`). Never log, commit or return a stored value; never add a fallback key. Guide: `docs/dashboard/README.md`, Connections.

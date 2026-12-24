@@ -186,6 +186,27 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   stored in `private.ticket_files` (migration `0009`) and served only to a signed-in admin.
 - **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
 
+## Pitch decks
+
+`/dashboard/pitch` holds the investor material: a section per app with the deck, a one-pager, a memo,
+investor questions, intro emails, a financial model and a data-room checklist. **The content is private
+and this repository is public, so none of it is ever committed**, including in tests and screenshots.
+
+- One JSON document per app in `private.pitch_packs`, plus `company` for the founder and company details
+  every deck shares, and the pictures in `private.pitch_images` (migration `0013_pitch_packs.sql`). Read and
+  written only by `src/lib/pitch/store.ts` with `PROGRESS_WRITE_KEY`. Shapes: `src/lib/pitch/schema.ts`.
+  Every version is kept in `private.pitch_revisions`.
+- One drawing, two outputs: `layout.ts` turns a slide into positioned elements; the page (`Slide.tsx`) and
+  the PowerPoint file (`pptx.ts`) draw the same ones. Change a layout there, never in one of them.
+- Files are built from the stored content on each download, so they are never out of date. PDF is the
+  browser's print of `/dashboard/print/<app>/<document>`.
+- `model.ts` holds the three-year model; `xlsx.ts` repeats it as live formulas. Change both together, then
+  recalculate a workbook in a spreadsheet app and compare.
+- `{{raise}}` and the like are filled from the answers on the page. A missing answer shows as
+  "[To add: …]" in every file: never invent one. Until a deck is marked ready it says Draft; one on
+  hold says "Draft, not for sharing" and can't be marked ready.
+- The zip for investors leaves out the questions and the emails, which are for the founder. Nothing here sends anything.
+
 ## Connections
 
 `/dashboard/connections` will hold each app's platforms, links and logins. So far it takes the
