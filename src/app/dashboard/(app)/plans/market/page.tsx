@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default function MarketPage() {
   return (
-    <PlansPage title="Go to market." intro="One buyer, one offer and one first step per app, plus the messages and prices waiting for your answer.">
+    <PlansPage title="Go to market." intro="One buyer, one offer and one first step per app, plus the messages to approve and the prices to set.">
       {(plans) => {
         const items = toItems(plans).filter((i) => i.focus === "market");
         const shared = items.filter((i) => i.app === "hub");
@@ -18,7 +18,7 @@ export default function MarketPage() {
               <Card title="Messages" hint="Change the words or approve them as they are. Approving records your yes; this page never sends anything.">
                 {byOrder(plans.drafts).map((d) => <DraftForm key={d.id} d={d} />)}
               </Card>
-              <Card title="First-year prices" hint="Approving records your yes. It doesn't change a price in any app.">
+              <Card title="First-year prices" hint="Set these when you're ready: change the amount or the terms, then approve. It doesn't change a price in any app.">
                 {byOrder(plans.prices).map((p) => <PriceForm key={p.id} p={p} />)}
               </Card>
             </div>
