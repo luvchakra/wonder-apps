@@ -7,11 +7,14 @@ import { defineConfig, devices } from "@playwright/test";
  *
  *   npm run e2e                               # every spec, fresh build
  *   npm run e2e -- e2e/contact.spec.ts        # chosen specs
- *   E2E_SKIP_BUILD=1 npm run e2e -- …         # reuse the last build
+ *   E2E_SKIP_BUILD=1 npm run e2e -- …         # reuse the last e2e build
+ *
+ * The site's own database is a throwaway one, made from supabase/migrations/ for this run and
+ * deleted after it (scripts/e2e-server.mjs), so no test reads or writes the live database.
  *
  * The server gets no mail password and no recipients, so the contact form can never send an
  * email from a test, and no dashboard database URLs, cron secret or progress write key, so a
- * test can neither read a product's data nor write to the WonderApps database.
+ * test can't read a product's data.
  */
 
 const PORT = Number(process.env.E2E_PORT || 3210);
@@ -49,7 +52,9 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /public\.spec\.ts/ },
   ],
   webServer: {
-    command: process.env.E2E_SKIP_BUILD ? `npx next start -p ${PORT}` : `npm run build && npx next start -p ${PORT}`,
+    command: `node scripts/e2e-server.mjs ${PORT}`,
+    // Lets the server delete its throwaway database.
+    gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
     url: BASE_URL,
     timeout: 300_000,
     reuseExistingServer: false,

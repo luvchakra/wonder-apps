@@ -23,7 +23,7 @@ Vercel builds the site on `main` and fails the deployment if the build breaks; `
 |---|---|
 | `public.spec.ts` | Every page in the sitemap: loads, has a heading, no script errors, no sideways scroll (desktop and phone); each deep dive's live-product link and deck PDF; the old WonderAgent address; the Back button |
 | `contact.spec.ts` | The contact form end to end up to sending, server validation (bad email, short message, malformed body), the honeypot |
-| `tracker.spec.ts` | `/appstracker` shows five products with non-zero figures; `/api/tracker` parses every product's live tracker |
+| `tracker.spec.ts` | The site reads the throwaway database; `/appstracker` shows five products with non-zero figures; `/api/tracker` parses every product's live tracker |
 | `dashboard.spec.ts` | Signed out: every dashboard page goes to sign-in, dashboard and cron endpoints refuse anonymous calls, robots.txt excludes the dashboard. Signed in: overview, development trends, a product's trend and "moved" list, every plans page's empty state, and refusal of cross-site plan changes |
 
 Tests run against a **local production build** (`next build` + `next start`, started by
@@ -31,22 +31,33 @@ Tests run against a **local production build** (`next build` + `next start`, sta
 
 - no mail password and no recipients, so the contact form can never send email from a test;
 - no product database URLs, so the dashboard reads no product's data;
-- no cron secret and no progress write key, so nothing can write to the WonderApps database;
+- its own throwaway WonderApps database (below), never the live one;
+- no cron secret and no progress write key;
 - a random dashboard session secret per run and a throwaway allowed address, so the session a
   test mints works only against that server.
 
-The pages read the site's copy and tracker history from the WonderApps database with the
-public, read-only key, as visitors do. No spec creates records or changes a shared setting, so
-there is nothing for a later run to clean up. If a spec ever needs to create data, name it with an
-`e2e-` prefix and delete such records older than two hours in the nightly's "Clean up earlier
-runs" step; if it changes a shared setting, reset it in the same step.
+### The throwaway database
+
+`scripts/e2e-server.mjs` starts a temporary Postgres on the machine running the tests, applies
+every file in `supabase/migrations/`, loads the copy in `supabase/seed/content.json` and ten days
+of made-up tracker history, serves it through PostgREST as the live database does
+(`scripts/test-db.mjs`), builds the site against it and starts it. The database is deleted when
+the run ends, so specs may create data and nothing needs cleaning up. It costs nothing and uses no
+hosted project. A migration that doesn't apply to an empty database fails the run.
+
+- It needs the Postgres server programs. GitHub's Ubuntu machines and the cloud containers have
+  them; elsewhere set `PG_BIN` to their folder, and `POSTGREST_BIN` if not on 64-bit Intel Linux.
+- Pages show the copy in the seed file, not later edits made in the live database. Run
+  `npm run content:backup` and commit the file after editing live copy, so the suite checks it.
+- `.next` holds the test copy after a run. Run `npm run build` again before `npm run decks`.
+- `/api/tracker` still reads the products' tracker files, which are not a database.
 
 ### Run it locally
 
 ```bash
 npm run e2e                                   # every spec, against a fresh local build
 npm run e2e -- e2e/contact.spec.ts            # chosen spec files
-E2E_SKIP_BUILD=1 npm run e2e -- e2e/dashboard.spec.ts   # reuse the last `npm run build`
+E2E_SKIP_BUILD=1 npm run e2e -- e2e/dashboard.spec.ts   # reuse the last e2e build
 npx playwright show-report                    # the HTML report, with traces of failures
 ```
 

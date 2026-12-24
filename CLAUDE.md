@@ -108,7 +108,7 @@ Full guide: `docs/testing.md`.
 - A red nightly is fixed before other work merges. Find the root cause; a test that passes only on retry is flaky and needs one.
 - Before merging something risky (dashboard sign-in, contact form or mailer, migrations or the progress recorder, a cross-page flow), run its specs locally: `npm run e2e -- <specs>`.
 - A change that adds, removes or renames a page or flow updates its spec in the same PR.
-- E2E runs with no mail password, product database URLs or write key. Specs may create test data; name it `e2e-…` (the nightly deletes it at start).
+- E2E never touches a live database: each run makes a throwaway one from `supabase/migrations/` and `supabase/seed/content.json` (`scripts/test-db.mjs`) and deletes it. No mail password, product database URLs or write key. After editing live copy, run `npm run content:backup` and commit it. After an E2E run, `npm run build` before `npm run decks`.
 
 ## Shipping and Vercel budget
 
