@@ -3,7 +3,7 @@ import { deflateRawSync } from "node:zlib";
 import { test } from "node:test";
 import { looksSecret, outlineOf } from "../../src/lib/connections/outline";
 import { parseCsv, readSheets, SheetError } from "../../src/lib/connections/sheet";
-import { storeSheet } from "../../src/lib/connections/store";
+import { refreshOutlines, storeSheet } from "../../src/lib/connections/store";
 import { seal, unseal } from "../../src/lib/connections/vault";
 import { captureLogs, json, scriptedFetch } from "../careers/helpers";
 
@@ -115,13 +115,53 @@ test("what can't be told apart is hidden", () => {
   assert.deepEqual(mask([["Google", "me@example.invalid", "google"]]), [["Google", "[email 1]", "[hidden 1]"]], "no headings: the cell after a login");
   assert.deepEqual(mask([["Platform", "User name", "", "Notes"], ["Google", "someone", "vercel", "thing"]])[1], ["Google", "[hidden 1]", "[hidden 2]", "[hidden 3]"], "a column without a heading");
   assert.deepEqual(mask([["Platform", "Notes"], ["Google", "open the console and use bluehorse for the team"]])[1][1], "open the console and use … for the team");
-  assert.deepEqual(mask([["Platform", "Notes"], ["Google", "the pin for the team is google"]])[1][1], "[hidden 1]");
-  assert.deepEqual(mask([["Platform", "Link"], ["Hook", "https://u:pw@hooks.example/services/T0AB12/zzz?x=1"]])[1][1], "[hidden 1]");
-  assert.deepEqual(mask([["Platform", "Link"], ["Hook", "https://hooks.example/services/T0AB12"]])[1][1], "https://hooks.example/services/…");
+  assert.deepEqual(mask([["Platform", "Notes"], ["Google", "the pin for the team is google"]])[1][1], "the pin for the team is …");
+  assert.deepEqual(mask([["Platform", "Link"], ["Google", "https://u:pw@hooks.example/services/T0AB12/zzz?x=1"]])[1][1], "[hidden 1]");
+  assert.deepEqual(mask([["Platform", "Link"], ["Google", "https://hooks.example/services/T0AB12"]])[1][1], "https://hooks.example/services/…");
   assert.deepEqual(mask([["Platform", "Login details"], ["Google", "me@example.invalid\ngoogle"]])[1][1], "[email 1]\n[hidden 1]", "the line after a login");
   for (const heading of ["Password", "Pass", "PWD", "API_KEY", "Client Secret", "Access Token", "Recovery codes", "Login password", "Value"])
     assert.equal(mask([["Platform", heading], ["Google", "https://google.com"]])[1][1], "[hidden 1]", heading);
   for (const v of ["eyJhbGciOiJIUzI1NiJ9.e30.x", "postgres://u:p@h/db", "-----BEGIN X", "Welcome2024", "abc@123", "4411"]) assert.ok(looksSecret(v), v);
+});
+
+test("in a Key and Value table the key column names things and says which values are credentials", () => {
+  assert.deepEqual(
+    mask([
+      ["Key", "Value", "Notes"],
+      ["NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co"],
+      ["WHATSAPP_WEBHOOK_VERIFY_TOKEN", "vercel", "From WhatsApp, the token is vercel", "", "vercel"],
+      ["Supabase account", "me@example.invalid"],
+      ["ABCD_EFGH_IJKL"],
+      ["tigerlion"],
+      ["XYZ_KEY=hunter"],
+      ["Something else", "google"],
+    ]).slice(1),
+    [
+      ["NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co"],
+      ["WHATSAPP_WEBHOOK_VERIFY_TOKEN", "[hidden 1]", "From WhatsApp, the token is …", "", "[hidden 1]"],
+      ["Supabase account", "[email 1]"],
+      ["[hidden 2]"],
+      ["[hidden 3]"],
+      ["[hidden 4]"],
+      ["[hidden 5]", "[hidden 6]"],
+    ],
+  );
+});
+
+test("a sheet masked by older rules is masked again from its sealed file", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const row = { id, name: "x.csv", outline: { sheets: [] }, uploaded_at: "2026-12-24", uploaded_by: "a" };
+  const { f, calls } = scriptedFetch([json(200, [row]), json(200, seal(`sheet:${id}`, Buffer.from(CSV))), json(200, null)]);
+  const real = globalThis.fetch;
+  globalThis.fetch = f;
+  try {
+    assert.deepEqual(await refreshOutlines(), { updated: 1, failed: 0 });
+    const sent = calls[2].body!;
+    assert.equal(JSON.parse(sent).p_outline.v, 2);
+    for (const s of SECRETS) assert.ok(!sent.includes(s), s);
+  } finally {
+    globalThis.fetch = real;
+  }
 });
 
 test("a sealed value opens only for its own record and key", () => {

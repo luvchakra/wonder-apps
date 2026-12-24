@@ -68,6 +68,10 @@ test.describe("without a session", () => {
     expect(res.status()).toBe(401);
   });
 
+  test("masking stored sheets again refuses anonymous calls", async ({ request }) => {
+    expect([401, 503]).toContain((await request.post("/api/cron/connections")).status());
+  });
+
   test("search engines are told to stay out of the dashboard", async ({ request }) => {
     const robots = await (await request.get("/robots.txt")).text();
     expect(robots).toMatch(/Disallow: \/dashboard/);

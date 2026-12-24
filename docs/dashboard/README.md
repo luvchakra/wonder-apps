@@ -196,6 +196,8 @@ credential spreadsheet the pages will be designed from.
   judged by its content and the headings and labels around it. Known words (`vocabulary.ts`), names
   of apps and platforms, and shortened links stay; passwords, keys, logins and anything unclear
   become numbered markers, the same value always the same marker. When unsure, it hides.
+- After a change to the masking rules, raise `OUTLINE_VERSION` and `POST /api/cron/connections` with
+  `CONNECTIONS_WORKER_KEY`: stored sheets are masked again. It answers with counts only.
 - `vault.ts` is the only code that locks or unlocks a value, so an outside vault can replace it.
 - Losing or changing `CONNECTIONS_KEY_SECRET` makes everything stored unreadable.
 - This repo is public: never commit a real sheet, value or outline, in tests or docs either.
