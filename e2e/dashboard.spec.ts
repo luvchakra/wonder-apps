@@ -64,7 +64,7 @@ test.describe("without a session", () => {
   });
 
   test("a credential sheet can't be uploaded anonymously", async ({ request }) => {
-    const res = await request.post("/api/dashboard/connections", { multipart: { open: "[]", file: { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") } }, maxRedirects: 0 });
+    const res = await request.post("/api/dashboard/connections", { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") } }, maxRedirects: 0 });
     expect(res.status()).toBe(401);
   });
 
@@ -122,7 +122,7 @@ test.describe("with a session", () => {
   });
 
   test("an upload from another site is refused", async ({ request }) => {
-    const res = await request.post("/api/dashboard/connections", { multipart: { open: "[]" }, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    const res = await request.post("/api/dashboard/connections", { multipart: { action: "remove" }, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
     expect(res.status()).toBe(403);
   });
 

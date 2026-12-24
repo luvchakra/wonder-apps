@@ -1,117 +1,132 @@
 import { z } from "zod";
 import type { Sheet } from "./sheet";
+import { allKnown, hasFieldWord } from "./vocabulary";
 
 /**
- * What a sheet looks like without what it says: sheet names, headings, counts, and the values of
- * only those columns the admin chose to leave readable. Everything else is hidden by default, and
- * anything that looks like a password or key stays hidden even in a readable column.
+ * A copy of an uploaded sheet with everything that could be a credential replaced, so its
+ * structure can be analysed without the values. Nobody prepares the sheet or marks columns: every
+ * cell is judged by what it says and by the headings and labels around it, and a cell that can't
+ * be told apart safely is hidden. The same value always gets the same marker ("[hidden 4]",
+ * "[email 1]"), so an account used in many places is still recognisable. Rows and columns keep
+ * the positions `readSheets` gives them, so an analysis can point back at the encrypted original.
  */
 
-export type Column = { letter: string; heading: string; filled: number; kinds: string[]; multiline: boolean; open: boolean };
-export type SheetOutline = { name: string; rowCount: number; hyperlinks: number; headingRow: boolean; columns: Column[]; sample: string[][] };
-export type Outline = { sheets: SheetOutline[] };
-
-/** Chosen readable columns, as "sheet index:column index". */
-export type OpenColumns = ReadonlySet<string>;
-export const columnKey = (sheet: number, column: number) => `${sheet}:${column}`;
-
-export const HIDDEN = "••••";
-const MAX_SAMPLE_ROWS = 300;
-const MAX_TEXT = 160;
-
-const SAFE = /^(#|no\.?|s\.?\s?no\.?|sr\.?\s?no\.?|app(lication)?s?|app(lication)? name|product|project|platforms?|platform name|service|tool|tech(nology)?( stack)?|stack|provider|vendor|category|type|environment|env|purpose|used for|usage|plan|tier|status|url|link|website|console|dashboard|login url|login link|go to link|site)$/i;
-const HEADING = /\b(app|application|product|project|platform|service|tool|tech|stack|provider|vendor|category|type|environment|env|purpose|url|link|website|user ?name|user|login|email|account|password|pwd|pass|secret|key|token|value|notes?|remarks?|comments?|description|status|name)\b/i;
-
-const letterOf = (i: number): string => (i >= 26 ? letterOf(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
-
-/** Deliberately broad: a harmless value hidden by mistake costs nothing. */
-export function looksSecret(value: string): boolean {
-  const v = value.trim();
-  if (/-----BEGIN|(password|passwd|pwd|secret|token|api.?key)\s*[:=]/i.test(v)) return true;
-  if (/^[a-z][a-z0-9+.-]*:\/\/[^/\s]*:[^/\s]*@/i.test(v)) return true;
-  return v.split(/\s+/).some((word) => {
-    if (/^https?:\/\//i.test(word)) return false; // `safeText` has already shortened links
-    if (/^(sk|pk|rk|ghp|gho|github_pat|sb|sbp|xox[a-z]|AKIA|AIza|eyJ|re|whsec|wjcs)[_-]?[A-Za-z0-9_-]{12,}/.test(word)) return true;
-    const digit = /\d/.test(word);
-    const mixed = /[a-z]/.test(word) && /[A-Z]/.test(word);
-    if (word.length >= 8 && digit && mixed) return true;
-    if (word.length >= 6 && digit && /[A-Za-z]/.test(word) && /[!@#$%^&*?~+=]/.test(word) && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(word)) return true;
-    return word.length >= 24 && digit && /^[A-Za-z0-9_+/=.-]+$/.test(word);
-  });
-}
-
-/** Text that may be shown: secrets hidden, and links cut down to their address and path. */
-function safeText(value: string): string {
-  const text = value.replace(/https?:\/\/[^\s]+/gi, (link) => {
-    try {
-      const u = new URL(link);
-      const path = u.pathname.split("/").map((p) => (looksSecret(p) || p.length > 40 ? HIDDEN : p)).join("/");
-      return `${u.origin}${path}${u.search || u.hash ? `?${HIDDEN}` : ""}`;
-    } catch {
-      return HIDDEN;
-    }
-  });
-  if (looksSecret(text)) return HIDDEN;
-  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text;
-}
-
-function kindOf(v: string): string {
-  if (/^https?:\/\/|^www\./i.test(v)) return "link";
-  if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v)) return "email";
-  if (/^-?\d+([.,]\d+)?$/.test(v)) return "number";
-  return "text";
-}
-
-/** Rows above the headings (a title, say) are left out. No recognised heading → -1, so a first row of values is never shown as headings. */
-export function headingRowOf(rows: string[][]): number {
-  return rows.slice(0, 15).findIndex((r) => {
-    const cells = r.filter(Boolean);
-    return cells.length >= 2 && cells.filter((c) => c.length <= 40 && HEADING.test(c)).length >= Math.min(2, cells.length);
-  });
-}
-
-/** Columns readable unless the admin says otherwise: only headings that can't hold a credential. */
-export function suggestedOpen(sheets: Sheet[]): Set<string> {
-  const open = new Set<string>();
-  sheets.forEach((s, si) => {
-    const h = headingRowOf(s.rows);
-    if (h >= 0) s.rows[h].forEach((c, ci) => { if (SAFE.test(c.trim())) open.add(columnKey(si, ci)); });
-  });
-  return open;
-}
-
-export function outlineOf(sheets: Sheet[], open: OpenColumns): Outline {
-  return {
-    sheets: sheets.map((s, si) => {
-      const h = headingRowOf(s.rows);
-      const body = s.rows.slice(h + 1);
-      const width = Math.max(0, ...s.rows.map((r) => r.length));
-      const columns = Array.from({ length: width }, (_, ci): Column => {
-        const values = body.map((r) => r[ci] ?? "").filter(Boolean);
-        return {
-          letter: letterOf(ci),
-          heading: h >= 0 ? safeText(s.rows[h][ci] ?? "") : "",
-          filled: values.length,
-          kinds: [...new Set(values.map(kindOf))].sort(),
-          multiline: values.some((v) => v.includes("\n")),
-          open: open.has(columnKey(si, ci)),
-        };
-      });
-      const sample = body.slice(0, MAX_SAMPLE_ROWS).map((r) => columns.map((c, ci) => (!r[ci] ? "" : c.open ? safeText(r[ci]) : HIDDEN)));
-      return { name: safeText(s.name), rowCount: body.length, hyperlinks: s.hyperlinks, headingRow: h >= 0, columns, sample };
-    }),
-  };
-}
-
-export const outlineShape = z.object({
-  sheets: z.array(
-    z.object({
-      name: z.string(),
-      rowCount: z.number(),
-      hyperlinks: z.number(),
-      headingRow: z.boolean(),
-      columns: z.array(z.object({ letter: z.string(), heading: z.string(), filled: z.number(), kinds: z.array(z.string()), multiline: z.boolean(), open: z.boolean() })),
-      sample: z.array(z.array(z.string())),
-    }),
-  ),
+export type Outline = { sheets: { name: string; hyperlinks: number; rows: string[][] }[] };
+export const outlineShape: z.ZodType<Outline> = z.object({
+  sheets: z.array(z.object({ name: z.string(), hyperlinks: z.number(), rows: z.array(z.array(z.string())) })),
 });
+
+const SECRET = /pas+w|pas+\s?(code|phrase)|\bpass\b|pwd|psw|\bpw\b|secret|token|key|\bpin\b|otp|\bcodes?\b|cred|\bauth\b|private|recover|backup|2fa|mfa|salt|hash|signing|cvv|card|dsn|conn(ection)?[\s_]?str|webhook|answer|phrase|\bvalues?\b/i;
+/** "API_KEY" has no word break around its parts; spaces give it some. */
+const isSecretLabel = (s: string) => SECRET.test(s.replace(/[_-]+/g, " "));
+/** Headings whose column names things rather than unlocking them. */
+const NAMING = /^(app(lication)?s?|products?|projects?|platforms?|services?|tools?|tech(nology)?( stack)?|stack|providers?|vendors?|category|type|environment|env|purpose|used for|usage|plan|tier|status|region|(s|sr|sl)?\.?\s?no\.?|#)( name)?$/i;
+const EMAIL = /[^\s@<>()[\],;:"']+@[^\s@<>()[\],;:"']+\.[a-z]{2,}/gi;
+const LINK = /https?:\/\/[^\s<>"']+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|app|dev|ai|co|in|biz|me|cloud|sh|so|xyz)\b(?:\/[^\s<>"']*)?/gi;
+const isAll = (re: RegExp, s: string) => s.replace(re, "").trim() === "";
+
+/** Deliberately broad: a harmless value hidden by mistake costs little. */
+export function looksSecret(value: string): boolean {
+  if (/-----BEGIN|:\/\/[^/\s]*:[^/\s]*@/.test(value)) return true;
+  return value.split(/\s+/).some((word) => {
+    const digit = /\d/.test(word);
+    if (/^(sk|pk|rk|ghp|gho|github_pat|sb|sbp|xox[a-z]|AKIA|AIza|eyJ|re|whsec|wjcs)[_-]?[A-Za-z0-9_-]{12,}/.test(word)) return true;
+    if (word.length >= 6 && digit && /[A-Za-z]/.test(word)) return true;
+    if (word.length >= 5 && /[A-Za-z0-9]/.test(word) && /[!@#$%^*~=]/.test(word)) return true;
+    return word.length >= 24 || /^\d{3,}$/.test(word);
+  });
+}
+
+/** Where a link goes, without anything that could open it: no sign-in part, query or odd-looking path. */
+function shortLink(raw: string): string {
+  try {
+    const u = new URL(/^https?:/i.test(raw) ? raw : `https://${raw}`);
+    const path = u.pathname.split("/").map((p) => (/^[a-z._-]{0,30}$/i.test(p) || /^\d{1,2}$/.test(p) ? p : "…")).join("/");
+    return `${u.origin}${path === "/" ? "" : path}${u.search || u.hash ? "?…" : ""}`;
+  } catch {
+    return "[link]";
+  }
+}
+
+const isLabel = (s: string) => s.length <= 60 && !/\n|\b(is|was)\b/i.test(s) && s.split(/\s+/).length <= 6 && allKnown(s) && hasFieldWord(s);
+
+/** A heading row: at least two labels, mostly labels, and no value-like cell. */
+function isHeadingRow(row: string[]): boolean {
+  const cells = row.filter(Boolean);
+  const labels = cells.filter(isLabel).length;
+  return labels >= 2 && labels >= cells.length * 0.6 && cells.every((c) => c.length <= 60 && !looksSecret(c) && c.search(EMAIL) < 0 && c.search(LINK) < 0);
+}
+
+type Context = "secret" | "naming" | "plain" | "unknown";
+
+export function outlineOf(sheets: Sheet[]): Outline {
+  const seen = new Map<string, string>();
+  let hidden = 0;
+  let emails = 0;
+  const marker = (kind: "hidden" | "email", value: string) => {
+    const key = value.trim().toLowerCase() === value.trim() || kind === "email" ? `${kind}:${value.trim().toLowerCase()}` : `${kind}=${value.trim()}`;
+    if (!seen.has(key)) seen.set(key, `[${kind} ${kind === "email" ? ++emails : ++hidden}]`);
+    return seen.get(key)!;
+  };
+
+  function maskLine(line: string, context: Context): string {
+    const text = line.trim();
+    if (!text) return "";
+    if (context === "secret") return marker("hidden", text);
+    // "Password: …", "User = …", "Key - …" inside one cell
+    const pair = /^([^:=]{2,40}?)\s*(?::(?!\/\/)|=|\s[-–]\s)\s*(.+)$/.exec(text);
+    if (pair && allKnown(pair[1])) return `${pair[1]}: ${maskLine(pair[2], isSecretLabel(pair[1]) ? "secret" : context === "naming" ? "plain" : context)}`;
+    if (/-----BEGIN|:\/\/[^/\s]*:[^/\s]*@/.test(text)) return marker("hidden", text);
+    if (isAll(EMAIL, text)) return text.replace(EMAIL, (m) => marker("email", m));
+    if (isAll(LINK, text)) return text.replace(LINK, shortLink);
+    if (context === "unknown" || looksSecret(text.replace(EMAIL, "").replace(LINK, ""))) return marker("hidden", text);
+    const count = text.split(/\s+/).length;
+    if (isSecretLabel(text) && !(count <= 5 && allKnown(text) && !/\b(is|was)\b/i.test(text))) return marker("hidden", text);
+    if (allKnown(text)) return text;
+    if (context === "naming" && text.length <= 80) return text.replace(EMAIL, (m) => marker("email", m)).replace(LINK, shortLink);
+    if (count <= 3) return marker("hidden", text);
+    // A sentence: known words stay, the rest is hidden word by word.
+    return text
+      .split(/\s+/)
+      .map((w) => (isAll(EMAIL, w) ? marker("email", w) : isAll(LINK, w) ? shortLink(w) : allKnown(w) ? w : "…"))
+      .join(" ")
+      .replace(/…(?: …)+/g, "…");
+  }
+
+  function maskSheet(rows: string[][]): string[][] {
+    let headings: string[] | null = null;
+    let interrupted = false; // an empty or one-cell row since the headings: the table may have ended
+    return rows.map((row) => {
+      if (isHeadingRow(row)) {
+        headings = row;
+        interrupted = false;
+        return row.map((c) => (/^[\w\s./&()#'-]*$/.test(c) ? c : marker("hidden", c)));
+      }
+      const filled = row.filter(Boolean).length;
+      if (filled < 2) interrupted = true;
+      const inTable = !interrupted || filled > 2;
+      let rowSecret = false; // the nearest label to the left names a credential
+      return row.map((cell, i) => {
+        if (!cell) return "";
+        const left = row[i - 1] ?? "";
+        const heading = headings?.[i];
+        if (isLabel(left)) rowSecret = isSecretLabel(left);
+        const afterSecretLabel = isLabel(left) && isSecretLabel(left);
+        const headingSecret = !!heading && isSecretLabel(heading);
+        if (isLabel(cell) && !afterSecretLabel && !headingSecret) return cell;
+        const context: Context =
+          rowSecret || headingSecret ? "secret"
+          : heading ? (inTable && NAMING.test(heading.trim()) ? "naming" : "plain")
+          : headings && i > 0 ? "unknown" // a column without a heading, in a sheet that has them
+          : !headings && left && left.search(EMAIL) >= 0 ? "secret" // no headings: what follows a login is most likely its password
+          : "plain";
+        return cell
+          .split(/\r?\n/)
+          .map((l, n, all) => maskLine(l, n && isAll(EMAIL, all[n - 1].trim()) && all[n - 1].trim() && !/[:=]/.test(l) ? "secret" : context))
+          .join("\n");
+      });
+    });
+  }
+
+  return { sheets: sheets.map((s) => ({ name: maskLine(s.name, "naming"), hyperlinks: s.hyperlinks, rows: maskSheet(s.rows) })) };
+}

@@ -8,7 +8,6 @@ import { getSession } from "@/lib/dashboard/session";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const openColumns = z.array(z.string().regex(/^\d{1,4}:\d{1,4}$/)).max(5000);
 const fail = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers: noStore });
 
 /** Admin only: store a credential sheet, or wipe one. No answer ever carries a stored file or value. */
@@ -30,15 +29,8 @@ export async function POST(req: Request) {
   }
 
   const file = form.get("file");
-  let open: unknown;
-  try {
-    open = JSON.parse(String(form.get("open")));
-  } catch {
-    return fail(400, "Malformed request.");
-  }
-  const chosen = openColumns.safeParse(open);
-  if (!(file instanceof File) || !file.name || !chosen.success) return fail(400, "Malformed request.");
+  if (!(file instanceof File) || !file.name) return fail(400, "Choose a file first.");
   if (file.size > MAX_FILE_BYTES) return fail(413, "That file is larger than 2 MB.");
-  const r = await storeSheet(file.name, new Uint8Array(await file.arrayBuffer()), new Set(chosen.data), session.email);
+  const r = await storeSheet(file.name, new Uint8Array(await file.arrayBuffer()), session.email);
   return r.ok ? NextResponse.json(r, { headers: noStore }) : fail(r.status, r.error);
 }

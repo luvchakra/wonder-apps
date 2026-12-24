@@ -183,13 +183,14 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 `/dashboard/connections` will hold each app's platforms, links and logins. So far it takes the
 credential spreadsheet the pages will be designed from.
 
-- The browser opens the .xlsx or .csv and shows its outline: headings, row counts, and the values of
-  the columns the admin ticks as readable. Everything else shows as dots, and so does anything in a
-  readable column that looks like a password or key (`outline.ts`). Nothing is sent before the upload
-  button is pressed.
-- The server rebuilds the outline itself, encrypts the whole file (`vault.ts`, AES-256-GCM, key from
-  `CONNECTIONS_KEY_SECRET`) and stores both in `private.connection_secrets` (migration `0008`).
-  No page or answer gives a stored file back. Removing one wipes it.
+- The admin only chooses the .xlsx or .csv and uploads it, in any layout. The server encrypts the
+  whole file (`vault.ts`, AES-256-GCM, key from `CONNECTIONS_KEY_SECRET`) and stores it in
+  `private.connection_secrets` (migration `0008`). No page or answer gives a stored file back.
+  Removing one wipes it.
+- Beside it goes a masked copy (`outline.ts`) that the structure is worked out from. Each cell is
+  judged by its content and the headings and labels around it. Known words (`vocabulary.ts`), names
+  of apps and platforms, and shortened links stay; passwords, keys, logins and anything unclear
+  become numbered markers, the same value always the same marker. When unsure, it hides.
 - `vault.ts` is the only code that locks or unlocks a value, so an outside vault can replace it.
 - Losing or changing `CONNECTIONS_KEY_SECRET` makes everything stored unreadable.
 - This repo is public: never commit a real sheet, value or outline, in tests or docs either.
