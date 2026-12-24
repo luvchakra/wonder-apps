@@ -12,6 +12,20 @@
   "regions": [
     "bom1"
   ],
+  "schedules": {
+    "tickets-morning": {
+      "schedule": "0 8 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/cron/tickets?edition=morning",
+      "requestMethod": "GET"
+    },
+    "tickets-evening": {
+      "schedule": "0 18 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/cron/tickets?edition=evening",
+      "requestMethod": "GET"
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/progress",

@@ -170,6 +170,16 @@ real movements, then anything that needs a look), and one block per product with
 KPIs, deltas and a daily signups bar chart. From `/dashboard/newsletter` you can preview any
 period, download the HTML, send yourself a test, or send to the list now.
 
+## Ticket email
+
+Every day at **08:00 and 18:00 India time**, `/api/cron/tickets` emails the top open tickets, by priority
+then severity, each with its next step (`src/lib/plans/ticket-email.ts`). Done and parked tickets are left
+out. It goes only to `TICKET_EMAIL_TO`; there is no default, so unset means it is not sent. If the tickets
+can't be read, the email says so.
+
+It runs on Vercel *Schedules* (`schedules` in `vercel.json`, beta), not a cron: on Hobby a cron can start
+any time in its hour, while a Schedule starts within 15 minutes.
+
 ## Adding or changing a metric
 
 Edit `src/lib/dashboard/apps/<product>.ts` (contract in `src/lib/dashboard/types.ts`), add the
