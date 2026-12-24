@@ -209,8 +209,18 @@ and this repository is public, so none of it is ever committed**, including in t
 
 ## Connections
 
-`/dashboard/connections` will hold each app's platforms, links and logins. So far it takes the
-credential spreadsheet the pages will be designed from.
+`/dashboard/connections` lists every platform each app uses, with its link, login, passwords and keys.
+
+- Everything about a connection except its app, platform and the names of its values is encrypted
+  before it is stored (`entries.ts`, migration `0012`: `private.connections`, values in
+  `private.connection_secrets`). The page gets the names of passwords and keys, never the values.
+- Showing or copying a value, and any change, needs a sign-in from the last 30 minutes (`FRESH_S`,
+  `session.ts`); older sessions get a "Sign in again" link (`/dashboard/login?to=connections`).
+- Every view, copy and change goes to `private.connection_log`, in the same transaction that hands
+  the value out. The page shows the latest 100.
+- Edits carry the version they were based on. Removing a connection wipes its values.
+
+### From a spreadsheet
 
 - The admin only chooses the .xlsx or .csv and uploads it, in any layout. The server encrypts the
   whole file (`vault.ts`, AES-256-GCM, key from `CONNECTIONS_KEY_SECRET`) and stores it in
@@ -222,6 +232,10 @@ credential spreadsheet the pages will be designed from.
   become numbered markers, the same value always the same marker. When unsure, it hides.
 - After a change to the masking rules, raise `OUTLINE_VERSION` and `POST /api/cron/connections` with
   `CONNECTIONS_WORKER_KEY`: stored sheets are masked again. It answers with counts only.
+- The masked copy is turned into a plan (`schema.ts`, `plan`): which cell is which app's login, link or
+  key. It holds cell positions, never values, and lives in the sheet's `plan` column. The same `POST`
+  fills the connections from it on the server. Running a new plan updates what the import made and
+  leaves anything an admin edited or removed.
 - `vault.ts` is the only code that locks or unlocks a value, so an outside vault can replace it.
 - Losing or changing `CONNECTIONS_KEY_SECRET` makes everything stored unreadable.
 - This repo is public: never commit a real sheet, value or outline, in tests or docs either.

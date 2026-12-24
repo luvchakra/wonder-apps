@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { applyPlans } from "@/lib/connections/entries";
 import { refreshOutlines } from "@/lib/connections/store";
 import { noStore } from "@/lib/dashboard/request-guards";
 
@@ -11,13 +12,16 @@ const same = (a: string, b: string) => Buffer.byteLength(a) === Buffer.byteLengt
 const reply = (status: number, body: object) => NextResponse.json(body, { status, headers: noStore });
 
 /**
- * Upkeep of stored credential sheets, called by hand with `Authorization: Bearer
- * $CONNECTIONS_WORKER_KEY`. That key opens nothing else, and the answer is only ever two counts.
+ * Upkeep of stored credential sheets: masks them again after a rule change and turns a sheet with
+ * a plan into connections. Called by hand with `Authorization: Bearer
+ * $CONNECTIONS_WORKER_KEY`. That key opens nothing else, and the answer is only ever counts.
  */
 export async function POST(req: Request) {
   const secret = process.env.CONNECTIONS_WORKER_KEY ?? "";
   if (secret.length < 32) return reply(503, { ok: false, error: "Not configured." });
   if (!same((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""), secret)) return reply(401, { ok: false });
-  const r = await refreshOutlines();
-  return reply(r.failed ? 502 : 200, { ok: !r.failed, ...r });
+  const masked = await refreshOutlines();
+  const plans = await applyPlans();
+  const ok = !masked.failed && !plans.failed;
+  return reply(ok ? 200 : 502, { ok, masked, plans });
 }
