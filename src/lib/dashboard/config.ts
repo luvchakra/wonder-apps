@@ -19,6 +19,12 @@ export const dashboardConfig = {
     const s = process.env.DASHBOARD_SESSION_SECRET ?? "";
     return s.length >= 32 ? s : null;
   },
+  /** "Continue with Google". Null until both values are set, and then the button isn't shown. */
+  google: (): { id: string; secret: string } | null => {
+    const id = process.env.DASHBOARD_GOOGLE_CLIENT_ID?.trim();
+    const secret = process.env.DASHBOARD_GOOGLE_CLIENT_SECRET?.trim();
+    return id && secret ? { id, secret } : null;
+  },
   /** Bump to sign everyone out at once. */
   sessionVersion: () => process.env.DASHBOARD_SESSION_VERSION ?? "1",
   /** Day boundaries for every chart and newsletter. */
@@ -47,7 +53,7 @@ export const dashboardConfig = {
 /** `__Host-` cookies need HTTPS; locally we fall back to plain names. */
 export const cookieNames = () => {
   const p = dashboardConfig.isProd() ? "__Host-" : "";
-  return { session: `${p}wa_session`, challenge: `${p}wa_challenge` };
+  return { session: `${p}wa_session`, challenge: `${p}wa_challenge`, google: `${p}wa_google` };
 };
 
 export const SESSION_TTL_S = 12 * 60 * 60;

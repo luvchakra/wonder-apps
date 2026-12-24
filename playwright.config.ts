@@ -63,6 +63,9 @@ export default defineConfig({
     env: {
       DASHBOARD_SESSION_SECRET: process.env.DASHBOARD_SESSION_SECRET,
       DASHBOARD_ALLOWED_EMAILS: process.env.DASHBOARD_ALLOWED_EMAILS,
+      // Not a real client: enough to show the button and check where it leads. Google is never called.
+      DASHBOARD_GOOGLE_CLIENT_ID: "e2e-client.invalid",
+      DASHBOARD_GOOGLE_CLIENT_SECRET: "e2e-not-a-secret",
       // Never send mail, never reach a product database, never write progress.
       SMTP_PASS: "",
       CONTACT_RECIPIENTS: "",

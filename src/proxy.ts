@@ -8,7 +8,7 @@ import { sessionFromToken } from "@/lib/dashboard/tokens";
  * Pages and route handlers check the session again themselves (see session.ts), so a
  * proxy bypass would still not expose data.
  */
-const PUBLIC = [/^\/dashboard\/login\/?$/, /^\/api\/dashboard\/auth\/(request|verify)\/?$/];
+const PUBLIC = [/^\/dashboard\/login\/?$/, /^\/api\/dashboard\/auth\/(request|verify|google|google\/callback)\/?$/];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
