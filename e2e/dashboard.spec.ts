@@ -97,6 +97,23 @@ test.describe("with a session", () => {
     await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
   });
 
+  test("the product pages sit under a Dashboards menu that opens and closes, on a computer and a phone", async ({ page }) => {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/dashboard");
+      const nav = page.getByRole("navigation", { name: "Dashboard", exact: true });
+      const menu = nav.getByRole("button", { name: "Dashboards" });
+      const product = nav.getByRole("group", { name: "Dashboards" }).getByRole("link", { name: "WonderID" });
+      await expect(menu).toHaveAttribute("aria-expanded", "true");
+      await product.click();
+      await expect(page).toHaveURL(/\/dashboard\/wonderid$/);
+      await expect(product).toHaveAttribute("aria-current", "page");
+      await menu.click();
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+      await expect(product).toBeHidden();
+    }
+  });
+
   test("every plans page opens and says why there is nothing to show", async ({ page }) => {
     await page.goto("/dashboard");
     await page.getByRole("link", { name: "Plans" }).click();
