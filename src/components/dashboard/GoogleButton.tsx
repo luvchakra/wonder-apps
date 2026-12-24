@@ -1,10 +1,9 @@
 /** Only rendered when Google sign-in is configured. A plain link, so nothing prefetches the sign-in route. */
-export function GoogleButton() {
+export function GoogleButton({ to }: { to?: string }) {
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- an API route that redirects to Google, not a page */}
       <a
-        href="/api/dashboard/auth/google"
+        href={`/api/dashboard/auth/google${to ? `?to=${to}` : ""}`}
         className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border text-[15px] font-semibold transition-colors hover:border-white/40"
         style={{ borderColor: "rgba(255,255,255,0.16)", color: "#fff" }}
       >
