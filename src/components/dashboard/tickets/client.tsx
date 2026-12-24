@@ -247,13 +247,14 @@ const TEXT_FIELDS = [
   ["why", "Problem and why it matters", 4000, 4],
   ["next", "Next step", 1000, 3],
   ["waits", "Waiting on", 300, 1],
+  ["ask", "Yes or no question", 500, 1],
   ["fix", "Details", 4000, 4],
   ["area", "Area", 80, 1],
 ] as const;
 
 function TicketText({ ticket }: { ticket: Ticket }) {
-  const saved = { ...ticket, next: ticket.next ?? "", waits: ticket.waits ?? "", fix: ticket.fix ?? "", why: ticket.why ?? "", area: ticket.area ?? "", due: ticket.due ?? "" };
-  const { base, v, set, changed, dirty, busy, save, note } = useRecord("issues", saved, ["title", "why", "next", "waits", "fix", "area", "due"]);
+  const saved = { ...ticket, next: ticket.next ?? "", waits: ticket.waits ?? "", ask: ticket.ask ?? "", fix: ticket.fix ?? "", why: ticket.why ?? "", area: ticket.area ?? "", due: ticket.due ?? "" };
+  const { base, v, set, changed, dirty, busy, save, note } = useRecord("issues", saved, ["title", "why", "next", "waits", "ask", "fix", "area", "due"]);
   const [open, setOpen] = useState(false);
   if (!open)
     return (
@@ -285,7 +286,7 @@ function TicketText({ ticket }: { ticket: Ticket }) {
       <label className="grid justify-start gap-1 text-xs" style={soft}>Due<input type="date" value={v.due} onChange={(e) => set({ due: e.target.value })} className={select} style={fieldStyle} /></label>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={btn} style={solid} disabled={busy || !dirty || !v.title.trim()}>Save</button>
-        <button type="button" className={btn} style={{ color: "var(--d-ink-2)" }} onClick={() => { set(Object.fromEntries((["title", "why", "next", "waits", "fix", "area", "due"] as const).map((k) => [k, base[k]]))); setOpen(false); }}>Cancel</button>
+        <button type="button" className={btn} style={{ color: "var(--d-ink-2)" }} onClick={() => { set(Object.fromEntries((["title", "why", "next", "waits", "ask", "fix", "area", "due"] as const).map((k) => [k, base[k]]))); setOpen(false); }}>Cancel</button>
         {note}
       </div>
     </form>

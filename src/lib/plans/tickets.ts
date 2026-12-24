@@ -29,7 +29,7 @@ export const ticketId = (app: string, n: number) => `${app}-${String(n).padStart
 
 const clip = (s: string) => (s.length > 300 ? `${s.slice(0, 299)}…` : s);
 const quote = (s: string | undefined) => (s ? `“${clip(s)}”` : "empty");
-const TEXTS = { title: "Title", next: "Next step", waits: "Waiting on", area: "Area", fix: "Details", why: "Problem and why it matters" } as const;
+const TEXTS = { title: "Title", next: "Next step", waits: "Waiting on", ask: "Yes or no question", area: "Area", fix: "Details", why: "Problem and why it matters" } as const;
 
 /** What changed, from and to, for the ticket's audit history. Long texts are cut: every version is kept in full in the database. */
 export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
