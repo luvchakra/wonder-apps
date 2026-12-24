@@ -27,6 +27,8 @@ export async function sendMail(opts: {
   subject: string;
   text: string;
   html: string;
+  /** The AMP for Email version, for mail apps that can show forms. Others show `html`. */
+  amp?: string;
   from?: string;
   replyTo?: string;
   /** A stable id for the message (e.g. one newsletter per period), so a repeat shows as the same email. */
@@ -52,6 +54,7 @@ export async function sendMail(opts: {
       subject: opts.subject,
       text: opts.text,
       html: opts.html,
+      amp: opts.amp,
       messageId: opts.messageKey ? `<${opts.messageKey.replace(/[^\w.-]/g, "-")}@${user.split("@")[1] ?? "wonderapps.biz"}>` : undefined,
     });
     return { ok: true };

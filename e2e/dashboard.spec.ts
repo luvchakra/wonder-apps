@@ -45,6 +45,14 @@ test.describe("without a session", () => {
     }
   });
 
+  test("a ticket answer link without a valid token shows no ticket and saves nothing", async ({ page, request }) => {
+    await page.goto("/ticket-answer?t=nonsense&a=approve");
+    await expect(page.getByRole("heading", { name: "Can’t open this ticket" })).toBeVisible();
+    await expect(page.getByRole("button")).toHaveCount(0);
+    const res = await request.post("/api/ticket-answer", { multipart: { t: "nonsense", answer: "approve" }, maxRedirects: 0 });
+    expect(res.headers().location).toContain("problem=expired");
+  });
+
   test("refresh refuses anonymous calls", async ({ request }) => {
     const res = await request.post("/api/dashboard/refresh", { maxRedirects: 0 });
     expect([401, 403, 307], `refresh → ${res.status()}`).toContain(res.status());

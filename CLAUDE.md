@@ -77,6 +77,7 @@ Full guide: `docs/dashboard/README.md`.
 
 - The founder's plans, drafts, prices and shortlist live only in `private.plan_records` (migration `0007`), through `src/lib/plans/store.ts`. This repo is public: never commit any of the content, in code, tests, docs or seeds.
 - Edits carry the version they were based on; every version is kept. Approving records an answer; nothing here sends or publishes. Guide: `docs/dashboard/README.md`, Plans.
+- The ticket email's answer links (`/ticket-answer`) work without sign-in: a signed token opens one ticket and can only add a comment. A GET never records anything. Guide: Ticket email.
 - Tickets (`/dashboard/tickets`) are the `issues` records; the id is the ticket number (`ark-11` = ARK-11). Never a second list.
 
 ## Careers (/careers): run by WonderJobs
