@@ -11,8 +11,12 @@ import { allKnown, hasFieldWord } from "./vocabulary";
  * the positions `readSheets` gives them, so an analysis can point back at the encrypted original.
  */
 
-export type Outline = { sheets: { name: string; hyperlinks: number; rows: string[][] }[] };
+/** Raise it when the rules below change: stored sheets with an older copy are then masked again. */
+export const OUTLINE_VERSION = 2;
+
+export type Outline = { v?: number; sheets: { name: string; hyperlinks: number; rows: string[][] }[] };
 export const outlineShape: z.ZodType<Outline> = z.object({
+  v: z.number().optional(),
   sheets: z.array(z.object({ name: z.string(), hyperlinks: z.number(), rows: z.array(z.array(z.string())) })),
 });
 
@@ -21,6 +25,12 @@ const SECRET = /pas+w|pas+\s?(code|phrase)|\bpass\b|pwd|psw|\bpw\b|secret|token|
 const isSecretLabel = (s: string) => SECRET.test(s.replace(/[_-]+/g, " "));
 /** Headings whose column names things rather than unlocking them. */
 const NAMING = /^(app(lication)?s?|products?|projects?|platforms?|services?|tools?|tech(nology)?( stack)?|stack|providers?|vendors?|category|type|environment|env|purpose|used for|usage|plan|tier|status|region|(s|sr|sl)?\.?\s?no\.?|#)( name)?$/i;
+/** In a "Key | Value | Notes" table the key column holds names, and each name says what its row's value is. */
+const NAME_COLUMN = /^(keys?|names?|variables?|settings?|fields?)$/i;
+const VALUE_COLUMN = /^values?$/i;
+const NOTES_COLUMN = /^(notes?|remarks?|comments?|description)$/i;
+/** SUPABASE_SERVICE_ROLE_KEY: a setting's name, not its value. */
+const isSettingName = (s: string) => /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(s) && s.split("_").some(allKnown) && s.split("_").every((p) => p.length <= 16 && (!/\d/.test(p) || p.length <= 4));
 const EMAIL = /[^\s@<>()[\],;:"']+@[^\s@<>()[\],;:"']+\.[a-z]{2,}/gi;
 const LINK = /https?:\/\/[^\s<>"']+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|app|dev|ai|co|in|biz|me|cloud|sh|so|xyz)\b(?:\/[^\s<>"']*)?/gi;
 const isAll = (re: RegExp, s: string) => s.replace(re, "").trim() === "";
@@ -80,17 +90,38 @@ export function outlineOf(sheets: Sheet[]): Outline {
     if (isAll(EMAIL, text)) return text.replace(EMAIL, (m) => marker("email", m));
     if (isAll(LINK, text)) return text.replace(LINK, shortLink);
     if (context === "unknown" || looksSecret(text.replace(EMAIL, "").replace(LINK, ""))) return marker("hidden", text);
-    const count = text.split(/\s+/).length;
-    if (isSecretLabel(text) && !(count <= 5 && allKnown(text) && !/\b(is|was)\b/i.test(text))) return marker("hidden", text);
-    if (allKnown(text)) return text;
-    if (context === "naming" && text.length <= 80) return text.replace(EMAIL, (m) => marker("email", m)).replace(LINK, shortLink);
-    if (count <= 3) return marker("hidden", text);
-    // A sentence: known words stay, the rest is hidden word by word.
+    if (allKnown(text) && !(isSecretLabel(text) && (text.split(/\s+/).length > 5 || /\b(is|was)\b/i.test(text)))) return text;
+    if (context === "naming" && text.length <= 80 && !isSecretLabel(text)) return text.replace(EMAIL, (m) => marker("email", m)).replace(LINK, shortLink);
+    if (text.split(/\s+/).length <= 3) return marker("hidden", text);
+    return knownWords(text);
+  }
+
+  /** Known words stay, the rest is hidden word by word, and so is whatever a word like "password" introduces. */
+  function knownWords(text: string): string {
+    const mentions = isSecretLabel(text);
+    let telling = false; // past "… is", ":" or "=" in a sentence about a credential
+    let after = false; // right after such a word
     return text
       .split(/\s+/)
-      .map((w) => (isAll(EMAIL, w) ? marker("email", w) : isAll(LINK, w) ? shortLink(w) : allKnown(w) ? w : "…"))
+      .map((w) => {
+        if (isAll(EMAIL, w)) return marker("email", w);
+        if (isAll(LINK, w)) return shortLink(w);
+        const bare = w.replace(/^\W+|\W+$/g, "");
+        const show = !telling && (!after || /^(for|in|of|to|from|and|or|the|on|as|with|is|was)$/i.test(bare)) && (allKnown(w) || isSettingName(bare));
+        after = isSecretLabel(w);
+        if (mentions && (/^(is|was)$/i.test(bare) || /[:=]$/.test(w) || /^[-–]$/.test(w))) telling = true;
+        return show ? w : "…";
+      })
       .join(" ")
       .replace(/…(?: …)+/g, "…");
+  }
+
+  /** A cell in a name position: a setting's name whole, otherwise its known words, or a marker when it has none. */
+  function maskName(text: string): string {
+    if (isSettingName(text)) return text;
+    if (/[:=]\s*\S/.test(text) || isAll(EMAIL, text) || isAll(LINK, text)) return maskLine(text, "plain");
+    const shown = knownWords(text);
+    return /[a-z]/i.test(shown) ? shown : marker("hidden", text);
   }
 
   function maskSheet(rows: string[][]): string[][] {
@@ -100,20 +131,31 @@ export function outlineOf(sheets: Sheet[]): Outline {
       if (isHeadingRow(row)) {
         headings = row;
         interrupted = false;
-        return row.map((c) => (/^[\w\s./&()#'-]*$/.test(c) ? c : marker("hidden", c)));
+        return row.map((c) => (/^[\w\s./&()#'-]*$/.test(c) ? c : maskName(c)));
       }
       const filled = row.filter(Boolean).length;
       if (filled < 2) interrupted = true;
       const inTable = !interrupted || filled > 2;
+      const nameAt = headings?.some((h) => VALUE_COLUMN.test(h)) ? headings.findIndex((h) => NAME_COLUMN.test(h)) : -1;
+      const name = nameAt >= 0 ? (row[nameAt] ?? "") : "";
+      const plainValue = (allKnown(name) || isSettingName(name)) && !isSecretLabel(name);
       let rowSecret = false; // the nearest label to the left names a credential
       return row.map((cell, i) => {
         if (!cell) return "";
         const left = row[i - 1] ?? "";
+        if (nameAt >= 0 && i < headings!.length) {
+          if (i === nameAt) return cell.split(/\r?\n/).map(maskName).join("\n");
+          const kind = NOTES_COLUMN.test(headings![i]) || plainValue ? "plain" : "secret";
+          return cell.split(/\r?\n/).map((l) => maskLine(l, kind)).join("\n");
+        }
         const heading = headings?.[i];
         if (isLabel(left)) rowSecret = isSecretLabel(left);
         const afterSecretLabel = isLabel(left) && isSecretLabel(left);
         const headingSecret = !!heading && isSecretLabel(heading);
         if (isLabel(cell) && !afterSecretLabel && !headingSecret) return cell;
+        // The first cell of a row that goes on with a label ("Payroll | Login | …") is a section's name.
+        if (i === 0 && isLabel(row[1] ?? "") && /^[A-Za-z][A-Za-z &-]{0,39}$/.test(cell)) return cell;
+        if (i === 0 && !headingSecret && !cell.includes("\n")) return maskName(cell);
         const context: Context =
           rowSecret || headingSecret ? "secret"
           : heading ? (inTable && NAMING.test(heading.trim()) ? "naming" : "plain")
@@ -128,5 +170,5 @@ export function outlineOf(sheets: Sheet[]): Outline {
     });
   }
 
-  return { sheets: sheets.map((s) => ({ name: maskLine(s.name, "naming"), hyperlinks: s.hyperlinks, rows: maskSheet(s.rows) })) };
+  return { v: OUTLINE_VERSION, sheets: sheets.map((s) => ({ name: maskLine(s.name, "naming"), hyperlinks: s.hyperlinks, rows: maskSheet(s.rows) })) };
 }
