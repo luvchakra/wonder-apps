@@ -92,12 +92,13 @@ metric. Metrics that read a table the role can't see show as "couldn't be read".
 
 ## Access
 
-Sign-in is a **one-time emailed link**, with no passwords.
+Sign-in is a **one-time emailed link** or **Google**, with no passwords. Both check the same allow-list.
 
 | Variable | What it does |
 |---|---|
 | `DASHBOARD_ALLOWED_EMAILS` | The only addresses that can sign in. Remove one and its sessions stop working on the next request. |
 | `DASHBOARD_SESSION_SECRET` | 32+ random characters (`openssl rand -base64 48`). Signs sessions and links. Rotate it to sign everyone out. |
+| `DASHBOARD_GOOGLE_CLIENT_ID`, `DASHBOARD_GOOGLE_CLIENT_SECRET` | Optional. The Google button appears only when both are set. |
 | `DASHBOARD_SESSION_VERSION` | Optional. Change it to sign everyone out without rotating the secret. |
 | `SMTP_PASS` (and optional `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`) | The WonderApps mailbox the contact form uses; also sends the sign-in links and newsletters. |
 
@@ -109,6 +110,9 @@ What protects it:
   elsewhere. Links last 10 minutes.
 - **The same answer for everyone.** Asking for a link never reveals whether an address is
   allowed (same response, same timing, same cookie).
+- **Google only proves who someone is.** The server runs the code flow with PKCE, state and nonce,
+  each tied to a 10-minute HttpOnly cookie. It asks for the address only and stores nothing. It
+  accepts Gmail and Google Workspace addresses; anyone else uses the email link.
 - **Sessions are 12 hours**, signed (HMAC-SHA256, key derived per purpose so a link can never
   be replayed as a session), HttpOnly, Secure, SameSite=Lax, `__Host-` prefixed in production.
 - **Two gates.** `src/proxy.ts` redirects unauthenticated requests, and every page and API
@@ -123,6 +127,13 @@ What protects it:
 
 Rate limits on sign-in are per serverless instance (a speed bump); the boundary is the signed,
 browser-bound, short-lived link plus the allow-list.
+
+### Google sign-in
+
+In Google Cloud, create an OAuth client of type *Web application* with this one redirect address:
+`https://wonderapps.biz/api/dashboard/auth/google/callback`. Put its ID and secret in the two
+variables above (Production) and redeploy. The support address on Google's consent screen is visible
+to anyone who presses the button, so use one that names nobody.
 
 ## Plans
 
