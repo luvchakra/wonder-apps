@@ -28,6 +28,8 @@ export const dashboardConfig = {
     const r = list(process.env.NEWSLETTER_RECIPIENTS);
     return r.length ? r : list(process.env.DASHBOARD_ALLOWED_EMAILS);
   },
+  /** Who gets the twice-daily ticket email. No fallback: the ticket email goes only to an address set for it. */
+  ticketRecipients: () => list(process.env.TICKET_EMAIL_TO),
   /** Which automatic newsletters are on. Default: weekly. */
   cadence: (): Set<"weekly" | "monthly"> => {
     const raw = list(process.env.NEWSLETTER_CADENCE || "weekly");
