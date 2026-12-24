@@ -10,6 +10,9 @@ const date = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
 const status = z.enum(["todo", "doing", "waiting", "done"]);
 const focus = z.enum(["live", "market", ""]);
 const owner = z.enum(["you", "claude", "pro", "both"]);
+const type = z.enum(["bug", "feature", "task"]);
+const pri = z.number().int().min(0).max(2);
+const activity = z.array(z.object({ at: text(40), by: text(200), kind: z.enum(["comment", "change"]), text: text(4000) }));
 const approval = z.enum(["pending", "approved", "declined"]);
 
 const golive = z.object({ safe: date, charge: date, gate: text(500) });
@@ -19,7 +22,7 @@ const gtm = z.object({ who: text(1000), offer: text(1000), channel: text(1000), 
 export const COLLECTIONS = {
   businesses: z.looseObject({ name: text(80), order: z.number(), golive: golive.optional(), gtm: gtm.optional() }),
   tasks: z.looseObject({ title: text(300), biz: text(40), owner, status, due: date.optional(), how: text(4000).optional(), focus: focus.optional() }),
-  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional() }),
+  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), activity: activity.optional() }),
   decisions: z.looseObject({ q: text(500), why: text(2000).optional(), options: z.array(text(300)), answer: text(300), note: text(4000), order: z.number().optional(), focus: focus.optional() }),
   drafts: z.looseObject({ title: text(200), subject: text(300), body: text(20_000), status: approval, note: text(4000), order: z.number() }),
   prices: z.looseObject({ title: text(200), amount: text(100), detail: text(2000), status: approval, note: text(4000), order: z.number() }),
@@ -42,7 +45,7 @@ const some = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape).partia
 export const edit = z.discriminatedUnion("collection", [
   z.strictObject({ ...base, collection: z.literal("businesses"), patch: some({ golive, gtm }) }),
   z.strictObject({ ...base, collection: z.literal("tasks"), patch: some({ status, focus, due: date, title: text(300).min(1), how: text(4000) }) }),
-  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000) }) }),
+  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000), why: text(4000), type, pri, who: owner }) }),
   z.strictObject({ ...base, collection: z.literal("decisions"), patch: some({ answer: text(300), note: text(4000), focus }) }),
   z.strictObject({ ...base, collection: z.literal("drafts"), patch: some({ subject: text(300), body: text(20_000).min(1), note: text(4000), status: approval }) }),
   z.strictObject({ ...base, collection: z.literal("prices"), patch: some({ amount: text(100).min(1), detail: text(2000), note: text(4000), status: approval }) }),
@@ -53,6 +56,11 @@ export type Edit = z.infer<typeof edit>;
 
 export const newTask = z.strictObject({ title: z.string().trim().min(1).max(300), biz: text(40), owner, due: date });
 export type NewTask = z.infer<typeof newTask>;
+
+export const newTicket = z.strictObject({ title: z.string().trim().min(1).max(300), app: z.string().regex(/^[a-z]{1,30}$/), type, pri, who: owner, fix: text(4000), why: text(4000) });
+export type NewTicket = z.infer<typeof newTicket>;
+export const newComment = z.strictObject({ id, text: z.string().trim().min(1).max(4000) });
+export type NewComment = z.infer<typeof newComment>;
 
 /** An import file: { records: [{ collection, id, data }] }, each checked against its collection. */
 export function parseImport(input: unknown): { ok: true; records: { collection: Collection; id: string; data: object }[] } | { ok: false; error: string } {

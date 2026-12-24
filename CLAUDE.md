@@ -77,6 +77,7 @@ Full guide: `docs/dashboard/README.md`.
 
 - The founder's plans, drafts, prices and shortlist live only in `private.plan_records` (migration `0007`), through `src/lib/plans/store.ts`. This repo is public: never commit any of the content, in code, tests, docs or seeds.
 - Edits carry the version they were based on; every version is kept. Approving records an answer; nothing here sends or publishes. Guide: `docs/dashboard/README.md`, Plans.
+- Tickets (`/dashboard/tickets`) are the `issues` records; the id is the ticket number (`ark-11` = ARK-11). Never a second list.
 
 ## Careers (/careers): run by WonderJobs
 

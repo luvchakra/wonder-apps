@@ -6,20 +6,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { Edit, RecordOf } from "@/lib/plans/schema";
 import { day, type Item } from "@/lib/plans/items";
+import { OWNER, STATUS, ticketNumber } from "@/lib/plans/tickets";
 
 /* Forms for the founder's plans. Every save names the version it was based on, so two open
    tabs (or Claude working at the same time) can't silently overwrite each other. */
 
-const btn = "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium disabled:opacity-50";
-const solid = { background: "#fff", color: "#0c0c0e" };
-const outline = { border: "1px solid var(--d-line)", color: "#fff" };
-const field = "w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2";
-const fieldStyle = { borderColor: "var(--d-line)", color: "#fff", background: "var(--d-card-2)" };
-const soft = { color: "var(--d-ink-3)" };
+export const btn = "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium disabled:opacity-50";
+export const solid = { background: "#fff", color: "#0c0c0e" };
+export const outline = { border: "1px solid var(--d-line)", color: "#fff" };
+export const field = "w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2";
+export const fieldStyle = { borderColor: "var(--d-line)", color: "#fff", background: "var(--d-card-2)" };
+export const soft = { color: "var(--d-ink-3)" };
 
-type Reply = { ok?: boolean; error?: string; version?: number; counts?: { added: number; refreshed: number; kept: number } };
+type Reply = { ok?: boolean; error?: string; id?: string; version?: number; counts?: { added: number; refreshed: number; kept: number } };
 
-function useSave() {
+export function useSave() {
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition(); // controls stay off until the page shows what was saved
@@ -59,7 +60,7 @@ function useSave() {
  * fields the person hasn't touched follow it and typed ones are kept. If the same field changed
  * on both sides, the old base stays, so the save is refused instead of overwriting the other change.
  */
-function useRecord<R extends { id: string; version: number }, K extends keyof R & string>(collection: Edit["collection"], rec: R, keys: readonly K[]) {
+export function useRecord<R extends { id: string; version: number }, K extends keyof R & string>(collection: Edit["collection"], rec: R, keys: readonly K[]) {
   const { busy, save: send, note } = useSave();
   const pick = (r: R) => Object.fromEntries(keys.map((k) => [k, r[k]])) as Pick<R, K>;
   const [base, setBase] = useState(rec);
@@ -76,9 +77,6 @@ function useRecord<R extends { id: string; version: number }, K extends keyof R 
   }
   return { base, v, busy, note, save, set: (p: Partial<Pick<R, K>>) => setV((old) => ({ ...old, ...p })), changed, dirty: Object.keys(changed).length > 0 };
 }
-
-const STATUS = { todo: "To do", doing: "Working on it", waiting: "Waiting", done: "Done" } as const;
-const OWNER = { you: "You", claude: "Claude", pro: "CA or lawyer", both: "You and Claude" } as const;
 
 export function PlanTabs() {
   const path = usePathname();
@@ -110,6 +108,7 @@ export function ItemRow({ item, appName }: { item: Item; appName?: string }) {
     <li className="border-t py-3.5 first:border-t-0" style={{ borderColor: "var(--d-line)", opacity: item.status === "done" ? 0.6 : 1 }}>
       <p className="text-sm font-medium" style={{ color: "#fff" }}>{item.title}</p>
       <p className="mt-1 text-xs" style={soft}>
+        {item.collection === "issues" ? <><Link href={`/dashboard/tickets/${ticketNumber(item.id)}`} className="underline underline-offset-2">{ticketNumber(item.id)}</Link> · </> : null}
         {[OWNER[item.owner], appName, item.first ? "Fix first" : "", item.due ? day(item.due) : ""].filter(Boolean).join(" · ")}
       </p>
       {item.text ? <p className="mt-1.5 text-sm" style={{ color: "var(--d-ink-2)" }}>{item.text}</p> : null}
