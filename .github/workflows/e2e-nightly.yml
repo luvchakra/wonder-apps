@@ -44,14 +44,9 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      # The suite creates no records and changes no shared settings (contact messages are never
-      # sent or stored, the dashboard session is minted per run, nothing writes to the database),
-      # so there is nothing earlier runs could have left behind. If a spec ever starts creating
-      # data, give it an "e2e-" prefix and clean it up here first. See docs/testing.md.
-      - name: Clean up earlier runs
-        run: |
-          echo "Nothing to clean up: no spec creates data or changes a shared setting."
-
+      # The site under test reads a throwaway database that scripts/e2e-server.mjs makes on this
+      # machine (with its preinstalled Postgres) from supabase/migrations/. It disappears with the
+      # run, so there is nothing to clean up. See docs/testing.md.
       - name: Run the suite (fresh build)
         id: run
         continue-on-error: true

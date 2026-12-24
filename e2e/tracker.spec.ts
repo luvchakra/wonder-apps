@@ -5,6 +5,12 @@ import { expect, test } from "@playwright/test";
  * from each product's tracker on GitHub. Never zeros.
  */
 
+test("the site under test reads the throwaway database, not the live one", async ({ request }) => {
+  const html = await (await request.get("/appstracker")).text();
+  // Only scripts/test-db.mjs records this module. Missing: the build came from `npm run build`; run without E2E_SKIP_BUILD.
+  expect(html.includes("Sample module 1"), "the tracker page was not built from the test database").toBe(true);
+});
+
 /** What no public page may carry. */
 const PRIVATE = /github|luvchakra|supabase|vercel|postgres|playwright|godaddy|\brepositor(y|ies)\b/i;
 const PRODUCTS = ["WonderHome", "WonderJobs", "Wonder Creator", "WonderArk", "WonderID"];
