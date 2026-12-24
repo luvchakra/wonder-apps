@@ -19,7 +19,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "nume
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const options = (o: Record<string, string> | readonly string[]) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
-const FILTERS = [["open", "Open"], ["todo", "To do"], ["doing", "Working on it"], ["waiting", "Waiting"], ["done", "Done"], ["all", "All"]] as const;
+const FILTERS = [["open", "Open"], ["todo", "To do"], ["doing", STATUS.doing], ["waiting", "Waiting"], ["done", "Done"], ["all", "All"]] as const;
 const inFilter = (t: Ticket, f: string) => (f === "all" ? true : f === "open" ? t.status !== "done" : t.status === f);
 
 /** The list. Filters and order live in the address, so coming back from a ticket keeps them; the search text doesn't, because it can quote a ticket. */
