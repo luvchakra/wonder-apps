@@ -8,7 +8,7 @@ const ME = "a@example.invalid";
 const ticket = (over: Partial<Ticket> = {}): Ticket => ({ id: "app-01", version: 2, updatedAt: "2026-12-24T00:00:00Z", updatedBy: ME, title: "T", app: "app", who: "claude", status: "todo", ...over });
 const row = (collection: string, id: string, data: object, version = 1) => ({ collection, id, data, version, updated_at: "2026-12-24T00:00:00Z", updated_by: ME });
 const stored = (version = 2, over: object = {}) => [row("businesses", "app", { name: "App", order: 1 }), row("issues", "app-09", { title: "T", app: "app", who: "claude", status: "todo", ...over }, version)];
-const input = { title: "New", app: "app", type: "bug" as const, pri: 0, who: "claude" as const, fix: "", why: "" };
+const input = { title: "New", app: "app", type: "bug" as const, pri: 0, severity: 1, who: "claude" as const, next: "", due: "", fix: "", why: "" };
 
 async function withFetch<T>(script: Parameters<typeof scriptedFetch>[0], fn: () => Promise<T>) {
   process.env.PROGRESS_WRITE_KEY = "write-key";
@@ -48,7 +48,7 @@ test("an edit records what changed; a stale one writes nothing", async () => {
   const ok = await withFetch([json(200, stored()), json(200, 3)], () => saveEdit(change, ME));
   assert.deepEqual(ok.result, { ok: true, version: 3 });
   const [a] = ok.sent[1].p_patch.activity;
-  assert.deepEqual([a.kind, a.by, a.text], ["change", ME, "Status: To do → Done. Priority: Normal → Urgent"]);
+  assert.deepEqual([a.kind, a.by, a.text], ["change", ME, "Status: To do → Done\nPriority: Normal → Urgent"]);
   const stale = await withFetch([json(200, stored(5))], () => saveEdit(change, ME));
   assert.ok(!stale.result.ok && stale.result.status === 409);
   assert.equal(stale.sent.length, 1);
@@ -69,15 +69,31 @@ test("a full ticket refuses a comment instead of dropping old ones", async () =>
 });
 
 test("unchanged values add nothing to the history", () => {
-  assert.equal(describeChange(ticket({ fix: undefined }), { fix: "", status: "todo", pri: 1 }), "");
+  assert.equal(describeChange(ticket({ fix: undefined }), { fix: "", status: "todo", pri: 1, next: "", due: "", parked: false }), "");
+});
+
+test("the history says what each field was and what it became", () => {
+  const text = describeChange(ticket({ next: "Old step", severity: 2 }), { severity: 0, parked: true, due: "2027-01-05", next: "New step", why: "x".repeat(900) });
+  assert.deepEqual(text.split("\n").slice(0, 4), ["Severity: Minor → Critical", "Parked: No → Yes", "Due: No date → 2027-01-05", "Next step: “Old step” → “New step”"]);
+  assert.ok(text.length < 500);
+  assert.equal(describeChange(ticket(), { severity: 1 }), "Severity: Not set → Major");
+});
+
+test("a change that can't be recorded in the history isn't saved", async () => {
+  const activity = Array.from({ length: 50 }, () => ({ at: "", by: ME, kind: "comment", text: "x".repeat(3800) }));
+  const { result, sent } = await withFetch([json(200, stored(2, { activity }))], () => saveEdit({ collection: "issues", id: "app-09", version: 2, patch: { pri: 0 } }, ME));
+  assert.ok(!result.ok && result.status === 413);
+  assert.equal(sent.length, 1);
 });
 
 test("open tickets come first, then urgent ones, then the most recently changed", () => {
   const l = [ticket({ id: "done", status: "done", pri: 0 }), ticket({ id: "old" }), ticket({ id: "new", updatedAt: "2026-12-25T00:00:00Z" }), ticket({ id: "urgent", pri: 0 })];
   assert.deepEqual(sortTickets(l).map((t) => t.id), ["urgent", "new", "old", "done"]);
+  assert.deepEqual(sortTickets([ticket({ id: "parked", pri: 0, parked: true }), ticket({ id: "plain" }), ticket({ id: "minor", severity: 2 }), ticket({ id: "major", severity: 1 })]).map((t) => t.id), ["major", "minor", "plain", "parked"]);
+  assert.deepEqual(sortTickets([ticket({ id: "none" }), ticket({ id: "later", due: "2027-02-01" }), ticket({ id: "soon", due: "2027-01-01" })], "due").map((t) => t.id), ["soon", "later", "none"]);
 });
 
 test("the copied text has the number, app and comments, and no email address", () => {
-  const text = ticketText(ticket({ type: "feature", fix: "Do it", activity: [{ at: "2026-12-24T00:00:00Z", by: ME, kind: "comment", text: "Note" }, { at: "2026-12-24T00:00:00Z", by: ME, kind: "change", text: "Ticket created" }] }), "App");
-  assert.equal(text, "APP-01: T\n\nApp: App\nType: Feature request\nPriority: Normal\nStatus: To do\n\nWhat needs doing:\nDo it\n\nComments:\n- Note");
+  const text = ticketText(ticket({ type: "feature", severity: 0, next: "Start", fix: "Do it", activity: [{ at: "2026-12-24T00:00:00Z", by: ME, kind: "comment", text: "Note" }, { at: "2026-12-24T00:00:00Z", by: ME, kind: "change", text: "Ticket created" }] }), "App");
+  assert.equal(text, "APP-01: T\n\nApp: App\nType: Feature request\nPriority: Normal\nSeverity: Critical\nStatus: To do\n\nNext step:\nStart\n\nDetails:\nDo it\n\nComments:\n- Note");
 });

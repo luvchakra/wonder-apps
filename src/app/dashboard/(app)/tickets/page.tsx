@@ -2,7 +2,6 @@ import { Card } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { NewTicketForm, TicketList } from "@/components/dashboard/tickets/client";
 import { byOrder } from "@/lib/plans/items";
-import { sortTickets } from "@/lib/plans/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +13,7 @@ export default function TicketsPage() {
         return (
           <>
             <NewTicketForm apps={apps} />
-            <Card title="All tickets"><TicketList tickets={sortTickets(plans.issues)} apps={apps} /></Card>
+            <Card title="All tickets"><TicketList tickets={plans.issues} apps={apps} /></Card>
           </>
         );
       }}

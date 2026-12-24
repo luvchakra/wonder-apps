@@ -11,9 +11,14 @@ export const STATUS = { todo: "To do", doing: "Working on it", waiting: "Waiting
 export const OWNER = { you: "You", claude: "Claude", pro: "CA or lawyer", both: "You and Claude" } as const;
 export const TYPE = { bug: "Bug", feature: "Feature request", task: "Task" } as const;
 export const PRIORITY = ["Urgent", "Normal", "Low"] as const;
+/** How bad the problem is, whatever its place in the queue. Older tickets may have none. */
+export const SEVERITY = ["Critical", "Major", "Minor"] as const;
 
 export const ticketNumber = (id: string) => id.toUpperCase();
 export const priorityOf = (t: Pick<Ticket, "pri">) => (t.pri === 0 || t.pri === 2 ? t.pri : 1);
+export const severityOf = (t: Pick<Ticket, "severity">) => (t.severity === undefined ? "Not set" : SEVERITY[t.severity]);
+export const commentsOf = (t: Pick<Ticket, "activity">) => (t.activity ?? []).filter((a) => a.kind === "comment");
+export const historyOf = (t: Pick<Ticket, "activity">) => (t.activity ?? []).filter((a) => a.kind === "change");
 
 /** The first number after the highest one this app has used. Numbers are never reused. */
 export function nextNumber(app: string, ids: string[]): number {
@@ -22,7 +27,11 @@ export function nextNumber(app: string, ids: string[]): number {
 }
 export const ticketId = (app: string, n: number) => `${app}-${String(n).padStart(2, "0")}`;
 
-/** One line per change, for the ticket's history. Long texts are named, not repeated: every version is kept in the database. */
+const clip = (s: string) => (s.length > 300 ? `${s.slice(0, 299)}…` : s);
+const quote = (s: string | undefined) => (s ? `“${clip(s)}”` : "empty");
+const TEXTS = { title: "Title", next: "Next step", waits: "Waiting on", area: "Area", fix: "Details", why: "Problem and why it matters" } as const;
+
+/** What changed, from and to, for the ticket's audit history. Long texts are cut: every version is kept in full in the database. */
 export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
   const out: string[] = [];
   const moved = (label: string, from: string, to: string) => from !== to && out.push(`${label}: ${from} → ${to}`);
@@ -30,24 +39,42 @@ export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
   if (patch.pri !== undefined) moved("Priority", PRIORITY[priorityOf(before)], PRIORITY[priorityOf(patch)]);
   if (patch.type) moved("Type", before.type ? TYPE[before.type] : "Not set", TYPE[patch.type]);
   if (patch.who) moved("Owner", OWNER[before.who], OWNER[patch.who]);
-  if (patch.title !== undefined && patch.title !== before.title) out.push("Title changed");
-  if (patch.fix !== undefined && patch.fix !== (before.fix ?? "")) out.push("What needs doing changed");
-  if (patch.why !== undefined && patch.why !== (before.why ?? "")) out.push("Why it matters changed");
-  return out.join(". ");
+  if (patch.severity !== undefined) moved("Severity", severityOf(before), severityOf(patch));
+  if (patch.parked !== undefined) moved("Parked", before.parked ? "Yes" : "No", patch.parked ? "Yes" : "No");
+  if (patch.due !== undefined) moved("Due", before.due || "No date", patch.due || "No date");
+  for (const k of Object.keys(TEXTS) as (keyof typeof TEXTS)[]) {
+    const to = patch[k];
+    if (to !== undefined && to !== (before[k] ?? "")) out.push(`${TEXTS[k]}: ${quote(before[k])} → ${quote(to)}`);
+  }
+  return out.join("\n");
 }
 
-/** Open before done, then by priority, then the most recently changed. */
-export const sortTickets = (l: Ticket[]) =>
-  [...l].sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || priorityOf(a) - priorityOf(b) || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+export const SORTS = { priority: "Priority", severity: "Severity", due: "Due date", updated: "Last changed", number: "Number" } as const;
+export type Sort = keyof typeof SORTS;
+
+const sev = (t: Ticket) => t.severity ?? 3;
+const newest = (a: Ticket, b: Ticket) => b.updatedAt.localeCompare(a.updatedAt);
+const BY: Record<Sort, (a: Ticket, b: Ticket) => number> = {
+  priority: (a, b) => priorityOf(a) - priorityOf(b) || sev(a) - sev(b) || newest(a, b),
+  severity: (a, b) => sev(a) - sev(b) || priorityOf(a) - priorityOf(b) || newest(a, b),
+  due: (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || BY.priority(a, b),
+  updated: newest,
+  number: () => 0,
+};
+const rank = (t: Ticket) => (t.status === "done" ? 2 : t.parked ? 1 : 0);
+
+/** Open first, then parked, then done; within each, the chosen order. */
+export const sortTickets = (l: Ticket[], by: Sort = "priority") => [...l].sort((a, b) => rank(a) - rank(b) || BY[by](a, b) || a.id.localeCompare(b.id, "en", { numeric: true }));
 
 /** The ticket as plain text, to hand to the app's developers. Names nobody. */
 export function ticketText(t: Ticket, appName: string): string {
-  const comments = (t.activity ?? []).filter((a) => a.kind === "comment");
+  const comments = commentsOf(t);
   return [
     `${ticketNumber(t.id)}: ${t.title}`,
-    [`App: ${appName}`, t.type && `Type: ${TYPE[t.type]}`, `Priority: ${PRIORITY[priorityOf(t)]}`, `Status: ${STATUS[t.status]}`].filter(Boolean).join("\n"),
-    t.fix && `What needs doing:\n${t.fix}`,
-    t.why && `Why it matters:\n${t.why}`,
+    [`App: ${appName}`, t.type && `Type: ${TYPE[t.type]}`, `Priority: ${PRIORITY[priorityOf(t)]}`, t.severity !== undefined && `Severity: ${severityOf(t)}`, t.area && `Area: ${t.area}`, t.due && `Due: ${t.due}`, `Status: ${STATUS[t.status]}`].filter(Boolean).join("\n"),
+    t.why && `Problem and why it matters:\n${t.why}`,
+    t.next && `Next step:\n${t.next}`,
+    t.fix && `Details:\n${t.fix}`,
     comments.length && `Comments:\n${comments.map((c) => `- ${c.text}`).join("\n")}`,
   ]
     .filter(Boolean)
