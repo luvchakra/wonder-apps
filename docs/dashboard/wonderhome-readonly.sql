@@ -27,7 +27,7 @@
 --       - conversation_messages.content / metadata                 (what people said to the assistant)
 --       - home_send_items.raw_text / subject / sender_address / file_path / extracted / ...
 --       - notifications.title / body / message / action            (can name people and bills)
---       - household_ai_credentials.api_key                         (a household's own model key)
+--       - household_ai_credentials (any column)                   (households' own model keys; no access, owner's decision, 2026-10-18)
 --       - household_subscriptions.external_ref                     (provider customer ids)
 --       - payments.method_last4 / provider_* ; payment_refunds.provider_*
 --       - jobs.payload / last_error ; privacy_requests.*_member_id / refusal_reason
@@ -169,7 +169,6 @@ GRANT SELECT (event_type, applied, occurred_at)                 ON public.billin
 
 -- AI
 GRANT SELECT (status, started_at)                               ON public.agent_runs              TO wonderapps_dashboard;  -- NOT plan, summary
-GRANT SELECT (household_id)                                     ON public.household_ai_credentials TO wonderapps_dashboard; -- NEVER api_key
 
 -- Health
 GRANT SELECT (status, run_after, updated_at)                    ON public.jobs                    TO wonderapps_dashboard;  -- NOT payload, last_error
@@ -192,7 +191,7 @@ BEGIN
     'meals', 'obligations', 'school_items', 'family_events', 'pets', 'home_assets', 'consumables',
     'health_profiles', 'health_appointments', 'outcomes',
     'household_subscriptions', 'payments', 'payment_refunds', 'billing_events',
-    'agent_runs', 'household_ai_credentials',
+    'agent_runs',
     'jobs', 'integrations', 'privacy_requests'
   ] LOOP
     EXECUTE format('DROP POLICY IF EXISTS wonderapps_dashboard_read ON public.%I', t);
