@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/APP-1"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -71,6 +71,15 @@ test.describe("with a session", () => {
       await expect(tab).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
     }
+  });
+
+  test("the tickets pages open and say why there is nothing to show", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "Tickets" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/tickets$/);
+    await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
+    await page.goto("/dashboard/tickets/app-1");
+    await expect(page.getByRole("heading", { name: "APP-1" })).toBeVisible();
   });
 
   test("a plans change from another site is refused", async ({ request }) => {

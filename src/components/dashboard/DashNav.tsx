@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Briefcase, ClipboardList, Hammer, Mail } from "lucide-react";
+import { BarChart3, Briefcase, ClipboardList, Hammer, Mail, Ticket } from "lucide-react";
 
 export type NavApp = { slug: string; name: string; color: string };
 
@@ -16,6 +16,7 @@ export function DashNav({ apps }: { apps: NavApp[] }) {
   const links = [
     { href: "/dashboard", label: "Overview", icon: <BarChart3 className="size-4" />, active: path === "/dashboard" },
     { href: "/dashboard/plans", label: "Plans", icon: <ClipboardList className="size-4" />, active: path.startsWith("/dashboard/plans") },
+    { href: "/dashboard/tickets", label: "Tickets", icon: <Ticket className="size-4" />, active: path.startsWith("/dashboard/tickets") },
     ...apps.map((a) => ({ href: `/dashboard/${a.slug}`, label: a.name, icon: <span className="size-2.5 rounded-full" style={{ background: a.color }} />, active: path === `/dashboard/${a.slug}` })),
     { href: "/dashboard/development", label: "Development", icon: <Hammer className="size-4" />, active: path.startsWith("/dashboard/development") },
     { href: "/dashboard/newsletter", label: "Newsletter", icon: <Mail className="size-4" />, active: path === "/dashboard/newsletter" },
@@ -26,7 +27,7 @@ export function DashNav({ apps }: { apps: NavApp[] }) {
       {links.map((l) => (
         <Link
           key={l.href}
-          href={`${l.href}${l.href === "/dashboard/newsletter" || l.href === "/dashboard/development" || l.href === "/dashboard/plans" || l.href === "/dashboard/careers" ? "" : q}`}
+          href={`${l.href}${l.href === "/dashboard/newsletter" || l.href === "/dashboard/development" || l.href === "/dashboard/plans" || l.href === "/dashboard/tickets" || l.href === "/dashboard/careers" ? "" : q}`}
           aria-current={l.active ? "page" : undefined}
           className={`${item} shrink-0 whitespace-nowrap`}
           style={{ background: l.active ? "rgba(255,255,255,0.09)" : "transparent", color: l.active ? "#fff" : "#c3c2b7" }}

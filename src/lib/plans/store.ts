@@ -1,7 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { restRpc } from "@/lib/content/supabase";
-import { COLLECTIONS, withApproval, type Collection, type Edit, type NewTask, type Plans } from "./schema";
+import { COLLECTIONS, withApproval, type Collection, type Edit, type NewComment, type NewTask, type NewTicket, type Plans } from "./schema";
+import { describeChange, nextNumber, ticketId, type Activity, type Ticket } from "./tickets";
 
 /**
  * The founder's plans (private.plan_records, migration 0007). Read and written only here, on the
@@ -58,11 +59,32 @@ async function write<T>(fn: string, body: object): Promise<{ value: T } | { fail
   }
 }
 
+const CONFLICT = { ok: false, status: 409, error: "This was changed somewhere else since you opened it. Copy anything you typed, then reload." } as const;
+const UNREAD = { ok: false, status: 502, error: "The database didn't answer, so nothing was saved. Try again." } as const;
+const entry = (kind: Activity["kind"], text: string, by: string): Activity => ({ at: new Date().toISOString(), by, kind, text });
+
+/** A record holds at most 200,000 bytes (migration 0007). Leaves room for edits after the last comment. */
+const MAX_ACTIVITY = 150_000;
+const withEntry = (t: Ticket, a: Activity) => {
+  const activity = [...(t.activity ?? []), a];
+  return Buffer.byteLength(JSON.stringify(activity)) > MAX_ACTIVITY ? null : activity;
+};
+
 export async function saveEdit(input: Edit, actor: string): Promise<WriteResult<{ version: number }>> {
-  const e = withApproval(input);
+  let e: Omit<Edit, "patch"> & { patch: object } = withApproval(input);
+  if (input.collection === "issues") {
+    // Every change to a ticket is also written into its history, whichever page it came from.
+    const { state, plans } = await readPlans();
+    if (state === "error") return UNREAD;
+    const t = plans.issues.find((x) => x.id === input.id);
+    if (t && t.version !== input.version) return CONFLICT;
+    const text = t && describeChange(t, input.patch);
+    const activity = t && text ? withEntry(t, entry("change", text, actor)) : null;
+    if (activity) e = { ...input, patch: { ...input.patch, activity } };
+  }
   const r = await write<number | null>("plan_record_save", { p_collection: e.collection, p_id: e.id, p_patch: e.patch, p_version: e.version, p_actor: actor });
   if ("failed" in r) return r.failed;
-  if (r.value === null) return { ok: false, status: 409, error: "This was changed somewhere else since you opened it. Copy anything you typed, then reload." };
+  if (r.value === null) return CONFLICT;
   return { ok: true, version: r.value };
 }
 
@@ -71,6 +93,38 @@ export async function addTask(t: NewTask, actor: string): Promise<WriteResult<{ 
   const r = await write<number | null>("plan_record_save", { p_collection: "tasks", p_id: id, p_patch: { ...t, status: "todo", phase: "added", how: "", focus: "" }, p_version: 0, p_actor: actor });
   if ("failed" in r) return r.failed;
   return { ok: true, id };
+}
+
+/** Gives the ticket the app's next free number. If someone else takes that number first, tries the one after. */
+export async function addTicket(input: NewTicket, actor: string): Promise<WriteResult<{ id: string }>> {
+  const { state, plans } = await readPlans();
+  if (state === "error") return UNREAD;
+  if (state === "ok" && !plans.businesses.some((b) => b.id === input.app)) return { ok: false, status: 400, error: "That app isn't on the list." };
+  const data = { ...input, status: "todo", focus: "", activity: [entry("change", "Ticket created", actor)] };
+  const first = nextNumber(input.app, plans.issues.map((t) => t.id));
+  for (let n = first; n < first + 5; n++) {
+    const id = ticketId(input.app, n);
+    const r = await write<number | null>("plan_record_save", { p_collection: "issues", p_id: id, p_patch: data, p_version: 0, p_actor: actor });
+    if ("failed" in r) return r.failed;
+    if (r.value !== null) return { ok: true, id };
+  }
+  return { ok: false, status: 409, error: "Other tickets were being added at the same moment. Try again." };
+}
+
+/** Adds to the end of the ticket as it is now, so a comment never conflicts with someone else's edit. */
+export async function addComment(c: NewComment, actor: string): Promise<WriteResult<{ version: number }>> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { state, plans } = await readPlans();
+    if (state === "error") return UNREAD;
+    const t = plans.issues.find((x) => x.id === c.id);
+    if (!t) return { ok: false, status: 404, error: "That ticket isn't here." };
+    const activity = withEntry(t, entry("comment", c.text, actor));
+    if (!activity) return { ok: false, status: 413, error: "This ticket is full. Open a new one and mention this number." };
+    const r = await write<number | null>("plan_record_save", { p_collection: "issues", p_id: c.id, p_patch: { activity }, p_version: t.version, p_actor: actor });
+    if ("failed" in r) return r.failed;
+    if (r.value !== null) return { ok: true, version: r.value };
+  }
+  return CONFLICT;
 }
 
 export type ImportCounts = { added: number; refreshed: number; kept: number };

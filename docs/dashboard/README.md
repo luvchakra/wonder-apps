@@ -12,6 +12,7 @@ build-progress section.
 /dashboard                 portfolio pulse: totals, signups by product, "needs you", product cards
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
 /dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
+/dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
 /dashboard/newsletter      preview any period, send a test, send to the list, see the schedule
 ```
 
@@ -138,6 +139,17 @@ seeds and screenshots.
   Approving only records the answer. Nothing on these pages sends a message or changes a live price.
 - First load: apply the migration, open the page and choose the plans file. Loading again adds what is
   missing and updates records nobody has edited; edited ones are never touched.
+
+## Tickets
+
+`/dashboard/tickets` lists the `issues` plan records, so tickets and the plans pages are one list
+and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `store.ts`.
+
+- The ticket number is the record id in capitals: the app's id in `businesses`, then the app's next
+  free number (`ark-11` is ARK-11). Numbers are never reused or changed, so a ticket can't move to another app.
+- `activity` holds comments and one line per change (`{ at, by, kind: "comment" | "change", text }`).
+  The site adds it on every save; a change made straight in the database must add its own entry.
+- **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
 
 ## Newsletters
 
