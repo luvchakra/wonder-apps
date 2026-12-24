@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { GoogleButton } from "@/components/dashboard/GoogleButton";
 import { LoginForm } from "@/components/dashboard/LoginForm";
 import { Logo, Wordmark } from "@/components/Logo";
+import { dashboardConfig } from "@/lib/dashboard/config";
 import { getSession } from "@/lib/dashboard/session";
 
 export const metadata: Metadata = { title: "Sign in · Founder dashboard", robots: { index: false, follow: false }, other: { robots: "noindex, nofollow, noai, noimageai" } };
@@ -11,6 +13,7 @@ const ERRORS: Record<string, string> = {
   expired: "That sign-in link has expired or isn't valid. Request a new one.",
   browser: "Open the link in the same browser you asked from, or request a new one here.",
   denied: "That address doesn't have access.",
+  google: "Google sign-in didn't finish. Try again, or use the email link.",
   slow: "Too many attempts. Wait a few minutes and try again.",
   config: "Sign-in isn't configured on this deployment.",
 };
@@ -18,6 +21,7 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   if (await getSession()) redirect("/dashboard");
   const { e } = await searchParams;
+  const google = dashboardConfig.google() !== null;
   return (
     <div className="dash grid min-h-dvh place-items-center px-4 py-10" style={{ backgroundImage: "radial-gradient(900px 500px at 50% -10%, rgba(144,133,233,0.16), transparent 60%), radial-gradient(700px 400px at 100% 100%, rgba(25,158,112,0.1), transparent 60%)" }}>
       <div className="dash-card dash-rise w-full max-w-[400px] p-7 sm:p-9">
@@ -30,13 +34,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
         <p className="mb-6 mt-2 text-sm leading-relaxed" style={{ color: "var(--d-ink-2)" }}>
-          Access is limited to people the founder has approved. We email a one-time link; there is no password to guess.
+          Access is limited to people the founder has approved. {google ? "Use Google, or we email you a one-time link." : "We email a one-time link; there is no password to guess."}
         </p>
         {e && ERRORS[e] ? (
           <p role="alert" className="mb-5 rounded-xl px-4 py-3 text-sm" style={{ background: "rgba(230,103,103,0.12)", color: "#f1a3a3" }}>
             {ERRORS[e]}
           </p>
         ) : null}
+        {google ? <GoogleButton /> : null}
         <LoginForm />
       </div>
     </div>

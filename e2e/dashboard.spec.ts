@@ -19,6 +19,25 @@ test.describe("without a session", () => {
     await expect(page.getByRole("button", { name: /email me a sign-in link|send/i })).toBeVisible();
   });
 
+  test("Google sign-in leads to Google's account chooser and comes back here", async ({ page, request }) => {
+    await page.goto("/dashboard/login");
+    const button = page.getByRole("link", { name: "Continue with Google" });
+    await expect(button).toBeVisible();
+    const res = await request.get((await button.getAttribute("href"))!, { maxRedirects: 0 });
+    expect(res.status()).toBe(303);
+    const to = new URL(res.headers().location);
+    expect(to.origin).toBe("https://accounts.google.com");
+    expect(to.searchParams.get("redirect_uri")).toMatch(/\/api\/dashboard\/auth\/google\/callback$/);
+    expect(res.headers()["set-cookie"]).toContain("__Host-wa_google=");
+  });
+
+  test("a Google answer this browser didn't ask for is refused", async ({ request }) => {
+    const res = await request.get("/api/dashboard/auth/google/callback?code=x&state=y", { maxRedirects: 0 });
+    expect(res.status()).toBe(303);
+    expect(res.headers().location).toMatch(/\/dashboard\/login\?e=google$/);
+    expect(res.headers()["set-cookie"] ?? "").not.toContain("wa_session");
+  });
+
   test("dashboard and cron endpoints refuse anonymous calls", async ({ request }) => {
     for (const path of ["/api/dashboard/newsletter/preview", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning"]) {
       const res = await request.get(path, { maxRedirects: 0 });
