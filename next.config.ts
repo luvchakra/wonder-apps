@@ -39,9 +39,19 @@ const nextConfig: NextConfig = {
       { source: "/_next/static/:path*", headers: [{ key: "Cross-Origin-Resource-Policy", value: "same-origin" }] },
     ];
   },
-  // WonderAgent was renamed WonderID on 2026-09-26; keep links already shared with investors working.
   async redirects() {
-    return [{ source: "/startups/wonderagent", destination: "/startups/wonderid", permanent: true }];
+    return [
+      // WonderJobs moved from jobs. to works.; jobs. points at this project only to forward old links to the
+      // same page there. Keep this rule first, so no page of this site is ever served on that address.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "jobs\\.wonderapps\\.biz" }],
+        destination: "https://works.wonderapps.biz/:path*",
+        permanent: true,
+      },
+      // WonderAgent was renamed WonderID on 2026-09-26; keep links already shared with investors working.
+      { source: "/startups/wonderagent", destination: "/startups/wonderid", permanent: true },
+    ];
   },
 };
 
