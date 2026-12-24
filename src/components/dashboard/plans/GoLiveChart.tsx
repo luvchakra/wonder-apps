@@ -3,13 +3,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Pointer, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Link2, Minus, Plus, Undo2, X } from "lucide-react";
-import { applyEdit, clash, loops, span, stagesOf, toBars, toDay, toIso, withDates, withWaits, type Bar, type ChartEdit, type ChartPlans } from "@/lib/plans/chart";
+import { ChevronDown, ChevronRight, Link2, Minus, Plus, Redo2, Undo2, X } from "lucide-react";
+import { applyEdit, clash, loops, milestonesOf, span, standing, stagesOf, toBars, toDay, toIso, withDates, withWaits, type Bar, type ChartEdit, type ChartPlans, type Milestone } from "@/lib/plans/chart";
 import { day } from "@/lib/plans/items";
 import { OWNER, STATUS, ticketNumber } from "@/lib/plans/tickets";
 import { btn, field, fieldStyle, outline, soft, solid, useSave } from "./client";
 
-const ROW = 44;
+const ROW = 48;
 const HEAD = 48;
 /** Pixels per day, from half a year on a screen to a few weeks. */
 const ZOOM = [2, 4, 7, 14, 26];
@@ -20,9 +20,12 @@ const select = "h-10 rounded-xl border px-2 text-sm";
 
 type Change = { collection: Bar["collection"]; id: string; patch: ChartEdit["patch"] };
 type Local = { patch: object; version: number | null; pending: number };
+/** One step back or forward: the change that takes it, and the save it belongs to. */
+type Step = { n: number; change: Change };
 type Mode = "move" | "start" | "end" | "link";
 type Drag = { ref: string; mode: Mode; x: number; y: number; scroll: number; days: number; moved: boolean; over: string | null; px: number; py: number };
-type Row = { lane: { id: string; name: string; count: number } } | { bar: Bar };
+type Lane = { id: string; name: string; milestones: Milestone[] };
+type Row = { lane: Lane } | { group: Milestone; app: string } | { bar: Bar };
 
 const keyOf = (c: Pick<Change, "collection" | "id">) => `${c.collection}/${c.id}`;
 /** What a field holds when a record has never had it, so a first change can be undone. */
@@ -36,7 +39,8 @@ function useChart(server: ChartPlans) {
   const router = useRouter();
   const { send, note, setMsg } = useSave();
   const [local, setLocal] = useState<Record<string, Local>>({});
-  const [undo, setUndo] = useState<{ n: number; change: Change }[]>([]);
+  const [undo, setUndo] = useState<Step[]>([]);
+  const [redo, setRedo] = useState<Step[]>([]);
   const live = useRef({ queue: Promise.resolve() as Promise<unknown>, epoch: 0, n: 0, known: {} as Record<string, number> });
 
   const versionOf = (key: string) => {
@@ -49,17 +53,22 @@ function useChart(server: ChartPlans) {
     if (l.version === null || l.version > versionOf(key)) plans = applyEdit(plans, { collection, id, patch: l.patch });
   }
 
-  function commit(change: Change, done: string, undoable = true) {
+  /** The change that puts back what this one is about to replace. */
+  function opposite(change: Change): Change {
+    const rec = plans[change.collection].find((r) => r.id === change.id) as Record<string, unknown> | undefined;
+    return { ...change, patch: Object.fromEntries(Object.keys(change.patch).map((k) => [k, k === "removed" ? !(change.patch as { removed: boolean }).removed : (rec?.[k] ?? UNSET[k])])) as ChartEdit["patch"] };
+  }
+
+  function commit(change: Change, done: string, from: "edit" | "undo" | "redo" = "edit") {
     const key = keyOf(change);
     const s = live.current;
     const base = versionOf(key) || 1;
     const epoch = s.epoch;
     const n = ++s.n;
-    if (undoable) {
-      const rec = plans[change.collection].find((r) => r.id === change.id) as Record<string, unknown> | undefined;
-      const patch = Object.fromEntries(Object.keys(change.patch).map((k) => [k, rec?.[k] ?? UNSET[k]])) as ChartEdit["patch"];
-      setUndo((u) => [...u.slice(-49), { n, change: { ...change, patch } }]);
-    }
+    const back = { n, change: opposite(change) };
+    if (from === "undo") setRedo((l) => [...l, back]);
+    else setUndo((l) => [...l.slice(-49), back]);
+    if (from === "edit") setRedo([]);
     setLocal((l) => {
       const now = l[key];
       const stale = !now || (now.version !== null && now.version <= versionOf(key));
@@ -75,18 +84,26 @@ function useChart(server: ChartPlans) {
         s.epoch++;
         setLocal({});
         setUndo((u) => u.filter((x) => x.n < n));
+        setRedo([]);
         router.refresh();
       }
     });
   }
 
-  function undoLast() {
-    const last = undo.at(-1);
+  function step(way: "undo" | "redo") {
+    const last = (way === "undo" ? undo : redo).at(-1);
     if (!last) return;
-    setUndo((u) => u.slice(0, -1));
-    const key = keyOf(last.change);
-    if (versionOf(key) > (live.current.known[key] ?? 0) && !local[key]?.pending) return setMsg({ ok: false, text: "That item was changed somewhere else since, so it wasn't undone." });
-    commit(last.change, "Undone.", false);
+    (way === "undo" ? setUndo : setRedo)((l) => l.slice(0, -1));
+    const { change } = last;
+    const key = keyOf(change);
+    if (versionOf(key) > (live.current.known[key] ?? 0) && !local[key]?.pending) {
+      setMsg({ ok: false, text: `That item was changed somewhere else since, so there was nothing to ${way}.` });
+      return;
+    }
+    const rec = plans[change.collection].find((r) => r.id === change.id);
+    const name = rec && ("title" in rec ? rec.title : "q" in rec ? rec.q : rec.name);
+    commit(change, `${way === "undo" ? "Undone" : "Done again"}${name ? `: ${name}` : ""}.`, way);
+    return change.collection === "businesses" ? undefined : key;
   }
 
   async function add(task: object, done: string) {
@@ -95,10 +112,11 @@ function useChart(server: ChartPlans) {
       const n = ++live.current.n;
       live.current.known[`tasks/${r.id}`] = 1;
       setUndo((u) => [...u, { n, change: { collection: "tasks", id: r.id!, patch: { removed: true } } }]);
+      setRedo([]);
     }
-    return Boolean(r);
+    return r?.id ? `tasks/${r.id}` : null;
   }
-  return { plans, commit, add, undoLast, canUndo: undo.length > 0, note };
+  return { plans, commit, add, step, canUndo: undo.length > 0, canRedo: redo.length > 0, note };
 }
 
 /** The dates a bar would have after dragging it this many days. */
@@ -111,12 +129,15 @@ function dragged(b: Bar, mode: Mode, days: number): { start: string; end: string
 }
 
 export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today: string }) {
-  const { plans, commit, add, undoLast, canUndo, note } = useChart(server);
+  const { plans, commit, add, step, canUndo, canRedo, note } = useChart(server);
   const [zoom, setZoom] = useState(1);
   const [app, setApp] = useState("");
   const [marketing, setMarketing] = useState(false);
   const [done, setDone] = useState(false);
-  const [closed, setClosed] = useState<string[]>([]);
+  /** Apps and milestones that are open. None at first: one line per app. */
+  const [opened, setOpened] = useState<string[]>([]);
+  /** The item last touched. The lines above it open, wherever its dates or links put it. */
+  const [follow, setFollow] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -127,25 +148,39 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
 
   const bars = toBars(plans);
   const byRef = new Map(bars.map((b) => [b.ref, b]));
-  const apps = [{ id: "hub", name: "Shared by every app" }, ...plans.businesses.filter((b) => b.id !== "hub").map((b) => ({ id: b.id, name: b.name }))];
+  const apps = [{ id: "hub", name: "Shared work" }, ...plans.businesses.filter((b) => b.id !== "hub").map((b) => ({ id: b.id, name: b.name }))];
   const bizOf = (b: Bar) => plans.businesses.find((x) => x.id === b.id);
   const appName = (id: string) => apps.find((a) => a.id === id)?.name ?? id;
 
   const w = ZOOM[zoom];
-  const shown = bars.filter((b) => b.end && (!app || b.app === app) && (done || b.status !== "done" || b.ref === picked) && (marketing || !b.marketing || b.ref === picked));
-  const ends = shown.flatMap((b) => span(b)!);
+  const inView = bars.filter((b) => b.end && (!app || b.app === app) && (marketing || b.phase !== "market" || b.ref === picked));
+  const shown = inView.filter((b) => done || b.status !== "done" || b.ref === picked);
+  const ends = inView.flatMap((b) => span(b)!);
   const first = Math.min(toDay(today), ...ends) - 14;
   const last = Math.max(toDay(today) + 90, ...ends) + 45;
   const width = (last - first + 1) * w;
 
+  const lanes: Lane[] = apps.filter((a) => !app || a.id === app).map((a) => ({ ...a, milestones: milestonesOf(inView.filter((b) => b.app === a.id)) }));
+  const isOpen = (id: string) => opened.includes(id);
   const rows: Row[] = [];
-  for (const a of apps) {
-    if (app && a.id !== app) continue;
-    const own = shown.filter((b) => b.app === a.id).sort((x, y) => Number(x.kind !== "date") - Number(y.kind !== "date") || Number(x.kind !== "stage") - Number(y.kind !== "stage") || span(x)![0] - span(y)![0] || x.ref.localeCompare(y.ref));
-    rows.push({ lane: { ...a, count: own.length } });
-    if (!closed.includes(a.id)) for (const bar of own) rows.push({ bar });
+  for (const lane of lanes) {
+    rows.push({ lane });
+    if (!isOpen(lane.id)) continue;
+    for (const group of lane.milestones) {
+      rows.push({ group, app: lane.id });
+      if (isOpen(group.id)) for (const bar of group.items) if (shown.includes(bar)) rows.push({ bar });
+    }
   }
-  const rowOf = new Map(rows.flatMap((r, i) => ("bar" in r ? [[r.bar.ref, i] as const] : [])));
+  /** Only bars with a line of their own; links between hidden items aren't drawn. */
+  const rowOf = new Map(rows.flatMap((r, i) => ("bar" in r ? [[r.bar.ref, i] as const] : "group" in r && r.group.bar ? [[r.group.bar.ref, i] as const] : [])));
+
+  const above = lanes.flatMap((l) => l.milestones.flatMap((m) => (m.items.some((b) => b.ref === follow) ? [l.id, m.id] : m.bar?.ref === follow && m.bar?.kind === "stage" ? [l.id] : [])));
+  if (above.some((id) => !isOpen(id))) setOpened([...new Set([...opened, ...above])]);
+  function toggle(id: string) {
+    setFollow(null);
+    setOpened(isOpen(id) ? opened.filter((x) => x !== id) : [...opened, id]);
+  }
+  const everything = lanes.flatMap((l) => [l.id, ...l.milestones.filter((m) => m.items.length).map((m) => m.id)]);
 
   const view = (b: Bar): Bar => (drag?.ref === b.ref ? { ...b, ...dragged(b, drag.mode, drag.days) } : b);
   const box = (b: Bar) => {
@@ -165,6 +200,13 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom]);
 
+  // A phone starts zoomed out, so the milestones fit beside the names.
+  useEffect(() => {
+    if (window.innerWidth >= 640) return;
+    const id = requestAnimationFrame(() => setZoom(0));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
   function close() {
     setPicked(null);
     setAdding(null);
@@ -172,8 +214,21 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
     opener.current = null;
   }
 
+  function back(way: "undo" | "redo") {
+    const ref = step(way);
+    if (ref) setFollow(ref);
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "z" || key === "y")) {
+        // In a text box the browser's own undo applies.
+        if (e.target instanceof Element && e.target.closest("textarea, [contenteditable=true], input:not([type=checkbox], [type=radio])")) return;
+        e.preventDefault();
+        if (!drag) back(key === "y" || e.shiftKey ? "redo" : "undo");
+        return;
+      }
       if (e.key !== "Escape") return;
       if (drag) setDrag(null);
       else close();
@@ -191,6 +246,7 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
     opener.current = from;
     setAdding(null);
     setPicked(ref);
+    if (byRef.get(ref)?.kind !== "date") setFollow(ref);
     // Bring its bar into view, to the right of the names.
     const el = scroller.current;
     const b = byRef.get(ref);
@@ -207,8 +263,12 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
     });
   }
 
-  const setDates = (b: Bar, to: { start: string; end: string }) => commit({ collection: b.collection, id: b.id, patch: withDates(b, to, b.title, bizOf(b)) }, `Saved: ${b.title}.`);
-  const setWaits = (b: Bar, waits: string[], text: string) => commit({ collection: b.collection, id: b.id, patch: withWaits(b, waits, bizOf(b)) }, text);
+  const save = (b: Bar, patch: ChartEdit["patch"], text: string) => {
+    if (b.kind !== "date") setFollow(b.ref);
+    commit({ collection: b.collection, id: b.id, patch }, text);
+  };
+  const setDates = (b: Bar, to: { start: string; end: string }) => save(b, withDates(b, to, b.title, bizOf(b)), `Saved: ${b.title}.`);
+  const setWaits = (b: Bar, waits: string[], text: string) => save(b, withWaits(b, waits, bizOf(b)), text);
   const canLink = (from: string, to: string | null): to is string => Boolean(to && to !== from && byRef.has(to) && !byRef.get(to)!.waits.includes(from) && !loops(bars, to, from));
 
   function down(e: Pointer<HTMLElement>, b: Bar, mode: Mode) {
@@ -263,12 +323,69 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
   const isLive = (b: Bar) => b.kind === "date" || (plans[b.collection].find((r) => r.id === b.id) as { focus?: string } | undefined)?.focus === "live";
   const sel = picked ? byRef.get(picked) : undefined;
   const tip = drag && drag.moved ? byRef.get(drag.ref) : undefined;
-  const label = "sticky left-0 z-20 w-32 shrink-0 border-r sm:w-64";
+  const label = "sticky left-0 z-20 w-40 shrink-0 border-r sm:w-72";
+
+  /** How long a set of items runs, as a thin line, for a row that stands for them. */
+  const rollUp = (key: string, items: Bar[], i: number) => {
+    const all = items.flatMap((b) => span(view(b)) ?? []);
+    if (!all.length) return null;
+    const from = Math.min(...all);
+    return <span key={`${key}/all`} aria-hidden className="absolute h-1 rounded-full" style={{ top: i * ROW + ROW / 2 - 2, left: (from - first) * w, width: Math.max((Math.max(...all) - from + 1) * w, 8), background: "var(--d-ink-3)" }} />;
+  };
+  const nameRow = (bar: Bar, deep: boolean) => (
+    <button key={bar.ref} type="button" data-ref={bar.ref} onClick={(e) => open(bar.ref, e.currentTarget)} className={`flex w-full items-center border-b pr-2 text-left text-xs sm:text-[13px] ${deep ? "pl-8 sm:pl-14" : "pl-7 sm:pl-9"}`} style={{ height: ROW, borderColor: "var(--d-line)", color: bar.ref === picked || !deep ? "#fff" : "var(--d-ink-2)", background: bar.ref === picked ? "var(--d-card-2)" : undefined }}>
+      <span className="line-clamp-2 break-words leading-tight">{bar.title}</span>
+    </button>
+  );
+  const barAt = (b: Bar, i: number) => {
+    const at = box(b);
+    const v = view(b);
+    const on = picked === b.ref;
+    const ink = { opacity: b.status === "done" ? 0.45 : 1, background: COLOR[b.kind] };
+    const handles = b.kind !== "date";
+    return (
+      <div key={b.ref} className="group absolute" style={{ top: i * ROW, height: ROW, left: at.left, width: at.width, zIndex: on || drag?.ref === b.ref ? 10 : 1 }}>
+        <button
+          type="button"
+          data-ref={b.ref}
+          title={`${KIND[b.kind]}: ${b.title}\n${v.start && v.start !== v.end ? `${day(v.start)} to ` : ""}${day(v.end)}`}
+          aria-label={`${b.title}, ${KIND[b.kind].toLowerCase()}, ${v.start && v.start !== v.end ? `${day(v.start)} to ` : ""}${day(v.end)}`}
+          {...dragProps(b, "move")}
+          onClick={(e) => {
+            if (!wasDrag.current) open(b.ref, e.currentTarget);
+            wasDrag.current = false;
+          }}
+          className="absolute inset-0 cursor-grab select-none active:cursor-grabbing"
+          style={{ touchAction: on ? "none" : "auto" }}
+        >
+          {b.kind === "date" ? (
+            <span className="absolute left-0.5 top-[17px] size-3.5 rotate-45 rounded-[2px]" style={{ ...ink, outline: on ? "2px solid #fff" : undefined, outlineOffset: 2 }} />
+          ) : (
+            <span className="absolute inset-x-0 top-3.5 h-5 rounded-[4px]" style={{ ...ink, outline: on ? "2px solid #fff" : undefined, outlineOffset: 1 }} />
+          )}
+        </button>
+        {handles ? (["start", "end"] as const).map((m) => (
+          <span key={m} data-handle={m} {...dragProps(b, m)} className={`absolute top-2 grid h-8 w-6 cursor-ew-resize place-items-center sm:w-3.5 ${m === "start" ? "right-full" : "left-full"} ${on ? "" : "opacity-0 group-hover:opacity-100 max-lg:pointer-events-none"}`} style={{ touchAction: "none" }}>
+            <span className="h-5 w-1.5 rounded-full" style={{ background: "#fff" }} />
+          </span>
+        )) : null}
+        <span data-handle="link" title="Drag to what has to wait for this" {...dragProps(b, "link")} className={`absolute top-2 grid h-8 w-7 cursor-crosshair place-items-center ${handles ? "left-[calc(100%+24px)] sm:left-[calc(100%+14px)]" : "left-full"} ${on ? "" : "opacity-0 group-hover:opacity-100 max-lg:pointer-events-none"}`} style={{ touchAction: "none", color: "#fff" }}>
+          <span className="grid size-6 place-items-center rounded-full" style={{ background: "var(--d-card-2)", border: "1px solid var(--d-ink-3)" }}><Link2 className="size-3.5" /></span>
+        </span>
+      </div>
+    );
+  };
 
   return (
     <div className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <select aria-label="App on the timeline" value={app} onChange={(e) => setApp(e.target.value)} className={select} style={fieldStyle}>
+        <select
+          aria-label="App on the timeline"
+          value={app}
+          onChange={(e) => {
+            setApp(e.target.value);
+            if (e.target.value) setOpened([...new Set([...opened, e.target.value])]);
+          }} className={select} style={fieldStyle}>
           <option value="">All apps</option>
           {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
@@ -277,11 +394,13 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
           <button type="button" aria-label="Zoom in" className={`${btn} !px-3`} style={outline} disabled={zoom === ZOOM.length - 1} onClick={() => zoomTo(zoom + 1)}><Plus className="size-4" /></button>
         </div>
         <button type="button" className={btn} style={outline} onClick={() => scroller.current?.scrollTo({ left: (toDay(today) - first - 7) * w })}>Today</button>
-        <button type="button" className={btn} style={outline} disabled={!canUndo} onClick={undoLast}><Undo2 className="size-4" /> Undo</button>
+        <button type="button" className={btn} style={outline} disabled={!canUndo} title="Ctrl+Z" onClick={() => back("undo")}><Undo2 className="size-4" /> Undo</button>
+        <button type="button" className={btn} style={outline} disabled={!canRedo} title="Ctrl+Y" onClick={() => back("redo")}><Redo2 className="size-4" /> Redo</button>
         <button type="button" className={btn} style={solid} onClick={(e) => { opener.current = e.currentTarget; setPicked(null); setAdding(app || "hub"); }}><Plus className="size-4" /> Add</button>
         <label className="flex min-h-10 items-center gap-2 text-sm" style={{ color: "var(--d-ink-2)" }}><input type="checkbox" className="size-4" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} /> Marketing work</label>
         <label className="flex min-h-10 items-center gap-2 text-sm" style={{ color: "var(--d-ink-2)" }}><input type="checkbox" className="size-4" checked={done} onChange={(e) => setDone(e.target.checked)} /> Done</label>
-        <button type="button" className="min-h-10 text-sm underline underline-offset-2" style={{ color: "var(--d-ink-2)" }} onClick={() => setClosed(closed.length ? [] : apps.map((a) => a.id))}>{closed.length ? "Open all" : "Close all"}</button>
+<button type="button" className={btn} style={outline} disabled={everything.every(isOpen)} onClick={() => setOpened(everything)}>Expand all</button>
+        <button type="button" className={btn} style={outline} disabled={!opened.length} onClick={() => { setFollow(null); setOpened([]); }}>Collapse all</button>
         {note}
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "var(--d-ink-2)" }}>
@@ -305,22 +424,20 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
               {rows.map((r) =>
                 "lane" in r ? (
                   <div key={r.lane.id} className="flex items-center border-b" style={{ height: ROW, borderColor: "var(--d-line)", background: "var(--d-card-2)" }}>
-                    <button type="button" aria-expanded={!closed.includes(r.lane.id)} onClick={() => setClosed(closed.includes(r.lane.id) ? closed.filter((x) => x !== r.lane.id) : [...closed, r.lane.id])} className="flex h-full min-w-0 flex-1 items-center gap-1 pl-2 text-left text-xs font-semibold sm:text-sm" style={{ color: "#fff" }}>
-                      {closed.includes(r.lane.id) ? <ChevronRight className="size-4 shrink-0" /> : <ChevronDown className="size-4 shrink-0" />}
-                      <span className="line-clamp-2">{r.lane.name}</span>
-                      {closed.includes(r.lane.id) ? <span className="font-normal" style={soft}>{r.lane.count}</span> : null}
-                    </button>
+                    <Fold open={isOpen(r.lane.id)} onClick={() => toggle(r.lane.id)} name={r.lane.name} strong items={r.lane.milestones.flatMap((m) => m.items)} today={today} />
                     <button type="button" aria-label={`Add to ${r.lane.name}`} onClick={(e) => { opener.current = e.currentTarget; setPicked(null); setAdding(r.lane.id); }} className="grid h-full w-9 shrink-0 place-items-center" style={{ color: "var(--d-ink-2)" }}><Plus className="size-4" /></button>
                   </div>
+                ) : "group" in r && r.group.items.length ? (
+                  <div key={r.group.id} data-ref={r.group.bar?.ref} className="flex items-center border-b pl-2 sm:pl-4" style={{ height: ROW, borderColor: "var(--d-line)" }}>
+                    <Fold open={isOpen(r.group.id)} onClick={() => toggle(r.group.id)} name={r.group.title} items={r.group.items} today={today} />
+                  </div>
                 ) : (
-                  <button key={r.bar.ref} type="button" data-ref={r.bar.ref} onClick={(e) => open(r.bar.ref, e.currentTarget)} className="flex w-full items-center border-b px-2 text-left text-xs sm:pl-4 sm:text-[13px]" style={{ height: ROW, borderColor: "var(--d-line)", color: r.bar.ref === picked ? "#fff" : "var(--d-ink-2)", background: r.bar.ref === picked ? "var(--d-card-2)" : undefined }}>
-                    <span className="line-clamp-2 break-words leading-tight">{r.bar.title}</span>
-                  </button>
+                  nameRow("bar" in r ? r.bar : r.group.bar!, "bar" in r)
                 ),
               )}
             </div>
             <div className="relative" style={{ width, height: rows.length * ROW }}>
-              {rows.map((r, i) => <div key={i} aria-hidden className="absolute inset-x-0 border-b" style={{ top: i * ROW, height: ROW, borderColor: "var(--d-line)", background: "lane" in r ? "var(--d-card-2)" : r.bar.ref === picked || (drag?.mode === "link" && drag.over === r.bar.ref && canLink(drag.ref, drag.over)) ? "rgba(255,255,255,0.05)" : undefined }} />)}
+              {rows.map((r, i) => <div key={i} aria-hidden className="absolute inset-x-0 border-b" style={{ top: i * ROW, height: ROW, borderColor: "var(--d-line)", background: "lane" in r ? "var(--d-card-2)" : ((ref) => ref && (ref === picked || (drag?.mode === "link" && drag.over === ref && canLink(drag.ref, drag.over))))("bar" in r ? r.bar.ref : r.group.bar?.ref) ? "rgba(255,255,255,0.05)" : undefined }} />)}
               {months.map((m) => <div key={m.at} aria-hidden className="absolute inset-y-0 w-px" style={{ left: (m.at - first) * w, background: "var(--d-line)" }} />)}
               <div aria-hidden className="absolute inset-y-0 w-0.5" style={{ left: (toDay(today) - first + 0.5) * w - 1, background: "rgba(255,255,255,0.45)" }} />
               <svg aria-hidden className="pointer-events-none absolute inset-0" width={width} height={rows.length * ROW}>
@@ -348,45 +465,23 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
                   }),
                 )}
               </svg>
-              {rows.map((r, i) => {
-                if ("lane" in r) return closed.includes(r.lane.id) ? shown.filter((b) => b.app === r.lane.id && b.kind === "date").map((b) => <span key={b.ref} title={`${b.title}: ${day(b.end)}`} className="absolute size-3 rotate-45 rounded-[2px]" style={{ top: i * ROW + 16, left: box(b).left + 3, background: COLOR.date }} />) : null;
-                const b = r.bar;
-                const at = box(b);
-                const v = view(b);
-                const on = picked === b.ref;
-                const ink = { opacity: b.status === "done" ? 0.45 : 1, background: COLOR[b.kind] };
-                const handles = b.kind !== "date";
-                return (
-                  <div key={b.ref} className="group absolute" style={{ top: i * ROW, height: ROW, left: at.left, width: at.width, zIndex: on || drag?.ref === b.ref ? 10 : 1 }}>
-                    <button
-                      type="button"
-                      data-ref={b.ref}
-                      title={`${KIND[b.kind]}: ${b.title}\n${v.start && v.start !== v.end ? `${day(v.start)} to ` : ""}${day(v.end)}`}
-                      aria-label={`${b.title}, ${KIND[b.kind].toLowerCase()}, ${v.start && v.start !== v.end ? `${day(v.start)} to ` : ""}${day(v.end)}`}
-                      {...dragProps(b, "move")}
-                      onClick={(e) => {
-                        if (!wasDrag.current) open(b.ref, e.currentTarget);
-                        wasDrag.current = false;
-                      }}
-                      className="absolute inset-0 cursor-grab select-none active:cursor-grabbing"
-                      style={{ touchAction: on ? "none" : "auto" }}
-                    >
-                      {b.kind === "date" ? (
-                        <span className="absolute left-0.5 top-[15px] size-3.5 rotate-45 rounded-[2px]" style={{ ...ink, outline: on ? "2px solid #fff" : undefined, outlineOffset: 2 }} />
-                      ) : (
-                        <span className="absolute inset-x-0 top-3 h-5 rounded-[4px]" style={{ ...ink, outline: on ? "2px solid #fff" : undefined, outlineOffset: 1 }} />
-                      )}
-                    </button>
-                    {handles ? (["start", "end"] as const).map((m) => (
-                      <span key={m} data-handle={m} {...dragProps(b, m)} className={`absolute top-1.5 grid h-8 w-6 cursor-ew-resize place-items-center sm:w-3.5 ${m === "start" ? "right-full" : "left-full"} ${on ? "" : "opacity-0 group-hover:opacity-100 max-lg:pointer-events-none"}`} style={{ touchAction: "none" }}>
-                        <span className="h-5 w-1.5 rounded-full" style={{ background: "#fff" }} />
-                      </span>
-                    )) : null}
-                    <span data-handle="link" title="Drag to what has to wait for this" {...dragProps(b, "link")} className={`absolute top-1.5 grid h-8 w-7 cursor-crosshair place-items-center ${handles ? "left-[calc(100%+24px)] sm:left-[calc(100%+14px)]" : "left-full"} ${on ? "" : "opacity-0 group-hover:opacity-100 max-lg:pointer-events-none"}`} style={{ touchAction: "none", color: "#fff" }}>
-                      <span className="grid size-6 place-items-center rounded-full" style={{ background: "var(--d-card-2)", border: "1px solid var(--d-ink-3)" }}><Link2 className="size-3.5" /></span>
-                    </span>
-                  </div>
-                );
+              {rows.flatMap((r, i) => {
+                if ("bar" in r) return [barAt(r.bar, i)];
+                if ("group" in r) return [...(r.group.items.length ? [rollUp(r.group.id, r.group.items, i)] : []), ...(r.group.bar ? [barAt(r.group.bar, i)] : [])];
+                // An app's own line: its stages as thin bars, its key dates by name. Once open, each has its own line.
+                if (isOpen(r.lane.id)) return [];
+                const own = r.lane.milestones.flatMap((m) => m.bar ?? []);
+                const dates = own.filter((b) => b.kind === "date");
+                return [
+                  ...(own.length ? own.filter((b) => b.kind === "stage").map((b) => <span key={b.ref} aria-hidden title={b.title} className="absolute h-1 rounded-full" style={{ top: i * ROW + ROW - 9, left: box(b).left, width: box(b).width - 2, background: COLOR.stage }} />) : [rollUp(r.lane.id, r.lane.milestones.flatMap((m) => m.items), i)]),
+                  ...dates.map((b, n) => {
+                    const left = box(b).left + 24;
+                    const room = (dates[n + 1] ? box(dates[n + 1]).left : Infinity) - left - 6;
+                    const text = `${b.part === "safe" ? "Safe" : "Charge"} ${day(view(b).end).replace(/ \d{4}$/, "")}`;
+                    return room > 34 && picked !== b.ref ? <span key={`${b.ref}/name`} aria-hidden className="pointer-events-none absolute overflow-hidden whitespace-nowrap text-xs" style={{ top: i * ROW + 14, left, maxWidth: room, color: "var(--d-ink)" }}>{room > 76 ? text : text.replace(/^\w+ /, "")}</span> : null;
+                  }),
+                  ...dates.map((b) => barAt(b, i)),
+                ];
               })}
             </div>
           </div>
@@ -417,7 +512,7 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
             key={[sel.ref, sel.title, sel.start, sel.end, sel.status, sel.owner].join("|")}
             b={sel}
             apps={apps}
-            onSave={(patch) => commit({ collection: sel.collection, id: sel.id, patch }, `Saved: ${sel.title}.`)}
+            onSave={(patch) => save(sel, patch, `Saved: ${sel.title}.`)}
             biz={bizOf(sel)}
           />
           <Links
@@ -468,7 +563,10 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
             today={today}
             onAdd={async (x) => {
               if (x.kind === "task") {
-                if (await add({ title: x.title, biz: x.app, owner: x.owner, start: x.start, due: x.end, focus: "live" }, `Added: ${x.title}.`)) close();
+                const ref = await add({ title: x.title, biz: x.app, owner: x.owner, start: x.start, due: x.end, focus: "live" }, `Added: ${x.title}.`);
+                if (!ref) return;
+                close();
+                setFollow(ref);
                 return;
               }
               const b = plans.businesses.find((y) => y.id === x.app)!;
@@ -476,11 +574,27 @@ export function GoLiveChart({ plans: server, today }: { plans: ChartPlans; today
               const id = `s${Math.max(0, ...old.map((s) => Number(/^s(\d+)$/.exec(s.id)?.[1] ?? 0))) + 1}`;
               commit({ collection: "businesses", id: b.id, patch: { stages: [...old, { id, title: x.title, start: x.start || x.end, end: x.end }] } }, `Added: ${x.title}.`);
               close();
+              setFollow(`businesses/${b.id}/${id}`);
             }}
           />
         </Panel>
       ) : null}
     </div>
+  );
+}
+
+/** The name of an app or milestone, where it stands, and the arrow that opens it. */
+function Fold({ open, onClick, name, items, today, strong = false }: { open: boolean; onClick: () => void; name: string; items: Bar[]; today: string; strong?: boolean }) {
+  const { total, done, late } = standing(items, today);
+  const Arrow = open ? ChevronDown : ChevronRight;
+  return (
+    <button type="button" aria-expanded={open} onClick={onClick} className={`flex h-full min-w-0 flex-1 items-center gap-1 pl-2 text-left text-xs sm:text-[13px] ${strong ? "font-semibold sm:text-sm" : ""}`} style={{ color: "#fff" }}>
+      <Arrow className="size-4 shrink-0" />
+      <span className="min-w-0">
+        <span className="block truncate">{name}</span>
+        <span className="block truncate text-[11px] font-normal" style={soft}>{total ? `${done} of ${total} done` : "No dated tasks"}{late ? <span style={{ color: "#ff9a8a" }}> · {late} late</span> : null}</span>
+      </span>
+    </button>
   );
 }
 

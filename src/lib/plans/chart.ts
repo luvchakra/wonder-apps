@@ -22,7 +22,8 @@ export type Bar = {
   waits: string[];
   status: "todo" | "doing" | "waiting" | "done" | null;
   owner: "you" | "claude" | "pro" | "both" | null;
-  marketing: boolean;
+  /** Where a task belongs in the plan, such as "clear", "register" or "market". */
+  phase: string;
 };
 export type Stage = NonNullable<RecordOf<"businesses">["stages"]>[number];
 
@@ -47,14 +48,14 @@ const DATES = { safe: "Safe for real people", charge: "Can charge" } as const;
 export function toBars(plans: ChartPlans): Bar[] {
   const out: Bar[] = [];
   for (const b of plans.businesses) {
-    const own = { collection: "businesses" as const, id: b.id, app: b.id, status: null, owner: null, marketing: false };
+    const own = { collection: "businesses" as const, id: b.id, app: b.id, status: null, owner: null, phase: "" };
     if (b.golive) for (const part of ["safe", "charge"] as const) out.push({ ...own, ref: `businesses/${b.id}/${part}`, kind: "date", part, title: DATES[part], start: "", end: b.golive[part], waits: b.holds?.[part] ?? [] });
     for (const s of stagesOf(b)) out.push({ ...own, ref: `businesses/${b.id}/${s.id}`, kind: "stage", part: s.id, title: s.title, start: s.start, end: s.end, waits: s.after ?? [] });
   }
-  for (const t of plans.tasks) if (!t.removed) out.push({ ref: `tasks/${t.id}`, kind: "task", collection: "tasks", id: t.id, part: "", app: t.biz || "hub", title: t.title, start: t.start ?? "", end: t.due ?? "", waits: t.after ?? [], status: t.status, owner: t.owner, marketing: t.phase === "market" });
+  for (const t of plans.tasks) if (!t.removed) out.push({ ref: `tasks/${t.id}`, kind: "task", collection: "tasks", id: t.id, part: "", app: t.biz || "hub", title: t.title, start: t.start ?? "", end: t.due ?? "", waits: t.after ?? [], status: t.status, owner: t.owner, phase: typeof t.phase === "string" ? t.phase : "" });
   // Ticket to ticket is the ticket's own "blocked by", so the ticket pages show the same links.
-  for (const t of plans.issues) out.push({ ref: `issues/${t.id}`, kind: "ticket", collection: "issues", id: t.id, part: "", app: t.app, title: t.title, start: t.start ?? "", end: t.due ?? "", waits: [...(t.blockedBy ?? []).map((x) => `issues/${x}`), ...(t.after ?? [])], status: t.status, owner: t.who, marketing: false });
-  for (const d of plans.decisions) out.push({ ref: `decisions/${d.id}`, kind: "decision", collection: "decisions", id: d.id, part: "", app: "hub", title: d.q, start: d.start ?? "", end: d.due ?? "", waits: d.after ?? [], status: d.answer ? "done" : "todo", owner: "you", marketing: false });
+  for (const t of plans.issues) out.push({ ref: `issues/${t.id}`, kind: "ticket", collection: "issues", id: t.id, part: "", app: t.app, title: t.title, start: t.start ?? "", end: t.due ?? "", waits: [...(t.blockedBy ?? []).map((x) => `issues/${x}`), ...(t.after ?? [])], status: t.status, owner: t.who, phase: "" });
+  for (const d of plans.decisions) out.push({ ref: `decisions/${d.id}`, kind: "decision", collection: "decisions", id: d.id, part: "", app: "hub", title: d.q, start: d.start ?? "", end: d.due ?? "", waits: d.after ?? [], status: d.answer ? "done" : "todo", owner: "you", phase: "" });
   return out;
 }
 
@@ -144,4 +145,48 @@ export function forChart(plans: ChartPlans): ChartPlans {
     issues: plans.issues.map((t) => ({ ...meta(t), title: t.title, app: t.app, who: t.who, status: t.status, start: t.start, due: t.due, after: t.after, focus: t.focus, blockedBy: t.blockedBy })),
     decisions: plans.decisions.map((d) => ({ ...meta(d), q: d.q, options: [], answer: d.answer, note: "", start: d.start, due: d.due, after: d.after, focus: d.focus })),
   };
+}
+
+/** A line under an app: one of its key dates or stages, or a heading for the rest, and what belongs to it. */
+export type Milestone = { id: string; title: string; bar: Bar | null; items: Bar[] };
+const first = (b: Bar) => span(b)![0];
+const bySpan = (x: Bar, y: Bar) => first(x) - first(y) || x.ref.localeCompare(y.ref);
+const SHARED = { clear: "Get ready", register: "Set up the company" } as Record<string, string>;
+
+/**
+ * One app's dated bars, sorted into its milestones. An item belongs to the first key date that
+ * waits for it, directly or through others; with no such link, to the next key date after it ends.
+ * Work shared by every app has no key dates, so it is grouped by its place in the plan.
+ */
+export function milestonesOf(own: Bar[]): Milestone[] {
+  const all = new Map(own.map((b) => [b.ref, b]));
+  const dated = own.filter((b) => b.end).sort(bySpan);
+  const items = dated.filter((b) => b.kind !== "date" && b.kind !== "stage");
+  const out: Milestone[] = dated.filter((b) => b.kind === "date" || b.kind === "stage").map((bar) => ({ id: bar.ref, title: bar.title, bar, items: [] }));
+  const dates = out.filter((m) => m.bar!.kind === "date");
+  const held = new Map<string, Milestone>();
+  for (const m of dates)
+    for (const queue = [...m.bar!.waits], seen = new Set<string>(); queue.length; ) {
+      const ref = queue.pop()!;
+      const b = all.get(ref);
+      if (!b || b.kind === "date" || seen.has(ref)) continue;
+      seen.add(ref);
+      if (!held.has(ref)) held.set(ref, m);
+      queue.push(...b.waits);
+    }
+  const app = own[0]?.app ?? "";
+  const rest = (name: string) => {
+    const id = `${app}/${name}`;
+    let m = out.find((x) => x.id === id);
+    if (!m) out.push((m = { id, title: name, bar: null, items: [] }));
+    return m;
+  };
+  for (const b of items) (held.get(b.ref) ?? dates.find((m) => m.bar!.end >= b.end) ?? rest(dates.length ? "After these dates" : (SHARED[b.phase] ?? "Other shared work"))).items.push(b);
+  return out;
+}
+
+/** Where a set of items stands, for the line under a name. */
+export function standing(items: Bar[], today: string): { total: number; done: number; late: number } {
+  const work = items.filter((b) => b.status);
+  return { total: work.length, done: work.filter((b) => b.status === "done").length, late: work.filter((b) => b.status !== "done" && b.end && b.end < today).length };
 }

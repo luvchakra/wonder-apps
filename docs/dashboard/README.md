@@ -152,8 +152,10 @@ seeds and screenshots.
   Approving only records the answer. Nothing on these pages sends a message or changes a live price.
 - The timeline on the Go live page (`GoLiveChart.tsx`, `src/lib/plans/chart.ts`) draws and edits the same records:
   each app's `golive` dates and `stages`, and the dates on tasks, tickets and decisions (`start`, `due`). There is no second copy of a date.
+  It opens with one line per app; under that come its key dates and stages, and under each key date the items it waits for,
+  or that end before it (`milestonesOf`). Nothing stores that grouping.
   Links are `after` (a list like `tasks/x` or `businesses/<app>/safe`), `holds` for an app's two dates, and a ticket's own
-  `blockedBy` when both ends are tickets. The server refuses loops. A deleted task is only marked `removed`, so Undo brings it back.
+  `blockedBy` when both ends are tickets. The server refuses loops. A deleted task is only marked `removed`, so Undo (Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z to redo) brings it back. Undo covers the last 50 changes made since the page was opened.
   Tickets can't be deleted there, only taken off the timeline.
 - First load: apply the migration, open the page and choose the plans file. Loading again adds what is
   missing and updates records nobody has edited; edited ones are never touched.
