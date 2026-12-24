@@ -49,6 +49,7 @@ Founder's decision, 2026-10-15: copy and tracker history live here.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The first snapshot of a day wins.
 - Live traction: a traction item with `"live": true` is a template filled from the latest snapshot (`tractionVars`: `{done}`, `{total}`, `{pct}`, `{rowsDone}`…), so pages, decks and the tracker quote one number.
+- Backups: `backup-nightly.yml` stores an encrypted copy in R2 every night and proves it restores. Never put a copy, or anything from one, in this repo, its logs or its artifacts. A new user account or uploaded file stops the backup on purpose. Guide: `docs/backups.md`.
 - Schema: add a file to `supabase/migrations/` and apply the same SQL to the project. The Supabase tool hangs on SQL containing DELETE; avoid it in functions.
 
 ## Tracker (/appstracker)
@@ -67,7 +68,7 @@ Full guide: `docs/dashboard/README.md`.
 - Stored rows are finished aggregates, never anything about a person. No stored row → empty state, never zeros.
 - Metrics (`src/lib/dashboard/apps/<slug>.ts`, contract in `types.ts`): one `SELECT` using only `$1..$4`; no user input in SQL; no emails, names or free text. `registry.ts` rejects non-SELECT SQL at build. A new metric also needs its columns in that product's role script.
 - History: one row per day from the first collection; nothing is back-filled. Trends carry the last snapshot forward; days before a product's first snapshot are gaps, never zeros.
-- Alerts (`src/lib/dashboard/alerts.ts`): a failed store, or a connected product unreachable or partly read, emails everyone in `DASHBOARD_ALLOWED_EMAILS`. An unconnected product is a setup state, not an alert.
+- Alerts (`src/lib/dashboard/alerts.ts`): a failed store, a connected product unreachable or partly read, or no good database backup in 26 hours, emails everyone in `DASHBOARD_ALLOWED_EMAILS`. An unconnected product is a setup state, not an alert.
 - Access: one-time emailed link to allowed emails, bound to the requesting browser; 12-hour sessions signed with `DASHBOARD_SESSION_SECRET`. `src/proxy.ts` is the first gate; every page and route also calls `requireSession()` or `getSession()`. Never link `/dashboard` from the public site.
 - Newsletters (`newsletter.ts`) use the same data. `DASHBOARD_DEMO=1` shows synthetic numbers locally and is ignored in production.
 - `/dashboard/development` reads progress files live from GitHub (`DEV_SOURCES`, `src/lib/dashboard/development.ts`). Its numbers come only from the latest recorded snapshot; none → no numbers.
