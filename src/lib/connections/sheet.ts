@@ -1,6 +1,5 @@
 /**
- * Reads an .xlsx or .csv file into rows of text. Runs in the browser (the preview) and on the
- * server (the upload), so both see the same thing; nothing here stores, logs or sends anything.
+ * Reads an .xlsx or .csv file into rows of text. Nothing here stores, logs or sends anything.
  * Only cell values are read: no formulas, macros or external links are ever evaluated.
  */
 

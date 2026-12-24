@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 import { test } from "node:test";
-import { HIDDEN, looksSecret, outlineOf, suggestedOpen } from "../../src/lib/connections/outline";
+import { looksSecret, outlineOf } from "../../src/lib/connections/outline";
 import { parseCsv, readSheets, SheetError } from "../../src/lib/connections/sheet";
 import { storeSheet } from "../../src/lib/connections/store";
 import { seal, unseal } from "../../src/lib/connections/vault";
@@ -72,22 +72,56 @@ App One,Host,https://host.example/team?token=abc123,me@example.invalid,Sup3rSecr
 App Two,Mail,https://mail.example/login,me@example.invalid,hunter2,`;
 const SECRETS = ["Sup3rSecret", "hunter2", "4411", "abc123", "me@example.invalid"];
 
-test("only safe columns are readable by default, and hidden values never reach the outline", async () => {
-  const sheets = await readSheets(new TextEncoder().encode(CSV), "x.csv");
-  const o = outlineOf(sheets, suggestedOpen(sheets));
-  assert.deepEqual(o.sheets[0].columns.map((c) => c.open), [true, true, true, false, false, false]);
-  assert.deepEqual(o.sheets[0].sample[0], ["App One", "Host", `https://host.example/team?${HIDDEN}`, HIDDEN, HIDDEN, HIDDEN]);
-  assert.equal(o.sheets[0].sample[1][5], "", "an empty cell shows as empty");
-  for (const s of SECRETS) assert.ok(!JSON.stringify(o).includes(s), s);
+const mask = (rows: string[][], name = "Sheet 1") => outlineOf([{ name, rows, hyperlinks: 0 }]).sheets[0].rows;
+
+test("a plain table: structure stays, logins and passwords become markers", async () => {
+  const rows = outlineOf(await readSheets(new TextEncoder().encode(CSV), "x.csv")).sheets[0].rows;
+  assert.deepEqual(rows, [
+    ["Application", "Platform", "Link", "User name", "Password", "Notes"],
+    ["App One", "Host", "https://host.example/team?…", "[email 1]", "[hidden 1]", "[hidden 2]"],
+    ["App Two", "Mail", "https://mail.example/login", "[email 1]", "[hidden 3]"],
+  ]);
+  for (const s of SECRETS) assert.ok(!JSON.stringify(rows).includes(s), s);
 });
 
-test("a secret in a readable column, or in a first row that isn't headings, stays hidden", async () => {
-  const sheets = await readSheets(new TextEncoder().encode("Host,Zx9!kQ2m\nMail,plainword"), "x.csv");
-  assert.equal(suggestedOpen(sheets).size, 0);
-  assert.ok(!JSON.stringify(outlineOf(sheets, new Set())).includes("Zx9"));
-  assert.deepEqual(outlineOf(sheets, new Set(["0:0", "0:1"])).sheets[0].sample, [["Host", HIDDEN], ["Mail", "plainword"]]);
-  for (const v of [`sk_live_${"abcdefgh".repeat(2)}`, "eyJhbGciOiJIUzI1NiJ9.e30.x", "postgres://u:p@h/db", "password: abc", "-----BEGIN KEY", "Welcome2024", "abc@123"]) assert.ok(looksSecret(v), v);
-  for (const v of ["Supabase", "https://host.example/a", "Google Workspace", "me@example.com", "Production"]) assert.ok(!looksSecret(v), v);
+test("labels down the side, env names, and several values in one cell", () => {
+  assert.deepEqual(
+    mask([
+      ["WonderHome"],
+      ["Supabase", "Login URL", "https://supabase.com/dashboard/project/abcdefghijklmnopqrst"],
+      ["", "Username", "someone"],
+      ["", "Password", "google"],
+      ["SUPABASE_SERVICE_ROLE_KEY", "plainword"],
+      ["Email: me@example.invalid\nPassword: hunter two\nURL: https://a.example"],
+    ]),
+    [
+      ["WonderHome"],
+      ["Supabase", "Login URL", "https://supabase.com/dashboard/project/abcdefghijklmnopqrst"],
+      ["", "Username", "[hidden 1]"],
+      ["", "Password", "[hidden 2]"],
+      ["SUPABASE_SERVICE_ROLE_KEY", "[hidden 3]"],
+      ["Email: [email 1]\nPassword: [hidden 4]\nURL: https://a.example"],
+    ],
+  );
+});
+
+test("a second table lower down uses its own headings", () => {
+  const rows = mask([["Platform", "Password"], ["Google", "google"], [], ["Password", "Platform"], ["vercel", "Vercel"]]);
+  assert.deepEqual(rows[1], ["Google", "[hidden 1]"]);
+  assert.deepEqual(rows[4], ["[hidden 2]", "Vercel"]);
+});
+
+test("what can't be told apart is hidden", () => {
+  assert.deepEqual(mask([["Google", "me@example.invalid", "google"]]), [["Google", "[email 1]", "[hidden 1]"]], "no headings: the cell after a login");
+  assert.deepEqual(mask([["Platform", "User name", "", "Notes"], ["Google", "someone", "vercel", "thing"]])[1], ["Google", "[hidden 1]", "[hidden 2]", "[hidden 3]"], "a column without a heading");
+  assert.deepEqual(mask([["Platform", "Notes"], ["Google", "open the console and use bluehorse for the team"]])[1][1], "open the console and use … for the team");
+  assert.deepEqual(mask([["Platform", "Notes"], ["Google", "the pin for the team is google"]])[1][1], "[hidden 1]");
+  assert.deepEqual(mask([["Platform", "Link"], ["Hook", "https://u:pw@hooks.example/services/T0AB12/zzz?x=1"]])[1][1], "[hidden 1]");
+  assert.deepEqual(mask([["Platform", "Link"], ["Hook", "https://hooks.example/services/T0AB12"]])[1][1], "https://hooks.example/services/…");
+  assert.deepEqual(mask([["Platform", "Login details"], ["Google", "me@example.invalid\ngoogle"]])[1][1], "[email 1]\n[hidden 1]", "the line after a login");
+  for (const heading of ["Password", "Pass", "PWD", "API_KEY", "Client Secret", "Access Token", "Recovery codes", "Login password", "Value"])
+    assert.equal(mask([["Platform", heading], ["Google", "https://google.com"]])[1][1], "[hidden 1]", heading);
+  for (const v of ["eyJhbGciOiJIUzI1NiJ9.e30.x", "postgres://u:p@h/db", "-----BEGIN X", "Welcome2024", "abc@123", "4411"]) assert.ok(looksSecret(v), v);
 });
 
 test("a sealed value opens only for its own record and key", () => {
@@ -105,7 +139,7 @@ test("storing sends the database only the sealed file and the outline, and logs 
   const real = globalThis.fetch;
   globalThis.fetch = f;
   try {
-    const { result, logs } = await captureLogs(() => storeSheet("x.csv", new TextEncoder().encode(CSV), new Set(["0:0"]), "admin@example.invalid"));
+    const { result, logs } = await captureLogs(() => storeSheet("x.csv", new TextEncoder().encode(CSV), "admin@example.invalid"));
     assert.deepEqual(result, { ok: true });
     const body = JSON.parse(calls[0].body!);
     for (const s of SECRETS) assert.ok(!calls[0].body!.includes(s) && !logs.includes(s), s);
@@ -120,7 +154,7 @@ test("without its own key nothing is stored, even when the session secret exists
   const key = process.env.CONNECTIONS_KEY_SECRET;
   delete process.env.CONNECTIONS_KEY_SECRET;
   process.env.DASHBOARD_SESSION_SECRET = "s".repeat(48);
-  const r = await storeSheet("x.csv", new TextEncoder().encode(CSV), new Set(), "a");
+  const r = await storeSheet("x.csv", new TextEncoder().encode(CSV), "a");
   assert.equal(r.ok === false && r.status, 503);
   process.env.CONNECTIONS_KEY_SECRET = key;
 });

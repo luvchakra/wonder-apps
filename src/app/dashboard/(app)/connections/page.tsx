@@ -20,7 +20,7 @@ export default async function ConnectionsPage() {
         <p className="dash-eyebrow">Connections</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Upload your sheet.</h1>
         <p className="mt-2 max-w-2xl text-[15px]" style={{ color: "var(--d-ink-2)" }}>
-          The platforms each app uses, their links and their logins will live here. Start with your spreadsheet: it is encrypted before it is stored, and you choose what stays readable.
+          The platforms each app uses, their links and their logins will live here. Upload your spreadsheet as it is; there is nothing to prepare.
         </p>
       </header>
       {state === "ok" ? (

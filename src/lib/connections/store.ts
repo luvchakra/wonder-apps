@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { restRpc } from "@/lib/content/supabase";
-import { outlineOf, outlineShape, type OpenColumns, type Outline } from "./outline";
+import { outlineOf, outlineShape, type Outline } from "./outline";
 import { readSheets, SheetError } from "./sheet";
 import { seal, vaultReady } from "./vault";
 
@@ -43,11 +43,11 @@ async function write(fn: string, body: object): Promise<Result> {
   }
 }
 
-export async function storeSheet(name: string, bytes: Uint8Array, open: OpenColumns, actor: string): Promise<Result> {
+export async function storeSheet(name: string, bytes: Uint8Array, actor: string): Promise<Result> {
   if (!vaultReady()) return { ok: false, status: 503, error: "Uploading isn't available on this deployment yet." };
   let outline: Outline;
   try {
-    outline = outlineOf(await readSheets(bytes, name), open);
+    outline = outlineOf(await readSheets(bytes, name));
   } catch (e) {
     return { ok: false, status: 400, error: e instanceof SheetError ? e.message : "That file couldn't be read." };
   }
