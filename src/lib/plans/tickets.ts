@@ -29,6 +29,7 @@ export const ticketId = (app: string, n: number) => `${app}-${String(n).padStart
 
 const clip = (s: string) => (s.length > 300 ? `${s.slice(0, 299)}…` : s);
 const quote = (s: string | undefined) => (s ? `“${clip(s)}”` : "empty");
+const numbers = (ids: string[] | undefined) => (ids?.length ? ids.map(ticketNumber).join(", ") : "none");
 const TEXTS = { title: "Title", next: "Next step", waits: "Waiting on", ask: "Yes or no question", area: "Area", fix: "Details", why: "Problem and why it matters" } as const;
 
 /** What changed, from and to, for the ticket's audit history. Long texts are cut: every version is kept in full in the database. */
@@ -42,6 +43,8 @@ export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
   if (patch.severity !== undefined) moved("Severity", severityOf(before), severityOf(patch));
   if (patch.parked !== undefined) moved("Parked", before.parked ? "Yes" : "No", patch.parked ? "Yes" : "No");
   if (patch.due !== undefined) moved("Due", before.due || "No date", patch.due || "No date");
+  if (patch.blockedBy) moved("Blocked by", numbers(before.blockedBy), numbers(patch.blockedBy));
+  if (patch.related) moved("Related to", numbers(before.related), numbers(patch.related));
   for (const k of Object.keys(TEXTS) as (keyof typeof TEXTS)[]) {
     const to = patch[k];
     if (to !== undefined && to !== (before[k] ?? "")) out.push(`${TEXTS[k]}: ${quote(before[k])} → ${quote(to)}`);
@@ -71,11 +74,11 @@ export function ticketText(t: Ticket, appName: string): string {
   const comments = commentsOf(t);
   return [
     `${ticketNumber(t.id)}: ${t.title}`,
-    [`App: ${appName}`, t.type && `Type: ${TYPE[t.type]}`, `Priority: ${PRIORITY[priorityOf(t)]}`, t.severity !== undefined && `Severity: ${severityOf(t)}`, t.area && `Area: ${t.area}`, t.due && `Due: ${t.due}`, `Status: ${STATUS[t.status]}`].filter(Boolean).join("\n"),
+    [`App: ${appName}`, t.type && `Type: ${TYPE[t.type]}`, `Priority: ${PRIORITY[priorityOf(t)]}`, t.severity !== undefined && `Severity: ${severityOf(t)}`, t.area && `Area: ${t.area}`, t.due && `Due: ${t.due}`, `Status: ${STATUS[t.status]}`, t.blockedBy?.length && `Blocked by: ${numbers(t.blockedBy)}`, t.related?.length && `Related to: ${numbers(t.related)}`].filter(Boolean).join("\n"),
     t.why && `Problem and why it matters:\n${t.why}`,
     t.next && `Next step:\n${t.next}`,
     t.fix && `Details:\n${t.fix}`,
-    comments.length && `Comments:\n${comments.map((c) => `- ${c.text}`).join("\n")}`,
+    comments.length && `Comments:\n${comments.map((c) => `- ${c.text}${c.file ? " (has a screenshot)" : ""}`).join("\n")}`,
   ]
     .filter(Boolean)
     .join("\n\n");

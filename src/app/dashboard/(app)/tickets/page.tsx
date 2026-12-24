@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { NewTicketForm, TicketList } from "@/components/dashboard/tickets/client";
@@ -13,7 +14,7 @@ export default function TicketsPage() {
         return (
           <>
             <NewTicketForm apps={apps} />
-            <Card title="All tickets"><TicketList tickets={plans.issues} apps={apps} /></Card>
+            <Card title="All tickets" right={<Link href="/dashboard/tickets/map" className="shrink-0 text-sm underline underline-offset-2">What blocks what</Link>}><TicketList tickets={plans.issues} apps={apps} /></Card>
           </>
         );
       }}

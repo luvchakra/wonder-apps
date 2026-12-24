@@ -1,7 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { restRpc } from "@/lib/content/supabase";
-import { COLLECTIONS, withApproval, type Collection, type Edit, type NewComment, type NewTask, type NewTicket, type Plans } from "./schema";
+import { COLLECTIONS, withApproval, type Collection, type Edit, type NewComment, type NewImage, type NewTask, type NewTicket, type Plans } from "./schema";
+import { linkProblem } from "./ticket-links";
 import { describeChange, nextNumber, ticketId, type Activity, type Ticket } from "./tickets";
 
 /**
@@ -62,7 +63,7 @@ async function write<T>(fn: string, body: object): Promise<{ value: T } | { fail
 const CONFLICT = { ok: false, status: 409, error: "This was changed somewhere else since you opened it. Copy anything you typed, then reload." } as const;
 const FULL = { ok: false, status: 413, error: "This ticket is full. Open a new one and mention this number." } as const;
 const UNREAD = { ok: false, status: 502, error: "The database didn't answer, so nothing was saved. Try again." } as const;
-const entry = (kind: Activity["kind"], text: string, by: string): Activity => ({ at: new Date().toISOString(), by, kind, text });
+const entry = (kind: Activity["kind"], text: string, by: string, file?: Activity["file"]): Activity => ({ at: new Date().toISOString(), by, kind, text, ...(file && { file }) });
 
 /** A record holds at most 200,000 bytes (migration 0007). Comments stop first, so edits still have room for their history. */
 const MAX_ACTIVITY = { comment: 140_000, change: 170_000 };
@@ -79,6 +80,8 @@ export async function saveEdit(input: Edit, actor: string): Promise<WriteResult<
     if (state === "error") return UNREAD;
     const t = plans.issues.find((x) => x.id === input.id);
     if (t && t.version !== input.version) return CONFLICT;
+    const problem = t && linkProblem(t.id, input.patch, plans.issues);
+    if (problem) return { ok: false, status: 400, error: problem };
     const text = t && describeChange(t, input.patch);
     if (t && text) {
       const activity = withEntry(t, entry("change", text, actor));
@@ -115,15 +118,40 @@ export async function addTicket(input: NewTicket, actor: string): Promise<WriteR
   return { ok: false, status: 409, error: "Other tickets were being added at the same moment. Try again." };
 }
 
+/** The first bytes must match the type, so nothing but a picture is ever stored or served. */
+export function isImage({ type, data }: Pick<NewImage, "type" | "data">): boolean {
+  const b = Buffer.from(data.slice(0, 24), "base64");
+  if (type === "image/png") return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (type === "image/jpeg") return b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  return b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP";
+}
+
+/** A screenshot's bytes, or null when there is none with that id. */
+export async function readFile(id: string): Promise<{ type: string; bytes: Buffer } | null> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
+  const r = await write<{ type: string; data: string }[]>("ticket_file_get", { p_id: id });
+  if ("failed" in r || !r.value?.[0]) return null;
+  return { type: r.value[0].type, bytes: Buffer.from(r.value[0].data, "base64") };
+}
+
 /** Adds to the end of the ticket as it is now, so a comment never conflicts with someone else's edit. */
 export async function addComment(c: NewComment, actor: string): Promise<WriteResult<{ version: number }>> {
+  if (c.image && !isImage(c.image)) return { ok: false, status: 400, error: "That file isn't a PNG, JPEG or WebP picture." };
+  let file: Activity["file"];
   for (let attempt = 0; attempt < 3; attempt++) {
     const { state, plans } = await readPlans();
     if (state === "error") return UNREAD;
     const t = plans.issues.find((x) => x.id === c.id);
     if (!t) return { ok: false, status: 404, error: "That ticket isn't here." };
-    const activity = withEntry(t, entry("comment", c.text, actor));
+    const id = file?.id ?? randomUUID();
+    const activity = withEntry(t, entry("comment", c.text, actor, c.image && { id, name: c.image.name }));
     if (!activity) return FULL;
+    if (c.image && !file) {
+      // Stored first, so a comment never points at a screenshot that isn't there.
+      const saved = await write<null>("ticket_file_add", { p_id: id, p_ticket: c.id, p_type: c.image.type, p_data: c.image.data, p_actor: actor });
+      if ("failed" in saved) return saved.failed;
+      file = { id, name: c.image.name };
+    }
     const r = await write<number | null>("plan_record_save", { p_collection: "issues", p_id: c.id, p_patch: { activity }, p_version: t.version, p_actor: actor });
     if ("failed" in r) return r.failed;
     if (r.value !== null) return { ok: true, version: r.value };

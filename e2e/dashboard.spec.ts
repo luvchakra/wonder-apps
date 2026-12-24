@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/APP-1", "/dashboard/connections"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/APP-1", "/dashboard/connections"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -39,7 +39,7 @@ test.describe("without a session", () => {
   });
 
   test("dashboard and cron endpoints refuse anonymous calls", async ({ request }) => {
-    for (const path of ["/api/dashboard/newsletter/preview", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning"]) {
+    for (const path of ["/api/dashboard/newsletter/preview", "/api/dashboard/tickets/file/00000000-0000-4000-8000-000000000000", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning"]) {
       const res = await request.get(path, { maxRedirects: 0 });
       expect([401, 403, 405, 503, 307], `${path} → ${res.status()}`).toContain(res.status());
     }

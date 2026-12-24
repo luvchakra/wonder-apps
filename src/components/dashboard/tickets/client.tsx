@@ -3,8 +3,10 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import { btn, field, fieldStyle, outline, soft, solid, useRecord, useSave } from "@/components/dashboard/plans/client";
+import { IMAGE_TYPES, MAX_IMAGE } from "@/lib/plans/schema";
+import { blockedByThis, blockersOf, openBlockersOf, relatedTo } from "@/lib/plans/ticket-links";
 import { commentsOf, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, severityOf, SORTS, sortTickets, STATUS, ticketNumber, ticketText, TYPE, type Activity, type Sort, type Ticket } from "@/lib/plans/tickets";
 
 type App = { id: string; name: string };
@@ -19,8 +21,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "nume
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const options = (o: Record<string, string> | readonly string[]) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
-const FILTERS = [["open", "Open"], ["todo", "To do"], ["doing", STATUS.doing], ["waiting", "Waiting"], ["done", "Done"], ["all", "All"]] as const;
-const inFilter = (t: Ticket, f: string) => (f === "all" ? true : f === "open" ? t.status !== "done" : t.status === f);
+const FILTERS = [["open", "Open"], ["todo", "To do"], ["doing", STATUS.doing], ["waiting", "Waiting"], ["blocked", "Blocked"], ["done", "Done"], ["all", "All"]] as const;
+const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : f === "blocked" ? openBlockersOf(t, all).length > 0 : f === "open" ? t.status !== "done" : t.status === f);
 
 /** The list. Filters and order live in the address, so coming back from a ticket keeps them; the search text doesn't, because it can quote a ticket. */
 export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }) {
@@ -45,7 +47,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
       (!get("severity") || String(t.severity) === get("severity")) &&
       (!needle || [t.id, t.title, t.next, t.fix, t.why, t.area].join(" ").toLowerCase().includes(needle)),
   );
-  const rows = sortTickets(found.filter((t) => inFilter(t, status)), sort);
+  const rows = sortTickets(found.filter((t) => inFilter(t, status, tickets)), sort);
   const pick = (key: string, label: string, all: string, choices: ReactNode) => (
     <select aria-label={label} value={get(key)} onChange={(e) => put(key, e.target.value)} className={select} style={fieldStyle}>
       <option value="">{all}</option>
@@ -67,7 +69,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
       <div role="group" aria-label="Status" className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
         {FILTERS.map(([k, label]) => (
           <button key={k} type="button" aria-pressed={status === k} onClick={() => put("status", k === "open" ? "" : k)} className="min-h-10 shrink-0 rounded-full px-3.5 text-sm tabular-nums" style={status === k ? solid : { background: "var(--d-card-2)", color: "var(--d-ink-2)" }}>
-            {label} {found.filter((t) => inFilter(t, k)).length}
+            {label} {found.filter((t) => inFilter(t, k, tickets)).length}
           </button>
         ))}
       </div>
@@ -85,6 +87,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
                 <td className="min-w-64 py-3 pr-3">
                   <Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="font-medium underline-offset-2 hover:underline" style={{ color: "#fff" }}>{t.title}</Link>
                   {t.next && t.status !== "done" ? <span className="mt-0.5 line-clamp-2 text-xs" style={soft}>Next: {t.next}</span> : null}
+                  <Blocked t={t} all={tickets} />
                 </td>
                 <td className="py-3 pr-3">{name(t.app)}</td>
                 <td className="py-3 pr-3">{t.type ? TYPE[t.type] : "Not set"}</td>
@@ -112,6 +115,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
               <span className="text-xs" style={soft}>
                 {[name(t.app), t.type && TYPE[t.type], `${PRIORITY[priorityOf(t)]} priority`, t.severity !== undefined && `${severityOf(t)} severity`, OWNER[t.who], t.due && `Due ${day(t.due)}`].filter(Boolean).join(" · ")}
               </span>
+              <Blocked t={t} all={tickets} />
             </Link>
           </li>
         ))}
@@ -121,7 +125,12 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
   );
 }
 
-const StatusOf = ({ t }: { t: Ticket }) => (
+const Blocked = ({ t, all }: { t: Ticket; all: Ticket[] }) => {
+  const by = openBlockersOf(t, all);
+  return by.length ? <span className="mt-0.5 block text-xs" style={{ color: "var(--d-ink-2)" }}>Blocked by {by.map((b) => ticketNumber(b.id)).join(", ")}</span> : null;
+};
+
+export const StatusOf = ({ t }: { t: Ticket }) => (
   <span className="inline-flex items-center gap-2 text-xs"><Dot status={t.status} />{t.parked && t.status !== "done" ? "Parked" : STATUS[t.status]}</span>
 );
 
@@ -300,27 +309,130 @@ function Entries({ list }: { list: Activity[] }) {
         <li key={`${a.at}-${list.length - i}`} className="border-t py-3 text-sm" style={{ borderColor: "var(--d-line)" }}>
           <p className="break-words text-xs" style={soft}>{a.by} · {when(a.at)}</p>
           <p className="mt-1 whitespace-pre-wrap break-words" style={{ color: a.kind === "comment" ? "#fff" : "var(--d-ink-2)" }}>{a.text}</p>
+          {a.file ? (
+            <a href={`/api/dashboard/tickets/file/${a.file.id}`} target="_blank" rel="noreferrer" className="mt-2 block">
+              {/* eslint-disable-next-line @next/next/no-img-element -- private, behind the session; the image optimizer would cache it */}
+              <img src={`/api/dashboard/tickets/file/${a.file.id}`} alt={`Screenshot: ${a.file.name}`} loading="lazy" className="max-h-72 max-w-full rounded-lg border" style={{ borderColor: "var(--d-line)" }} />
+            </a>
+          ) : null}
         </li>
       ))}
     </ul>
   );
 }
 
+const KINDS = { blockedBy: "Blocked by", blocks: "Blocks", related: "Related to" } as const;
+type Kind = keyof typeof KINDS;
+
+/** What this ticket waits for, what waits for it, and what belongs with it. */
+export function TicketLinks({ ticket, tickets }: { ticket: Ticket; tickets: Ticket[] }) {
+  const { busy, save, note, setMsg } = useSave();
+  const [kind, setKind] = useState<Kind>("blockedBy");
+  const [number, setNumber] = useState("");
+  const lists: Record<Kind, Ticket[]> = { blockedBy: blockersOf(ticket, tickets), blocks: blockedByThis(ticket, tickets), related: relatedTo(ticket, tickets) };
+  const put = (t: Ticket, key: "blockedBy" | "related", other: string, on: boolean) =>
+    save({ collection: "issues", id: t.id, version: t.version, patch: { [key]: [...(t[key] ?? []).filter((x) => x !== other), ...(on ? [other] : [])] } });
+  const remove = (k: Kind, other: Ticket) =>
+    k === "blockedBy" ? put(ticket, k, other.id, false)
+    : k === "blocks" ? put(other, "blockedBy", ticket.id, false)
+    : ticket.related?.includes(other.id) ? put(ticket, k, other.id, false)
+    : put(other, k, ticket.id, false);
+  return (
+    <>
+      {(Object.keys(KINDS) as Kind[]).filter((k) => lists[k].length).map((k) => (
+        <div key={k} className="mb-4">
+          <h4 className="text-sm font-medium" style={{ color: "#fff" }}>{KINDS[k]}</h4>
+          <ul>
+            {sortTickets(lists[k]).map((x) => (
+              <li key={x.id} className="flex items-start justify-between gap-2 py-1.5 text-sm">
+                <span className="min-w-0">
+                  <Link href={`/dashboard/tickets/${ticketNumber(x.id)}`} className="underline-offset-2 hover:underline" style={{ color: "var(--d-ink-2)" }}><span className="font-medium tabular-nums">{ticketNumber(x.id)}</span> {x.title}</Link>
+                  <span className="mt-0.5 block" style={soft}><StatusOf t={x} /></span>
+                </span>
+                <button type="button" aria-label={`Remove link: ${KINDS[k]} ${ticketNumber(x.id)}`} disabled={busy} onClick={() => void remove(k, x)} className="grid size-10 shrink-0 place-items-center rounded-full disabled:opacity-50" style={soft}><X className="size-4" aria-hidden /></button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {ticket.status !== "done" && lists.blockedBy.length && !openBlockersOf(ticket, tickets).length ? <p className="mb-4 text-sm" style={{ color: "var(--d-ink-2)" }}>Everything that blocked this is done, so it can go ahead.</p> : null}
+      <form
+        className="grid gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const id = number.trim().toLowerCase().split(" ")[0];
+          const other = tickets.find((x) => x.id === id);
+          if (!other) return setMsg({ ok: false, text: "There is no ticket with that number." });
+          if (kind === "related" ? lists.related.includes(other) : lists[kind].includes(other)) return setMsg({ ok: false, text: "That link is already here." });
+          if (await (kind === "blocks" ? put(other, "blockedBy", ticket.id, true) : put(ticket, kind, other.id, true))) setNumber("");
+        }}
+      >
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Kind of link" value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={select} style={fieldStyle}>{options(KINDS)}</select>
+          <input aria-label="Ticket number" placeholder="Number, such as ID-04" list="ticket-numbers" value={number} onChange={(e) => setNumber(e.target.value)} className={`${field} min-w-0 flex-1`} style={fieldStyle} />
+          <datalist id="ticket-numbers">{sortTickets(tickets, "number").filter((x) => x.id !== ticket.id).map((x) => <option key={x.id} value={ticketNumber(x.id)}>{x.title}</option>)}</datalist>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={btn} style={outline} disabled={busy || !number.trim()}>Add link</button>
+          {note}
+        </div>
+      </form>
+    </>
+  );
+}
+
+const toBase64 = (b: Blob) =>
+  new Promise<string>((done, failed) => {
+    const r = new FileReader();
+    r.onload = () => done(String(r.result).split(",")[1]);
+    r.onerror = failed;
+    r.readAsDataURL(b);
+  });
+
+/** The picture as it is when it is small enough, otherwise redrawn smaller. Null when it isn't a picture the browser can read. */
+async function toImage(f: File) {
+  let blob: Blob = f;
+  if (f.size > MAX_IMAGE || !(IMAGE_TYPES as readonly string[]).includes(f.type)) {
+    const pic = await createImageBitmap(f).catch(() => null);
+    if (!pic) return null;
+    for (const longest of [2400, 1600, 1000]) {
+      const by = Math.min(1, longest / Math.max(pic.width, pic.height));
+      const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(pic.width * by), height: Math.round(pic.height * by) });
+      canvas.getContext("2d")!.drawImage(pic, 0, 0, canvas.width, canvas.height);
+      blob = (await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85))) ?? blob;
+      if (blob.size <= MAX_IMAGE) break;
+    }
+    if (blob.size > MAX_IMAGE) return null;
+  }
+  return { name: (f.name || "screenshot").slice(0, 120), type: blob.type, data: await toBase64(blob) };
+}
+
 export function TicketComments({ ticket }: { ticket: Ticket }) {
-  const { busy, send, note } = useSave();
+  const { busy, send, note, setMsg } = useSave();
   const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [round, setRound] = useState(0); // a new file input, because a file input can't be emptied
   return (
     <>
       <form
         className="mb-4 grid gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await send({ action: "comment", comment: { id: ticket.id, text } }, "Added.")) setText("");
+          const image = file ? await toImage(file) : undefined;
+          if (image === null) return setMsg({ ok: false, text: "That file isn't a picture that can be added." });
+          if (!(await send({ action: "comment", comment: { id: ticket.id, text, image } }, "Added."))) return;
+          setText("");
+          setFile(null);
+          setRound((n) => n + 1);
         }}
       >
-        <textarea aria-label="Comment" placeholder="Add a comment" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} className={field} style={fieldStyle} />
+        <textarea aria-label="Comment" placeholder="Add a comment" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const f = e.clipboardData.files[0]; if (f) { e.preventDefault(); setFile(f); } }} className={field} style={fieldStyle} />
+        <label className="grid gap-1 text-xs" style={soft}>Screenshot, optional: choose a file, or paste one into the box above
+          <input key={round} type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm file:mr-3 file:min-h-10 file:rounded-full file:border-0 file:bg-white/10 file:px-4 file:text-white" />
+        </label>
+        {file ? <p className="break-all text-xs" style={{ color: "var(--d-ink-2)" }}>Will be added: {file.name}</p> : null}
         <div className="flex items-center gap-3">
-          <button type="submit" className={btn} style={solid} disabled={busy || !text.trim()}>Add comment</button>
+          <button type="submit" className={`${btn} shrink-0`} style={solid} disabled={busy || (!text.trim() && !file)}>Add comment</button>
           {note}
         </div>
       </form>
