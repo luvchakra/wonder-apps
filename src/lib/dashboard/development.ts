@@ -1,5 +1,5 @@
 import { totalsFor, type PortfolioTotals } from "@/content/progress";
-import { getLatestProgress } from "@/lib/content/load";
+import { getLatestProgress, getTrackerMeta } from "@/lib/content/load";
 import { restRpc } from "@/lib/content/supabase";
 import { fetchSourceFile } from "@/lib/github-source";
 
@@ -152,6 +152,8 @@ export type DevSection = {
   recordedOn: string | null;
   lastUpdated: string | null;
   currentFocus: string | null;
+  /** What this product's count includes, from the site's copy (`tracker` document). */
+  counts: string | null;
   facts: Fact[];
   /** When the numbers were last read from the product's tracker. */
   readAt: string | null;
@@ -179,8 +181,12 @@ export async function loadDevSection(slug: string, head: number | null = null): 
     .catch(() => null);
   const totals: PortfolioTotals | null = recorded?.rows.length ? totalsFor(recorded.rows) : null;
   const recordedOn = recorded?.snapshot.captured_on ?? null;
-  let lastUpdated: string | null = recorded ? (recorded.snapshot.source_last_updated ?? recorded.snapshot.captured_on) : null;
+  let lastUpdated: string | null = recorded?.snapshot.source_last_updated ?? null;
   const currentFocus: string | null = recorded?.snapshot.current_focus ?? null;
+
+  const counts = await getTrackerMeta()
+    .then((all) => all.find((t) => t.slug === slug)?.meta.methodology ?? null)
+    .catch(() => null);
 
   const facts = docs.flatMap((d) => (d.markdown ? keyFacts(d.markdown) : []));
   const updatedFact = facts.find((f) => /last updated/i.test(f.label));
@@ -193,6 +199,7 @@ export async function loadDevSection(slug: string, head: number | null = null): 
     readAt: recorded?.snapshot.captured_at ?? null,
     lastUpdated,
     currentFocus: currentFocus ? brief(currentFocus) : null,
+    counts,
     facts: facts.filter((f) => !/last updated/i.test(f.label)),
     docs,
   };

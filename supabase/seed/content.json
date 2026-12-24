@@ -2258,7 +2258,7 @@
       "accent": "oklch(0.49 0.09 190)",
       "rowLabel": "Backlog module",
       "sourceUrl": "https://github.com/luvchakra/wonder-home/blob/main/docs/PROGRESS.md",
-      "methodology": "225 stories across 24 modules, tagged P0/P1/P2 at design time. A module's remaining stories are a mix of not-started and in-progress work not split out in the source tracker, so they're counted together here as “remaining.” A story the owner deferred counts as set aside.",
+      "methodology": "Stories grouped by module, tagged P0/P1/P2 at design time. A module's remaining stories are a mix of not-started and in-progress work not split out in the source tracker, so they're counted together here as “remaining.” A story the owner deferred counts as set aside.",
       "sourceLabel": "docs/PROGRESS.md (generated)",
       "currentFocus": "Every module but one is complete — 04-017 voice release gates are built and wait on a real Alexa and Gemini Live run by the owner; 22-008 right-to-left layouts deferred by the owner"
     }
@@ -2278,7 +2278,7 @@
       "accent": "oklch(0.55 0.23 285)",
       "rowLabel": "Epic",
       "sourceUrl": "https://github.com/luvchakra/wonder-jobs/blob/main/docs/PROGRESS.md",
-      "methodology": "Every story from the original requirements spec plus later requests, tracked epic by epic. “Partial” means shipped but intentionally incomplete (e.g. an early version); “backlog” items are listed by name in the source doc.",
+      "methodology": "Every story in the original requirements spec, tracked epic by epic. Later work, such as Skill Up and Network, is not in this count. “Partial” means shipped but intentionally incomplete (e.g. an early version); items not started are listed by name in the source doc.",
       "sourceLabel": "docs/PROGRESS.md",
       "currentFocus": "Epic 13 — secondary product areas (Resume Studio, Interview Prep going deeper)"
     }
@@ -2321,7 +2321,7 @@
       "accent": "oklch(0.605 0.217 257)",
       "rowLabel": "Backlog",
       "sourceUrl": "https://github.com/luvchakra/founder-collab/blob/main/docs/PROGRESS-TRACKER.md",
-      "methodology": "Generated from the repository itself: a story counts as done only when its id is cited by the code, migration or test that implements it. “Set aside” stories were deliberately deferred or superseded by later work, not abandoned — the whole 30-story “opportunity intelligence” backlog was superseded by the “offering-centric” backlog that followed it. The one story the tracker marks unverified (written about, but not cited by code) is counted as remaining.",
+      "methodology": "Generated from the repository itself: a story counts as done only when its id is cited by the code, migration or test that implements it. “Set aside” stories were deliberately deferred or superseded by later work, not abandoned — the whole 30-story “opportunity intelligence” backlog was superseded by the “offering-centric” backlog that followed it. Stories the tracker marks unverified (written about, but not cited by code) are counted as remaining.",
       "sourceLabel": "docs/PROGRESS-TRACKER.md (generated)",
       "currentFocus": "Billing production-readiness review (the last billing story), then global tax (VAT/GST beyond India) and the platform administration portal"
     }
