@@ -419,13 +419,6 @@ const defs: MetricDef[] = [
           WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
           GROUP BY 1 ORDER BY 2 DESC LIMIT 12`,
   },
-  {
-    kind: "stat", id: "byok-households", section: "ai", label: "Households using their own AI key", format: "int", snapshot: true,
-    hint: "Open households that have saved their own model key (bring-your-own-key). The key itself is never readable by this dashboard.",
-    sql: `SELECT count(*)::numeric AS value
-          FROM public.household_ai_credentials c
-          JOIN public.households h ON h.id = c.household_id AND h.status <> 'closed'`,
-  },
 
   /* -------------------------------------------------------------------- health */
   {
