@@ -60,6 +60,16 @@ test("the old WonderAgent address goes to WonderID", async ({ page }) => {
   await expect(page).toHaveURL(/\/startups\/wonderid$/);
 });
 
+test("the old jobs. address forwards to the same page on works.", async ({ request }) => {
+  for (const path of ["/", "/careers", "/startups/wonderagent?ref=old&x=1", "/dashboard"]) {
+    const res = await request.get(path, { headers: { host: "jobs.wonderapps.biz" }, maxRedirects: 0 });
+    expect(res.status(), path).toBe(308);
+    expect(new URL(res.headers().location).href, path).toBe(`https://works.wonderapps.biz${path}`);
+  }
+  const own = await request.get("/careers", { maxRedirects: 0 });
+  expect(own.status()).toBe(200);
+});
+
 test("every page but the home page offers a way back to it", async ({ page, isMobile }) => {
   test.skip(isMobile, "the Back button sits in the desktop nav bar and above the footer; checked once");
   await page.goto("/");
