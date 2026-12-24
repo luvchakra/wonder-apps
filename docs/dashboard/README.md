@@ -13,7 +13,8 @@ build-progress section.
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
 /dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
 /dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
-/dashboard/tickets/map     what blocks what, and open tickets by app
+/dashboard/tickets/board   the Kanban board: one column per status
+/dashboard/tickets/map     what blocks what, and what to clear first
 /dashboard/newsletter      preview any period, send a test, send to the list, see the schedule
 ```
 
@@ -166,6 +167,10 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 - `activity` holds the comments and the audit history (`{ at, by, kind: "comment" | "change", text }`), shown
   apart on the ticket. A change entry says what each field was and became. The site adds one on every save and
   refuses a change it can't record; a change made straight in the database must add its own entry.
+- The top of the list page sums up where things stand (`src/lib/plans/ticket-summary.ts`), always from the
+  stored tickets: in words, by status for each app, what needs the founder, and what is critical and open.
+- The Kanban board (`board.tsx`) has a column per status, plus Parked. Moving a card saves the status (or
+  `parked`) like any other edit, so it is in the audit history. Dragging works with a mouse, and each card also has a menu.
 - `blockedBy` and `related` hold other tickets' ids (`src/lib/plans/ticket-links.ts`). Only the blocked ticket
   stores the link, and a done blocker no longer blocks. The site refuses loops and unknown numbers.
   `/dashboard/tickets/map` ("What blocks what") draws the chains and lists what to clear first.
