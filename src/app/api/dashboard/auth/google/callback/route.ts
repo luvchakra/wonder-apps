@@ -27,5 +27,5 @@ export async function GET(req: Request) {
     console.error("[dashboard] Google sign-in failed:", result.reason);
     return backToLogin("google");
   }
-  return result.email ? signIn(result.email, google) : backToLogin("denied");
+  return result.email ? signIn(result.email, google, random.split(".")[1]) : backToLogin("denied");
 }

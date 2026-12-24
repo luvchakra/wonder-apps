@@ -28,12 +28,16 @@ export function readCookie(req: Request, name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
+/** Where signing in may lead, besides the overview. A fixed list, so a link can't send anyone elsewhere. */
+const DESTINATIONS: Record<string, string> = { connections: "/dashboard/connections" };
+export const isDestination = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(DESTINATIONS, v);
+
 /** Starts a session for an address that has proved itself, if it is allowed, and clears the one-time cookie. */
-export function signIn(email: string, usedCookie: string) {
+export function signIn(email: string, usedCookie: string, to?: unknown) {
   if (!dashboardConfig.isAllowed(email)) return backToLogin("denied");
   const session = makeSessionToken(email);
   if (!session) return backToLogin("config");
-  const res = redirectNoStore(new URL("/dashboard", dashboardConfig.origin()));
+  const res = redirectNoStore(new URL(isDestination(to) ? DESTINATIONS[to] : "/dashboard", dashboardConfig.origin()));
   setCookie(res, cookieNames().session, session, SESSION_TTL_S);
   setCookie(res, usedCookie, "", 0);
   return res;

@@ -19,5 +19,5 @@ export async function GET(req: Request) {
   const { challenge } = cookieNames();
   const nonce = readCookie(req, challenge);
   if (!nonce || hashNonce(nonce) !== claims.nh) return backToLogin("browser");
-  return signIn(claims.sub, challenge);
+  return signIn(claims.sub, challenge, claims.to);
 }

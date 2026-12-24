@@ -109,3 +109,15 @@ test("a Workspace address on the allow-list gets in", async () => {
   googleAnswers({ ...good(), email: "team@example.com", hd: "example.com" });
   assert.deepEqual(sessionOf(await comeBack()), { email: "team@example.com" });
 });
+
+test("signing in again for Connections comes back there, and nowhere else can be asked for", async () => {
+  const at = async (to: string) => {
+    const res = await start(new Request(`http://localhost/api/dashboard/auth/google?to=${to}`, { headers: { "x-forwarded-for": `10.1.0.${ip++}` } }));
+    const random = /wa_google=([^;]+)/.exec(res.headers.get("set-cookie")!)![1];
+    googleAnswers({ ...good(), nonce: flowValues(random).nonce });
+    const back = await comeBack({ code: "c", state: flowValues(random).state }, `wa_google=${random}`);
+    return new URL(back.headers.get("location")!).pathname;
+  };
+  assert.equal(await at("connections"), "/dashboard/connections");
+  assert.equal(await at("https%3A%2F%2Fevil.example"), "/dashboard");
+});

@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
+import { isDestination } from "@/lib/dashboard/auth-responses";
 import { cookieNames, dashboardConfig, LOGIN_LINK_TTL_S } from "@/lib/dashboard/config";
 import { sendMail } from "@/lib/dashboard/mail";
 import { mailConfigured } from "@/lib/mailer";
@@ -9,7 +10,7 @@ import { hashNonce, newNonce, signToken } from "@/lib/dashboard/tokens";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const schema = z.object({ email: z.string().trim().email().max(200) });
+const schema = z.object({ email: z.string().trim().email().max(200), to: z.string().max(40).optional() });
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
@@ -30,9 +31,13 @@ export async function POST(req: Request) {
   if (limited(`req:ip:${ip}`, 6, 15 * 60_000)) return NextResponse.json({ ok: false, error: "Too many attempts. Try again in a few minutes." }, { status: 429, headers: noStore });
 
   let email = "";
+  let to: string | undefined;
   try {
     const parsed = schema.safeParse(await req.json());
-    if (parsed.success) email = parsed.data.email.toLowerCase();
+    if (parsed.success) {
+      email = parsed.data.email.toLowerCase();
+      if (isDestination(parsed.data.to)) to = parsed.data.to;
+    }
   } catch {
     /* fall through to the generic answer */
   }
@@ -42,7 +47,7 @@ export async function POST(req: Request) {
   res.cookies.set(cookieNames().challenge, nonce, { httpOnly: true, secure: dashboardConfig.isProd(), sameSite: "lax", path: "/", maxAge: LOGIN_LINK_TTL_S });
 
   if (email && !limited(`req:email:${email}`, 3, 15 * 60_000) && dashboardConfig.isAllowed(email)) {
-    const token = signToken("login", { sub: email, nh: hashNonce(nonce) }, LOGIN_LINK_TTL_S);
+    const token = signToken("login", { sub: email, nh: hashNonce(nonce), ...(to ? { to } : {}) }, LOGIN_LINK_TTL_S);
     if (token) {
       const link = `${dashboardConfig.origin()}/api/dashboard/auth/verify?t=${encodeURIComponent(token)}`;
       // Sent after the response so allowed and unknown addresses take the same time.

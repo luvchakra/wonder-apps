@@ -3,7 +3,7 @@
 import { ArrowRight, MailCheck } from "lucide-react";
 import { useState } from "react";
 
-export function LoginForm() {
+export function LoginForm({ to }: { to?: string }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [msg, setMsg] = useState("");
@@ -12,7 +12,7 @@ export function LoginForm() {
     e.preventDefault();
     setState("sending");
     try {
-      const r = await fetch("/api/dashboard/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const r = await fetch("/api/dashboard/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, to }) });
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (r.ok && j.ok) setState("sent");
       else {

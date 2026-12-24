@@ -68,6 +68,11 @@ test.describe("without a session", () => {
     expect(res.status()).toBe(401);
   });
 
+  test("connections can't be read or changed anonymously", async ({ request }) => {
+    const res = await request.post("/api/dashboard/connections/entries", { data: { action: "open" }, maxRedirects: 0 });
+    expect(res.status()).toBe(401);
+  });
+
   test("masking stored sheets again refuses anonymous calls", async ({ request }) => {
     expect([401, 503]).toContain((await request.post("/api/cron/connections")).status());
   });
@@ -140,6 +145,12 @@ test.describe("with a session", () => {
     await page.getByRole("link", { name: "Connections" }).click();
     await expect(page).toHaveURL(/\/dashboard\/connections$/);
     await expect(page.getByRole("heading", { name: "Connections isn't available on this deployment" })).toBeVisible();
+  });
+
+  test("signing in again before passwords are shown is offered to someone already signed in", async ({ page }) => {
+    await page.goto("/dashboard/login?to=connections");
+    await expect(page.getByRole("heading", { name: "Sign in again" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/dashboard/auth/google?to=connections");
   });
 
   test("an upload from another site is refused", async ({ request }) => {
