@@ -76,6 +76,7 @@ test("the history says what each field was and what it became", () => {
   const text = describeChange(ticket({ next: "Old step", severity: 2 }), { severity: 0, parked: true, due: "2027-01-05", next: "New step", why: "x".repeat(900) });
   assert.deepEqual(text.split("\n").slice(0, 4), ["Severity: Minor → Critical", "Parked: No → Yes", "Due: No date → 2027-01-05", "Next step: “Old step” → “New step”"]);
   assert.ok(text.length < 500);
+  assert.equal(describeChange(ticket({ ask: "Go ahead?" }), { ask: "" }), "Yes or no question: “Go ahead?” → empty");
   assert.equal(describeChange(ticket(), { severity: 1 }), "Severity: Not set → Major");
 });
 
