@@ -31,7 +31,7 @@ export function toItems(plans: Pick<Plans, "tasks" | "issues">): Item[] {
     why: [x.why, str(x.src) && `Source: ${str(x.src)}.`].filter(Boolean).join(" "),
     due: "", first: x.pri === 0, status: x.status, focus: x.focus ?? "", group: group(x.group, x.pri === 2 ? "later" : "live"), sameAs: str(x.sameAs) || null, order: num(x.order),
   }));
-  const tasks = plans.tasks.map((t): Item => ({
+  const tasks = plans.tasks.filter((t) => !t.removed).map((t): Item => ({
     collection: "tasks", id: t.id, version: t.version, app: t.biz || "hub", owner: t.owner, title: t.title, text: t.how ?? "", why: "",
     due: t.due ?? "", first: false, status: t.status, focus: t.focus ?? "", group: group(t.group, t.phase === "market" ? "market" : t.phase === "added" ? "later" : "live"), sameAs: str(t.sameAs) || null, order: num(t.order),
   }));

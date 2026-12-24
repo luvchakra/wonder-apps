@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { restRpc } from "@/lib/content/supabase";
+import { chartProblem } from "./chart";
 import { COLLECTIONS, withApproval, type Collection, type Edit, type NewComment, type NewImage, type NewTask, type NewTicket, type Plans } from "./schema";
 import { linkProblem } from "./ticket-links";
 import { describeChange, nextNumber, ticketId, type Activity, type Ticket } from "./tickets";
@@ -88,6 +89,13 @@ export async function saveEdit(input: Edit, actor: string): Promise<WriteResult<
       if (!activity) return FULL; // never a change without its history entry
       e = { ...input, patch: { ...input.patch, activity } };
     }
+    const loop = chartProblem(plans, input);
+    if (loop) return { ok: false, status: 400, error: loop };
+  } else if (["after", "holds", "stages", "start", "due"].some((k) => k in input.patch)) {
+    const { state, plans } = await readPlans();
+    if (state === "error") return UNREAD;
+    const problem = chartProblem(plans, input);
+    if (problem) return { ok: false, status: 400, error: problem };
   }
   const r = await write<number | null>("plan_record_save", { p_collection: e.collection, p_id: e.id, p_patch: e.patch, p_version: e.version, p_actor: actor });
   if ("failed" in r) return r.failed;
@@ -97,7 +105,7 @@ export async function saveEdit(input: Edit, actor: string): Promise<WriteResult<
 
 export async function addTask(t: NewTask, actor: string): Promise<WriteResult<{ id: string }>> {
   const id = `u-${randomUUID()}`;
-  const r = await write<number | null>("plan_record_save", { p_collection: "tasks", p_id: id, p_patch: { ...t, status: "todo", phase: "added", how: "", focus: "" }, p_version: 0, p_actor: actor });
+  const r = await write<number | null>("plan_record_save", { p_collection: "tasks", p_id: id, p_patch: { focus: "", ...t, status: "todo", phase: "added", how: "" }, p_version: 0, p_actor: actor });
   if ("failed" in r) return r.failed;
   return { ok: true, id };
 }
