@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
       { source: "/((?!api/).*)", headers: securityHeaders },
       // The applicant's status link carries a private token: never pass it on as a referrer.
       { source: "/careers/status", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // So does the link in a ticket email.
+      { source: "/ticket-answer", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       { source: "/_next/static/:path*", headers: [{ key: "Cross-Origin-Resource-Policy", value: "same-origin" }] },
     ];
   },

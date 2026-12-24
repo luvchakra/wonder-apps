@@ -6,7 +6,7 @@ import { dashboardConfig, SESSION_TTL_S } from "./config";
  * where the signature is HMAC-SHA256 under a key derived per purpose, so a sign-in
  * link can never be replayed as a session or the other way round.
  */
-type Purpose = "session" | "login";
+type Purpose = "session" | "login" | "ticket";
 
 const b64u = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 

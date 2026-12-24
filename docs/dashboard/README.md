@@ -185,6 +185,21 @@ can't be read, the email says so.
 It runs on Vercel *Schedules* (`schedules` in `vercel.json`, beta), not a cron: on Hobby a cron can start
 any time in its hour, while a Schedule starts within 15 minutes.
 
+**Answering from the email.** Each ticket has Comment, and Approve and Reject when there is a yes or no to
+give: the ticket's `ask`, or else the next step of a ticket Claude owns. Open tickets with an
+unanswered `ask` are listed even when they aren't in the top 8.
+
+- The buttons open `/ticket-answer`, a page for that one ticket with no sign-in. Opening it records nothing;
+  only pressing a button there does, because mail scanners open links.
+- The link is a signed token for one ticket and one address, valid for 14 days. It stops working when the
+  address leaves `TICKET_EMAIL_TO` or `DASHBOARD_SESSION_VERSION` changes. Anyone holding it can answer that ticket.
+- An answer is a comment that quotes the sentence it answered ("Approved: “…”"). If that sentence has changed
+  since, a yes or no is refused. Nothing else happens by itself: whoever works on the ticket reads the answer.
+- The email also carries an AMP version with the same answers as forms inside the email. Gmail shows it only
+  once Google has approved the sender, or once the reader has allowed the sender on a computer (Settings, General,
+  Dynamic email, Developer settings). Everyone else sees the buttons.
+- Code: `ticket-question.ts` (what is asked), `ticket-answer.ts` (links and saving), `ticket-email.ts`, all in `src/lib/plans/`.
+
 ## Adding or changing a metric
 
 Edit `src/lib/dashboard/apps/<product>.ts` (contract in `src/lib/dashboard/types.ts`), add the
