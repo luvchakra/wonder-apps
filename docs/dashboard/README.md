@@ -147,8 +147,12 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 
 - The ticket number is the record id in capitals: the app's id in `businesses`, then the app's next
   free number (`ark-11` is ARK-11). Numbers are never reused or changed, so a ticket can't move to another app.
-- `activity` holds comments and one line per change (`{ at, by, kind: "comment" | "change", text }`).
-  The site adds it on every save; a change made straight in the database must add its own entry.
+- Fields besides the plan ones: `type`, `pri` (0 urgent, 1 normal, 2 low), `severity` (0 critical, 1 major,
+  2 minor), `next` (the exact next step), `waits` (who it waits on, in words), `parked` (true: on hold on
+  purpose, listed after the open ones), `due`, `area`, `fix` (details) and `why` (the problem and why it matters).
+- `activity` holds the comments and the audit history (`{ at, by, kind: "comment" | "change", text }`), shown
+  apart on the ticket. A change entry says what each field was and became. The site adds one on every save and
+  refuses a change it can't record; a change made straight in the database must add its own entry.
 - **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
 
 ## Newsletters

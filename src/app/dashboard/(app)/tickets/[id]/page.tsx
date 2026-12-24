@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Card, Empty } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
-import { TicketActivity, TicketView } from "@/components/dashboard/tickets/client";
-import { ticketNumber } from "@/lib/plans/tickets";
+import { TicketComments, TicketHistory, TicketView } from "@/components/dashboard/tickets/client";
+import { commentsOf, ticketNumber } from "@/lib/plans/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,10 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         return (
           <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
             <Card title={t.title} hint={app} right={all}><TicketView key={t.id} ticket={t} appName={app} /></Card>
-            <Card title="Comments and history"><TicketActivity key={t.id} ticket={t} /></Card>
+            <div className="grid grid-cols-1 gap-6">
+              <Card title={`Comments (${commentsOf(t).length})`}><TicketComments key={t.id} ticket={t} /></Card>
+              <Card title="Audit history" hint="Who changed what, and when"><TicketHistory ticket={t} /></Card>
+            </div>
           </div>
         );
       }}

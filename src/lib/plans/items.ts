@@ -27,7 +27,7 @@ const group = (v: unknown, fallback: Item["group"]): Item["group"] => (v === "li
 
 export function toItems(plans: Pick<Plans, "tasks" | "issues">): Item[] {
   const issues = plans.issues.map((x): Item => ({
-    collection: "issues", id: x.id, version: x.version, app: x.app, owner: x.who, title: x.title, text: x.fix ?? "",
+    collection: "issues", id: x.id, version: x.version, app: x.app, owner: x.who, title: x.title, text: x.next || x.fix || "",
     why: [x.why, str(x.src) && `Source: ${str(x.src)}.`].filter(Boolean).join(" "),
     due: "", first: x.pri === 0, status: x.status, focus: x.focus ?? "", group: group(x.group, x.pri === 2 ? "later" : "live"), sameAs: str(x.sameAs) || null, order: num(x.order),
   }));

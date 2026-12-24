@@ -60,14 +60,15 @@ async function write<T>(fn: string, body: object): Promise<{ value: T } | { fail
 }
 
 const CONFLICT = { ok: false, status: 409, error: "This was changed somewhere else since you opened it. Copy anything you typed, then reload." } as const;
+const FULL = { ok: false, status: 413, error: "This ticket is full. Open a new one and mention this number." } as const;
 const UNREAD = { ok: false, status: 502, error: "The database didn't answer, so nothing was saved. Try again." } as const;
 const entry = (kind: Activity["kind"], text: string, by: string): Activity => ({ at: new Date().toISOString(), by, kind, text });
 
-/** A record holds at most 200,000 bytes (migration 0007). Leaves room for edits after the last comment. */
-const MAX_ACTIVITY = 150_000;
+/** A record holds at most 200,000 bytes (migration 0007). Comments stop first, so edits still have room for their history. */
+const MAX_ACTIVITY = { comment: 140_000, change: 170_000 };
 const withEntry = (t: Ticket, a: Activity) => {
   const activity = [...(t.activity ?? []), a];
-  return Buffer.byteLength(JSON.stringify(activity)) > MAX_ACTIVITY ? null : activity;
+  return Buffer.byteLength(JSON.stringify(activity)) > MAX_ACTIVITY[a.kind] ? null : activity;
 };
 
 export async function saveEdit(input: Edit, actor: string): Promise<WriteResult<{ version: number }>> {
@@ -79,8 +80,11 @@ export async function saveEdit(input: Edit, actor: string): Promise<WriteResult<
     const t = plans.issues.find((x) => x.id === input.id);
     if (t && t.version !== input.version) return CONFLICT;
     const text = t && describeChange(t, input.patch);
-    const activity = t && text ? withEntry(t, entry("change", text, actor)) : null;
-    if (activity) e = { ...input, patch: { ...input.patch, activity } };
+    if (t && text) {
+      const activity = withEntry(t, entry("change", text, actor));
+      if (!activity) return FULL; // never a change without its history entry
+      e = { ...input, patch: { ...input.patch, activity } };
+    }
   }
   const r = await write<number | null>("plan_record_save", { p_collection: e.collection, p_id: e.id, p_patch: e.patch, p_version: e.version, p_actor: actor });
   if ("failed" in r) return r.failed;
@@ -119,7 +123,7 @@ export async function addComment(c: NewComment, actor: string): Promise<WriteRes
     const t = plans.issues.find((x) => x.id === c.id);
     if (!t) return { ok: false, status: 404, error: "That ticket isn't here." };
     const activity = withEntry(t, entry("comment", c.text, actor));
-    if (!activity) return { ok: false, status: 413, error: "This ticket is full. Open a new one and mention this number." };
+    if (!activity) return FULL;
     const r = await write<number | null>("plan_record_save", { p_collection: "issues", p_id: c.id, p_patch: { activity }, p_version: t.version, p_actor: actor });
     if ("failed" in r) return r.failed;
     if (r.value !== null) return { ok: true, version: r.value };
