@@ -67,7 +67,7 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
           <DevBar s={s} color={color} />
           <DevStats s={s} />
           <p className="text-xs leading-relaxed" style={{ color: "#8c8b84" }}>
-            Completion counts done stories against everything not set aside (deferred or superseded work is left out), rounded down.
+            Completion counts done stories against everything not set aside (deferred or superseded work is left out), rounded down.{s.counts ? ` ${s.counts}` : ""}
           </p>
         </div>
         <DevFacts s={s} />

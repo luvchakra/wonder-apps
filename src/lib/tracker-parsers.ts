@@ -160,6 +160,15 @@ export function classifyCreatorStatus(raw: string): "done" | "partial" | "notSta
   throw new Error(`wondercreator: unrecognised status "${raw}"`);
 }
 
+/** "Last updated: 24 December 2026" (or an ISO date) as YYYY-MM-DD; null when the file has no such line. */
+export function statedDate(md: string): string | null {
+  const raw = md.match(/^\W*Last updated:?\W*(\d{4}-\d{2}-\d{2}|\d{1,2} [A-Z][a-z]+ \d{4})/m)?.[1];
+  if (!raw) return null;
+  if (raw.includes("-")) return raw;
+  const t = Date.parse(`${raw} UTC`);
+  return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
+}
+
 export function parseWonderCreator(md: string): ParsedTracker {
   const lines = md.split("\n");
   const sections: { name: string; counts: { done: number; partial: number; notStarted: number } }[] = [];
@@ -198,7 +207,7 @@ export function parseWonderCreator(md: string): ParsedTracker {
       status: s.counts.done === total ? "Done" : "In Progress",
     };
   });
-  return { rows, lastUpdated: null, currentFocus: null };
+  return { rows, lastUpdated: statedDate(md), currentFocus: null };
 }
 
 export const TRACKER_SOURCES: Record<string, { raw: string; parse: (md: string) => ParsedTracker }> = {
