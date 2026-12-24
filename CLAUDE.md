@@ -44,7 +44,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, visitor data or product users' data. Product KPIs are read live by the dashboard, never copied here. One exception: the founder's private plans (below).
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, visitor data or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The first snapshot of a day wins.
@@ -79,6 +79,10 @@ Full guide: `docs/dashboard/README.md`.
 - Edits carry the version they were based on; every version is kept. Approving records an answer; nothing here sends or publishes. Guide: `docs/dashboard/README.md`, Plans.
 - The ticket email's answer links (`/ticket-answer`) work without sign-in: a signed token opens one ticket and can only add a comment. A GET never records anything. Guide: Ticket email.
 - Tickets (`/dashboard/tickets`) are the `issues` records; the id is the ticket number (`ark-11` = ARK-11). Never a second list.
+
+## Connections (/dashboard/connections): private
+
+- Credentials are encrypted by `src/lib/connections/vault.ts` (key: `CONNECTIONS_KEY_SECRET`, hosting settings only) before they reach `private.connection_secrets` (migration `0008`). Never log, commit or return a stored value; never add a fallback key. Guide: `docs/dashboard/README.md`, Connections.
 
 ## Careers (/careers): run by WonderJobs
 

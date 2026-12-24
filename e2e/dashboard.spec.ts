@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/APP-1"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/APP-1", "/dashboard/connections"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -63,6 +63,11 @@ test.describe("without a session", () => {
     expect(res.status()).toBe(401);
   });
 
+  test("a credential sheet can't be uploaded anonymously", async ({ request }) => {
+    const res = await request.post("/api/dashboard/connections", { multipart: { open: "[]", file: { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") } }, maxRedirects: 0 });
+    expect(res.status()).toBe(401);
+  });
+
   test("search engines are told to stay out of the dashboard", async ({ request }) => {
     const robots = await (await request.get("/robots.txt")).text();
     expect(robots).toMatch(/Disallow: \/dashboard/);
@@ -107,6 +112,18 @@ test.describe("with a session", () => {
     await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
     await page.goto("/dashboard/tickets/app-1");
     await expect(page.getByRole("heading", { name: "APP-1" })).toBeVisible();
+  });
+
+  test("Connections opens and says why nothing can be stored", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "Connections" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/connections$/);
+    await expect(page.getByRole("heading", { name: "Connections isn't available on this deployment" })).toBeVisible();
+  });
+
+  test("an upload from another site is refused", async ({ request }) => {
+    const res = await request.post("/api/dashboard/connections", { multipart: { open: "[]" }, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("a plans change from another site is refused", async ({ request }) => {
