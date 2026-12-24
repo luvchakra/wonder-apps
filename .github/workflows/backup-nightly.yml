@@ -1,0 +1,52 @@
+# The nightly copy of the live database: encrypted, stored privately outside Supabase, then
+# fetched back, restored into a throwaway database and compared row by row. See docs/backups.md.
+#
+# This repository and these logs are public: never print data and never upload an artifact here.
+# GitHub emails the owner when a run fails; the site's daily check (src/lib/dashboard/backup.ts)
+# emails when no run has succeeded in the last day, which also covers a night that never ran.
+name: Database backup
+
+on:
+  schedule:
+    - cron: "15 20 * * *" # 20:15 UTC = 01:45 IST
+  workflow_dispatch:
+  # A change to the backup is tried as soon as it is merged, not at the next night.
+  push:
+    branches: [main]
+    paths: [".github/workflows/backup-nightly.yml", "scripts/backup/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-nightly
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Postgres 17 (the live database's version)
+        run: |
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-17 > /dev/null
+      - name: Back up, store and test the restore
+        env:
+          PGHOST: aws-0-ap-south-1.pooler.supabase.com
+          PGPORT: "5432"
+          PGDATABASE: postgres
+          PGUSER: backup_reader.gsxvidvliqarhoxbyifo
+          PGSSLMODE: require
+          PGPASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: wonder-backups
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: scripts/backup/nightly.sh
