@@ -7,8 +7,8 @@ import { StatusOf } from "./client";
 const soft = { color: "var(--d-ink-3)" };
 const to = (t: Ticket) => `/dashboard/tickets/${ticketNumber(t.id)}`;
 
-/* Sizes of the drawing, in pixels. */
-const W = 232, H = 92, GAP_X = 64, GAP_Y = 14;
+/* Sizes of the drawing, in pixels: narrow enough that the next card shows at the edge of a phone. */
+const W = 196, H = 112, GAP_X = 92, GAP_Y = 14;
 const x = (col: number) => col * (W + GAP_X);
 const y = (row: number) => row * (H + GAP_Y);
 
@@ -16,20 +16,28 @@ function ChainMap({ chain }: { chain: Chain }) {
   const at = new Map(chain.columns.flatMap((col, c) => col.map((t, r) => [t.id, { x: x(c), y: y(r) }] as const)));
   const width = x(chain.columns.length - 1) + W;
   const height = y(Math.max(...chain.columns.map((c) => c.length)) - 1) + H;
+  const lines = chain.edges.map(([from, dest]) => {
+    const a = at.get(from)!, b = at.get(dest)!;
+    const turn = b.x - GAP_X, x2 = b.x - 7;
+    return { key: `${from}-${dest}`, x1: a.x + W, y1: a.y + H / 2, x2, y2: b.y + H / 2, turn, mid: (turn + x2) / 2 };
+  });
   return (
     <div className="overflow-x-auto border-t py-5" style={{ borderColor: "var(--d-line)" }}>
       <div className="relative" style={{ width, height }}>
         <svg width={width} height={height} className="absolute inset-0" aria-hidden>
-          {chain.edges.map(([from, dest]) => {
-            const a = at.get(from)!, b = at.get(dest)!;
-            const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x - 7, y2 = b.y + H / 2, bend = GAP_X / 2;
-            return (
-              <g key={`${from}-${dest}`} stroke="#8c8b84" fill="none" strokeWidth={1.5}>
-                <path d={`M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`} />
-                <path d={`M${x2} ${y2 - 4} l6 4 l-6 4 z`} fill="#8c8b84" stroke="none" />
-              </g>
-            );
-          })}
+          {lines.map((l) => (
+            <g key={l.key} stroke="#8c8b84" fill="none" strokeWidth={1.5}>
+              {/* Straight behind any columns in between, then a bend in the last gap, where the label sits. */}
+              <path d={`M${l.x1} ${l.y1} H${l.turn} C${l.mid} ${l.y1} ${l.mid} ${l.y2} ${l.x2} ${l.y2}`} />
+              <path d={`M${l.x2} ${l.y2 - 4} l6 4 l-6 4 z`} fill="#8c8b84" stroke="none" />
+            </g>
+          ))}
+          {lines.map((l) => (
+            <g key={l.key} transform={`translate(${l.mid} ${(l.y1 + l.y2) / 2})`}>
+              <rect x={-25} y={-11} width={50} height={22} rx={6} fill="var(--d-card)" />
+              <text textAnchor="middle" dy="0.35em" fontSize={13} fill="var(--d-ink-2)">blocks</text>
+            </g>
+          ))}
         </svg>
         {chain.columns.flatMap((col) =>
           col.map((t) => (
@@ -38,7 +46,8 @@ function ChainMap({ chain }: { chain: Chain }) {
                 <span className="font-medium tabular-nums">{ticketNumber(t.id)}</span>
                 <StatusOf t={t} />
               </span>
-              <span className="line-clamp-2 text-sm leading-snug" style={{ color: "#fff" }}>{t.title}</span>
+              <span className="line-clamp-3 text-sm leading-snug" style={{ color: "#fff" }}>{t.title}</span>
+              <span className="sr-only">{chain.edges.filter(([, dest]) => dest === t.id).map(([from]) => `Blocked by ${ticketNumber(from)}.`).join(" ")}</span>
             </Link>
           )),
         )}
@@ -69,7 +78,7 @@ export function TicketMap({ tickets }: { tickets: Ticket[] }) {
         ) : <Empty>No open ticket holds another one up.</Empty>}
       </Card>
       {maps.length ? (
-        <Card title="Chains" hint="An arrow goes from a ticket to the one that waits for it. Read from left to right; closed tickets are left out.">
+        <Card title="Chains" hint="Read from left to right: the ticket on the left blocks the one its arrow points to, so do the left one first. Closed tickets are left out.">
           {maps.map((c) => <ChainMap key={c.columns[0][0].id} chain={c} />)}
         </Card>
       ) : null}
