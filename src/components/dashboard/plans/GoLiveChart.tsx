@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Link2, Minus, Plus, Redo2, Undo2, X } from "lucide-react";
 import { applyEdit, clash, loops, milestonesOf, span, standing, stagesOf, toBars, toDay, toIso, withDates, withWaits, type Bar, type ChartEdit, type ChartPlans, type Milestone } from "@/lib/plans/chart";
 import { day } from "@/lib/plans/items";
-import { OWNER, STATUS, ticketNumber } from "@/lib/plans/tickets";
+import { OWNER, STATUS, TASK_STATUS, ticketNumber } from "@/lib/plans/tickets";
 import { btn, field, fieldStyle, outline, soft, solid, useSave } from "./client";
 
 const ROW = 48;
@@ -638,7 +638,7 @@ function EditBar({ b, biz, apps, onSave }: { b: Bar; biz: ChartPlans["businesses
       <div className="grid grid-cols-2 gap-3">
         {b.kind === "date" ? null : <Labelled text={b.kind === "stage" ? "Starts" : "Starts, optional"}><input type="date" min="2020-01-01" max="2099-12-31" value={v.start} onChange={(e) => setV({ ...v, start: e.target.value })} className={dateField} style={{ ...fieldStyle, colorScheme: "dark" }} /></Labelled>}
         <Labelled text={b.kind === "date" ? "Date" : "Ends"}><input type="date" min="2020-01-01" max="2099-12-31" value={v.end} onChange={(e) => setV({ ...v, end: e.target.value })} className={dateField} style={{ ...fieldStyle, colorScheme: "dark" }} /></Labelled>
-        {b.status && b.kind !== "decision" ? <Labelled text="Status"><select value={v.status!} onChange={(e) => setV({ ...v, status: e.target.value as Bar["status"] })} className={select} style={fieldStyle}>{Object.entries(STATUS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Labelled> : null}
+        {b.status && b.kind !== "decision" ? <Labelled text="Status"><select value={v.status!} onChange={(e) => setV({ ...v, status: e.target.value as Bar["status"] })} className={select} style={fieldStyle}>{Object.entries(b.kind === "ticket" ? STATUS : TASK_STATUS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Labelled> : null}
         {b.owner && b.kind !== "decision" ? <Labelled text="Who"><select value={v.owner!} onChange={(e) => setV({ ...v, owner: e.target.value as Bar["owner"] })} className={select} style={fieldStyle}>{Object.entries(OWNER).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Labelled> : null}
         {b.kind === "task" ? <Labelled text="App"><select value={v.app} onChange={(e) => setV({ ...v, app: e.target.value })} className={select} style={fieldStyle}>{apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Labelled> : null}
       </div>

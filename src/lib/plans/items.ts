@@ -12,7 +12,7 @@ export type Item = {
   why: string;
   due: string;
   first: boolean;
-  status: "todo" | "doing" | "waiting" | "done";
+  status: "todo" | "doing" | "waiting" | "lawyer" | "done";
   focus: "live" | "market" | "";
   /** Its heading in the backlog. */
   group: "live" | "market" | "later";

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { Edit, RecordOf } from "@/lib/plans/schema";
 import { day, type Item } from "@/lib/plans/items";
-import { OWNER, STATUS, ticketNumber } from "@/lib/plans/tickets";
+import { OWNER, STATUS, TASK_STATUS, ticketNumber } from "@/lib/plans/tickets";
 
 /* Forms for the founder's plans. Every save names the version it was based on, so two open
    tabs (or Claude working at the same time) can't silently overwrite each other. */
@@ -131,11 +131,11 @@ export function ItemRow({ item, appName }: { item: Item; appName?: string }) {
           aria-label={`Status of ${item.title}`}
           value={item.status}
           disabled={busy}
-          onChange={(e) => void save({ ...at, patch: { status: e.target.value as Item["status"] } })}
+          onChange={(e) => void save({ ...at, patch: { status: e.target.value as keyof typeof TASK_STATUS } })}
           className="h-10 rounded-xl border px-2 text-sm"
           style={fieldStyle}
         >
-          {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(item.collection === "issues" ? STATUS : TASK_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select
           aria-label={`Where ${item.title} is shown`}

@@ -41,7 +41,7 @@ export function TicketSummary({ tickets, apps }: { tickets: Ticket[]; apps: { id
       </div>
       <h4 className="mt-6 text-sm font-medium" style={{ color: "#fff" }}>Tickets by status</h4>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm tabular-nums" style={{ color: "var(--d-ink-2)" }}>
+        <table className="w-full min-w-[680px] text-left text-sm tabular-nums" style={{ color: "var(--d-ink-2)" }}>
           <thead>
             <tr className="text-xs" style={soft}>{["App", ...stands.map((k) => STANDS[k]), "Total"].map((h) => <th key={h} scope="col" className="py-2 pr-3 font-medium">{h}</th>)}</tr>
           </thead>

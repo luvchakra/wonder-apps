@@ -15,7 +15,7 @@ type Status = keyof typeof STATUS;
 
 export const select = "h-10 rounded-xl border px-2 text-sm";
 /* Marks, never text colours: the word beside each dot carries the meaning. */
-const DOT: Record<Status, string> = { todo: "#8c8b84", doing: "#5b9dff", waiting: "#fab219", done: "#0ca30c" };
+const DOT: Record<Status, string> = { todo: "#8c8b84", doing: "#5b9dff", waiting: "#fab219", lawyer: "#b18cff", done: "#0ca30c" };
 export const Dot = ({ status }: { status: Status }) => <span className="size-2 shrink-0 rounded-full" style={{ background: DOT[status] }} aria-hidden />;
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -23,7 +23,7 @@ export const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { 
 export const options = (o: Record<string, string> | readonly string[]) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
 /* "active" is open without the parked ones. */
-const FILTERS = [["open", "Open"], ["active", "Not parked"], ["todo", STANDS.todo], ["doing", STANDS.doing], ["waiting", STANDS.waiting], ["blocked", "Blocked"], ["parked", STANDS.parked], ["done", STANDS.done], ["all", "All"]] as const;
+const FILTERS = [["open", "Open"], ["active", "Not parked"], ["todo", STANDS.todo], ["doing", STANDS.doing], ["waiting", STANDS.waiting], ["lawyer", STANDS.lawyer], ["blocked", "Blocked"], ["parked", STANDS.parked], ["done", STANDS.done], ["all", "All"]] as const;
 const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : f === "blocked" ? openBlockersOf(t, all).length > 0 : f === "open" ? t.status !== "done" : f === "active" ? t.status !== "done" && !t.parked : standOf(t) === f);
 
 /** The list. Filters and order live in the address, so coming back from a ticket keeps them; the search text doesn't, because it can quote a ticket. */

@@ -8,6 +8,7 @@ import { z } from "zod";
 const text = (max: number) => z.string().max(max);
 const date = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
 const status = z.enum(["todo", "doing", "waiting", "done"]);
+const ticketStatus = z.enum(["todo", "doing", "waiting", "lawyer", "done"]);
 const focus = z.enum(["live", "market", ""]);
 const owner = z.enum(["you", "claude", "pro", "both"]);
 const type = z.enum(["bug", "feature", "task"]);
@@ -31,7 +32,7 @@ const gtm = z.object({ who: text(1000), offer: text(1000), channel: text(1000), 
 export const COLLECTIONS = {
   businesses: z.looseObject({ name: text(80), order: z.number(), golive: golive.optional(), gtm: gtm.optional(), stages: stages.optional(), holds: holds.optional() }),
   tasks: z.looseObject({ title: text(300), biz: text(40), owner, status, due: date.optional(), how: text(4000).optional(), focus: focus.optional(), start: date.optional(), after: after.optional(), removed: z.boolean().optional() }),
-  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), area: text(80).optional(), blockedBy: links.optional(), start: date.optional(), after: after.optional(), related: links.optional(), activity: activity.optional() }),
+  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status: ticketStatus, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), area: text(80).optional(), blockedBy: links.optional(), start: date.optional(), after: after.optional(), related: links.optional(), activity: activity.optional() }),
   decisions: z.looseObject({ q: text(500), why: text(2000).optional(), options: z.array(text(300)), answer: text(300), note: text(4000), order: z.number().optional(), focus: focus.optional(), start: date.optional(), due: date.optional(), after: after.optional() }),
   drafts: z.looseObject({ title: text(200), subject: text(300), body: text(20_000), status: approval, note: text(4000), order: z.number() }),
   prices: z.looseObject({ title: text(200), amount: text(100), detail: text(2000), status: approval, note: text(4000), order: z.number() }),
@@ -54,7 +55,7 @@ const some = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape).partia
 export const edit = z.discriminatedUnion("collection", [
   z.strictObject({ ...base, collection: z.literal("businesses"), patch: some({ golive, gtm, stages, holds }) }),
   z.strictObject({ ...base, collection: z.literal("tasks"), patch: some({ status, focus, due: date, title: text(300).min(1), how: text(4000), owner, biz: text(40).min(1), start: date, after, removed: z.boolean() }) }),
-  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status, focus, title: text(300).min(1), fix: text(4000), why: text(4000), type, pri, severity, who: owner, next: text(1000), waits: text(300), ask: text(500), parked: z.boolean(), due: date, area: text(80), blockedBy: links, related: links, start: date, after }) }),
+  z.strictObject({ ...base, collection: z.literal("issues"), patch: some({ status: ticketStatus, focus, title: text(300).min(1), fix: text(4000), why: text(4000), type, pri, severity, who: owner, next: text(1000), waits: text(300), ask: text(500), parked: z.boolean(), due: date, area: text(80), blockedBy: links, related: links, start: date, after }) }),
   z.strictObject({ ...base, collection: z.literal("decisions"), patch: some({ answer: text(300), note: text(4000), focus, q: text(500).min(1), start: date, due: date, after }) }),
   z.strictObject({ ...base, collection: z.literal("drafts"), patch: some({ subject: text(300), body: text(20_000).min(1), note: text(4000), status: approval }) }),
   z.strictObject({ ...base, collection: z.literal("prices"), patch: some({ amount: text(100).min(1), detail: text(2000), note: text(4000), status: approval }) }),
