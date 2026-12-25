@@ -35,6 +35,10 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
               <dd className="mt-1 text-fg-muted">Families for WonderHome, enterprises governing people, machines and AI agents for WonderID, field-service and distribution businesses for WonderArk, career services for WonderWorks.</dd>
             </div>
             <div>
+              <dt className="font-semibold">People using the apps</dt>
+              <dd className="mt-1 text-fg-muted">Tell us what you enjoy, what gets in your way and what you would like next.</dd>
+            </div>
+            <div>
               <dt className="font-semibold">Response time</dt>
               <dd className="mt-1 text-fg-muted">A personal reply within two working days.</dd>
             </div>

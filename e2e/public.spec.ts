@@ -55,6 +55,17 @@ test("each deep dive links to its live product and carries its deck", async ({ p
   }
 });
 
+test("the home page and every deep dive say the apps are free, and where to send feedback", async ({ page }) => {
+  const paths = ["/", ...(await sitemapPaths(page)).filter((p) => p.startsWith("/startups/"))];
+  for (const path of paths) {
+    await page.goto(path);
+    const notice = page.getByRole("complementary", { name: "Free to use" });
+    await expect(notice, path).toContainText("until 31 March 2027");
+    const slug = path.split("/")[2];
+    await expect(notice.getByRole("link", { name: "Give feedback" }), path).toHaveAttribute("href", slug ? `/contact?interest=${slug}` : "/contact");
+  }
+});
+
 test("the old WonderAgent address goes to WonderID", async ({ page }) => {
   await page.goto("/startups/wonderagent");
   await expect(page).toHaveURL(/\/startups\/wonderid$/);
