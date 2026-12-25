@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/dashboard/parts";
 import { requireSession } from "@/lib/dashboard/session";
-import { readPlans, type PlansState } from "@/lib/plans/store";
+import { readPlansOnce, type PlansState } from "@/lib/plans/store";
 import type { Plans } from "@/lib/plans/schema";
 import { ImportForm, PlanTabs } from "./client";
 
@@ -15,7 +15,7 @@ const PROBLEM: Record<Exclude<PlansState["state"], "ok">, { title: string; hint:
 /** The frame every plans and tickets page shares: session check, tabs, and the reason when there is nothing to show. */
 export async function PlansPage({ title, intro, section = "Plans", children }: { title: string; intro: string; section?: "Plans" | "Tickets"; children: (plans: Plans) => ReactNode }) {
   await requireSession();
-  const { state, plans, unreadable } = await readPlans();
+  const { state, plans, unreadable } = await readPlansOnce();
   return (
     <div className="grid grid-cols-1 gap-6">
       <header className="dash-rise">

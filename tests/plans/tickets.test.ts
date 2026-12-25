@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addComment, addTicket, saveEdit } from "../../src/lib/plans/store";
-import { describeChange, nextNumber, sortTickets, ticketId, ticketText, type Ticket } from "../../src/lib/plans/tickets";
+import { describeChange, nextNumber, remindersDue, sortTickets, ticketId, ticketText, type Ticket } from "../../src/lib/plans/tickets";
 import { captureLogs, json, scriptedFetch } from "../careers/helpers";
 
 const ME = "a@example.invalid";
@@ -97,4 +97,18 @@ test("open tickets come first, then urgent ones, then the most recently changed"
 test("the copied text has the number, app and comments, and no email address", () => {
   const text = ticketText(ticket({ type: "feature", severity: 0, next: "Start", fix: "Do it", activity: [{ at: "2026-12-24T00:00:00Z", by: ME, kind: "comment", text: "Note" }, { at: "2026-12-24T00:00:00Z", by: ME, kind: "change", text: "Ticket created" }] }), "App");
   assert.equal(text, "APP-01: T\n\nApp: App\nType: Feature request\nPriority: Normal\nSeverity: Critical\nStatus: To do\n\nNext step:\nStart\n\nDetails:\nDo it\n\nComments:\n- Note");
+});
+
+test("a reminder is up from its day until it is cleared or the ticket is closed, parked or not", () => {
+  const l = [
+    ticket({ id: "app-01", remind: "2027-01-01", parked: true }),
+    ticket({ id: "app-02", remind: "2026-12-30" }),
+    ticket({ id: "app-03", remind: "2027-01-02" }),
+    ticket({ id: "app-04", remind: "2026-12-30", status: "done" }),
+    ticket({ id: "app-05", remind: "" }),
+    ticket({ id: "app-06" }),
+  ];
+  assert.deepEqual(remindersDue(l, "2027-01-01").map((t) => t.id), ["app-02", "app-01"]);
+  assert.equal(describeChange(ticket(), { remind: "2027-01-01" }), "Reminder: None → 2027-01-01");
+  assert.equal(describeChange(ticket({ remind: "2027-01-01" }), { remind: "" }), "Reminder: 2027-01-01 → None");
 });

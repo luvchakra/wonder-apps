@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { cache } from "react";
 import { restRpc } from "@/lib/content/supabase";
 import { chartProblem } from "./chart";
 import { COLLECTIONS, withApproval, type Collection, type Edit, type NewComment, type NewImage, type NewTask, type NewTicket, type Plans } from "./schema";
@@ -21,6 +22,9 @@ type Row = { collection: string; id: string; data: unknown; version: number; upd
 
 /** PostgREST answers 404 (PGRST202) for a function that doesn't exist: the migration hasn't been applied. */
 const missing = (e: unknown) => e instanceof Error && e.message.includes("PGRST202");
+
+/** The same read, once per page: the layout's reminders and the page itself share it. */
+export const readPlansOnce = cache(() => readPlans());
 
 /** Never throws: problems come back as a state, and a record that doesn't fit its shape is counted, not hidden. */
 export async function readPlans(): Promise<PlansState> {
