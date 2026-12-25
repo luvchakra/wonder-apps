@@ -247,6 +247,9 @@ and this repository is public, so none of it is ever committed**, including in t
 
 ## Newsletters
 
+No email from this site loads a picture from the web or hides preview text, because Gmail can answer either with
+a "show images" warning. `tests/dashboard/email-images.test.ts` holds that.
+
 | Variable | What it does |
 |---|---|
 | `NEWSLETTER_RECIPIENTS` | Comma-separated recipients; defaults to `DASHBOARD_ALLOWED_EMAILS`. |
