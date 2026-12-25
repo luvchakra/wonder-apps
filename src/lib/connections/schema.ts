@@ -55,9 +55,9 @@ export type SaveInput = z.infer<typeof saveInput>;
 /**
  * How a sheet becomes connections: cell positions ("sheet:row:column", as `readSheets` numbers
  * them), never values. `after` drops everything up to the first colon ("Password: …"), `line`
- * picks one line of a cell. An empty cell leaves its field out.
+ * picks one line of a cell, `half` one side of its last slash ("login/password"). An empty cell leaves its field out.
  */
-const cell = z.object({ at: z.string().regex(/^\d+:\d+:\d+$/), after: z.boolean().optional(), line: z.number().int().optional() });
+const cell = z.object({ at: z.string().regex(/^\d+:\d+:\d+$/), after: z.boolean().optional(), line: z.number().int().optional(), half: z.enum(["before", "after"]).optional() });
 const text = z.union([z.string(), cell]);
 export const plan = z.object({
   /** The plan covers everything: imported connections it no longer mentions are removed. */

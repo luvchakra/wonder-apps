@@ -13,7 +13,7 @@ import { allKnown, hasFieldWord } from "./vocabulary";
  */
 
 /** Raise it when the rules below change: stored sheets with an older copy are then masked again. */
-export const OUTLINE_VERSION = 3;
+export const OUTLINE_VERSION = 4;
 
 export type Outline = { v?: number; sheets: { name: string; hyperlinks: number; rows: string[][] }[] };
 export const outlineShape: z.ZodType<Outline> = z.object({
@@ -99,10 +99,13 @@ const isLabel = (s: string) => s.length <= 60 && !/\n|\b(is|was)\b/i.test(s) && 
 /** A heading row: at least two labels, mostly labels, and no value-like cell. */
 function isHeadingRow(row: string[]): boolean {
   const cells = row.filter(Boolean);
+  if (cells.some((c) => STATUS.test(c))) return false;
   const labels = cells.filter(isLabel).length;
   return labels >= 2 && labels >= cells.length * 0.6 && cells.every((c) => c.length <= 60 && !looksSecret(c) && c.search(EMAIL) < 0 && c.search(LINK) < 0);
 }
 
+/** "#123", "@home1": nothing but a password starts like this and stands alone. */
+const SYMBOL_FIRST = /^[#@!$%^&*]\S{2,}$/;
 const STATUS = /^(yes|no|none|n\/?a|set|on|off|true|false|enabled|disabled|pending|done|tbd|to ?do|empty|missing|same( as above)?|not (set|needed|used|yet|applicable|available|in your notes)|[-–—.]+)$/i;
 /** A sentence rather than a password made of words. */
 const isSentence = (s: string) => s.split(/\s+/).length >= 5 && (s.match(/\b(the|is|are|in|on|for|to|and|of|it|this|with|from|as|a)\b/gi) ?? []).length >= 2;
@@ -135,6 +138,10 @@ export function outlineOf(sheets: Sheet[]): Outline {
     if (pair && says) return `${pair[1]}: ${maskLine(pair[3], says)}`;
     if (isAll(EMAIL, text)) return text;
     if (isAll(LINK, text)) return text.replace(LINK, shortLink);
+    // "someone/#rest": a login with its password written behind it
+    const both = /^([^\s/]+)(\s*\/\s*)(\S+)$/.exec(text);
+    if (both && (SYMBOL_FIRST.test(both[3]) || isSecretWord(both[3]))) return `${both[1]}${both[2]}${hide(both[3])}`;
+    if (SYMBOL_FIRST.test(text)) return hide(text);
     if (kind === "id") return text.split(/(\s+)/).map((w) => (isKeyShaped(w) ? hide(w) : w)).join("");
     if (/^([a-z]{4} ){3}[a-z]{4}$/.test(text) && !allKnown(text)) return hide(text);
     if (kind === "loose" && /^\S{6,}$/.test(text) && !allKnown(text) && !isSettingName(text) && !/^[\d+-]+$/.test(text)) return hide(text);
@@ -169,7 +176,7 @@ export function outlineOf(sheets: Sheet[]): Outline {
   function maskSheet(rows: string[][]): string[][] {
     let headings: string[] | null = null;
     return rows.map((row) => {
-      if (isHeadingRow(row)) {
+      if (isHeadingRow(row) && !(headings && row.includes(""))) {
         headings = row;
         return row.map((c) => maskLine(c, "plain"));
       }
@@ -196,8 +203,9 @@ export function outlineOf(sheets: Sheet[]): Outline {
         if (isLabel(cell) && leftSays !== "secret" && headingSays !== "secret" && !isHiddenValue(cell)) return cell;
         if (headingSays) return lines(headingSays);
         if (i === 0) return lines("plain");
-        // A heading that says nothing yields only to a credential label right beside the cell.
-        const near = heading ? (leftSays === "secret" ? leftSays : null) : beside;
+        // A heading that says nothing yields only to a credential label right beside the cell, and a
+        // label that names an ID vouches only for the cell next to it.
+        const near = heading ? (leftSays === "secret" ? leftSays : null) : beside === "id" ? leftSays : beside;
         if (near) return lines(near);
         if (!headings && left.search(EMAIL) >= 0) return lines("secret"); // no headings: what follows a login is most likely its password
         return lines(headings && !heading ? "loose" : "plain"); // a column without a heading, in a sheet that has them

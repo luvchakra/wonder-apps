@@ -11,7 +11,7 @@ process.env.PROGRESS_WRITE_KEY = "write-key";
 const SHEET = "11111111-1111-4111-8111-111111111111";
 const ID = "22222222-2222-4222-8222-222222222222";
 const SECRET = "33333333-3333-4333-8333-333333333333";
-const CSV = 'Key,Value\nLogin,me@example.invalid\nPassword: hunter two,\nToken,"first\nsecond"\nEmpty,';
+const CSV = 'Key,Value\nLogin,me@example.invalid\nPassword: hunter two,\nToken,"first\nsecond"\nEmpty,\nBoth,someone/#987\n"apiKey: ""quoted"",",';
 
 async function withDatabase<T>(script: Parameters<typeof scriptedFetch>[0], run: () => Promise<T>) {
   const { f, calls } = scriptedFetch(script);
@@ -81,7 +81,7 @@ test("a sheet's plan becomes connections; edited ones are left alone and empty c
   const plan = {
     complete: true,
     items: [
-      { key: "one", app: "App", platform: "Host", login: { at: "0:1:1" }, secrets: [{ label: "Password", value: { at: "0:2:0", after: true } }, { label: "Token", value: { at: "0:3:1", line: 1 } }, { label: "None", value: { at: "0:4:1" } }] },
+      { key: "one", app: "App", platform: "Host", login: { at: "0:1:1" }, secrets: [{ label: "Password", value: { at: "0:2:0", after: true } }, { label: "Token", value: { at: "0:3:1", line: 1 } }, { label: "None", value: { at: "0:4:1" } }, { label: "Half", value: { at: "0:5:1", half: "after" } }, { label: "Quoted", value: { at: "0:6:0", after: true } }], plain: [{ label: "User", value: { at: "0:5:1", half: "before" } }] },
       { key: "two", app: "App", platform: "Mail" },
     ],
   };
@@ -93,7 +93,8 @@ test("a sheet's plan becomes connections; edited ones are left alone and empty c
   assert.deepEqual(result, { saved: 1, kept: 1, removed: 1, failed: 0 });
   const saved = sent[3].body;
   assert.equal(JSON.parse(unseal(`connection:${saved.p_id}`, saved.p_sealed)!.toString()).login, "me@example.invalid");
-  assert.deepEqual(saved.p_secrets.map((s: { id: string; label: string; sealed: string }) => [s.label, unseal(`value:${s.id}`, s.sealed)!.toString()]), [["Password", "hunter two"], ["Token", "second"]]);
+  assert.deepEqual(saved.p_secrets.map((s: { id: string; label: string; sealed: string }) => [s.label, unseal(`value:${s.id}`, s.sealed)!.toString()]), [["Password", "hunter two"], ["Token", "second"], ["Half", "#987"], ["Quoted", "quoted"]]);
+  assert.deepEqual(JSON.parse(unseal(`connection:${saved.p_id}`, saved.p_sealed)!.toString()).plain, [{ label: "User", value: "someone" }]);
   assert.equal(saved.p_source, "one", "the same entry whichever sheet it comes from");
   assert.deepEqual([sent[4].fn, sent[4].body.p_id], ["connection_remove", SECRET], "one the new sheet no longer has");
   assert.equal(sent[5].fn, "connection_sheet_plan_done");

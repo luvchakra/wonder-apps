@@ -111,7 +111,12 @@ function cellText(sheets: Sheet[], t: PlanText): string {
   const [s, r, c] = t.at.split(":").map(Number);
   let v = sheets[s]?.rows[r]?.[c] ?? "";
   if (t.line !== undefined) v = v.split(/\r?\n/)[t.line] ?? "";
-  if (t.after) v = v.slice(v.indexOf(":") + 1);
+  if (t.after) v = v.slice(v.indexOf(":") + 1).trim().replace(/^"(.*)",?$/, "$1");
+  if (t.half) {
+    const at = v.lastIndexOf("/");
+    if (at < 0) return t.half === "before" ? v.trim() : "";
+    v = t.half === "before" ? v.slice(0, at) : v.slice(at + 1);
+  }
   return v.trim();
 }
 
