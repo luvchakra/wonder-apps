@@ -28,7 +28,7 @@ const OTHER_WORDS = words(`
   security see self send sender sent server session set settings setup shared sheet sign sms smtp social software source sql ssh ssl
   staging start storage store string studio subscription support sync system table team test testing tests text that the these this
   to todo tls tracking trial true two up update updated upload use used user users using variable variables verification verified
-  version via video view voice we web website when where which will with within work workspace write yearly yes you your 2fa mfa oauth
+  version via video view voice we web website when where which will with within work workspace write yearly yes you your 2fa mfa oauth mcp
   sso s3 v1 v2 no. sr sl serial ref reference signed through same as above details app's not applicable
 `);
 

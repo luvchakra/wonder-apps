@@ -131,6 +131,21 @@ test("IDs, usernames and sentences are readable; anything shaped like a key isn'
   assert.equal(at("CRON_SECRET", "correct horse battery staple again"), "[hidden 1 …ain]");
 });
 
+test("a password written near a login is hidden, not vouched for by it", () => {
+  assert.deepEqual(mask([["Jobs", "Login", "someone/#987", "Zq7Kd0PnWc3Ab5Rt"], ["", "Login", "me@example.invalid/#987"], ["#987"]]), [
+    ["Jobs", "Login", "someone/[hidden 1]", "[hidden 2 …5Rt]"],
+    ["", "Login", "me@example.invalid/[hidden 1]"],
+    ["[hidden 1]"],
+  ]);
+  assert.deepEqual(mask([["App", "Host", "Host token for MCP"], ["One", "someone/#987", "plainword"]])[1], ["One", "someone/[hidden 1]", "[hidden 2 …ord]"]);
+  assert.equal(mask([["Topic", "Notes"], ["x", "PRs #30 to #35, and/or docs/setup"]])[1][1], "PRs #30 to #35, and/or docs/setup");
+});
+
+test("a row with a gap or a remark isn't mistaken for new headings", () => {
+  const rows = mask([["Key", "Value", "Notes"], ["DB password", "", "Not in your notes"], ["Email account", "", "Notes"], ["Leaked-password protection", "Turn it on"]]);
+  assert.equal(rows[3][0], "Leaked-password protection");
+});
+
 test("what can't be told apart is hidden", () => {
   assert.deepEqual(mask([["Google", "me@example.invalid", "google"]]), [["Google", "me@example.invalid", "[hidden 1 …e]"]], "no headings: the cell after a login");
   assert.deepEqual(mask([["Platform", "User name", "", "Notes"], ["Google", "someone", "bluehorse", "thing"]])[1], ["Google", "someone", "[hidden 1 …rse]", "thing"], "a column without a heading");
