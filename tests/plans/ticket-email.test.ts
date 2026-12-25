@@ -66,3 +66,28 @@ test("the route needs its key and a recipient", async () => {
     process.env = env;
   }
 });
+
+test("the evening email lists the reminders that are up, by India's date, once each and parked ones too", () => {
+  const issues = [
+    ticket({ id: "ark-01", title: "Parked one", parked: true, remind: "2026-01-05", next: "Look again" }),
+    ticket({ id: "ark-02", title: "Open one", pri: 0, remind: "2026-01-04" }),
+    ticket({ id: "ark-03", title: "Not yet", remind: "2026-01-06" }),
+  ];
+  const m = build(issues, { edition: "evening" });
+  assert.match(m.subject, /1 urgent, 2 open, 2 reminders$/);
+  assert.ok(m.text.indexOf("Reminders") < m.text.indexOf("Open one"));
+  assert.ok(m.text.indexOf("Parked one") < m.text.indexOf("Not yet"));
+  assert.equal(m.text.match(/Open one/g)?.length, 1);
+  assert.match(m.text, /Reminder for 5 Jan.*Parked/);
+  assert.doesNotMatch(m.text, /Reminder for 6 Jan/);
+  const morning = build(issues);
+  assert.doesNotMatch(morning.text, /Reminder|Parked one/);
+});
+
+test("every reminder is listed, and the count of tickets left stays right", () => {
+  const issues = Array.from({ length: MAX_TICKETS + 3 }, (_, i) => ticket({ id: `ark-${i + 10}`, ...(i < 2 && { remind: "2026-01-01" }) }));
+  const m = build(issues, { edition: "evening" });
+  assert.match(m.text, /1 more open ticket on the portal/);
+  const none = build([ticket({ parked: true, remind: "2026-01-01" })], { edition: "evening" });
+  assert.match(none.subject, /none open, 1 reminder$/);
+});

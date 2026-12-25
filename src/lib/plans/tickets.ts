@@ -46,6 +46,7 @@ export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
   if (patch.parked !== undefined) moved("Parked", before.parked ? "Yes" : "No", patch.parked ? "Yes" : "No");
   if (patch.start !== undefined) moved("Start", before.start || "No date", patch.start || "No date");
   if (patch.due !== undefined) moved("Due", before.due || "No date", patch.due || "No date");
+  if (patch.remind !== undefined) moved("Reminder", before.remind || "None", patch.remind || "None");
   if (patch.blockedBy) moved("Blocked by", numbers(before.blockedBy), numbers(patch.blockedBy));
   if (patch.after) moved("Waits for, on the go-live chart", before.after?.join(", ") || "none", patch.after.join(", ") || "none");
   if (patch.related) moved("Related to", numbers(before.related), numbers(patch.related));
@@ -55,6 +56,10 @@ export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
   }
   return out.join("\n");
 }
+
+/** Tickets whose reminder day has come, oldest first. Parked ones count; closing a ticket or clearing the date ends its reminder. `today` is YYYY-MM-DD. */
+export const remindersDue = (l: Ticket[], today: string) =>
+  sortTickets(l.filter((t) => t.status !== "done" && t.remind && t.remind <= today)).sort((a, b) => a.remind!.localeCompare(b.remind!));
 
 export const SORTS = { priority: "Priority", severity: "Severity", due: "Due date", updated: "Last changed", number: "Number" } as const;
 export type Sort = keyof typeof SORTS;

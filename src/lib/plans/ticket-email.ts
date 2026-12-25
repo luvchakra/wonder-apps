@@ -1,7 +1,8 @@
 import { day } from "./items";
 import type { Plans } from "./schema";
 import { lastAnswer, nextStep, questionOf, said, type Answer } from "./ticket-question";
-import { OWNER, PRIORITY, STATUS, priorityOf, sortTickets, ticketNumber, type Ticket } from "./tickets";
+import { zonedDate } from "@/lib/dashboard/window";
+import { OWNER, PRIORITY, STATUS, priorityOf, remindersDue, sortTickets, ticketNumber, type Ticket } from "./tickets";
 
 /**
  * The twice-daily email of the most important open tickets and the next step on each. It is built
@@ -38,10 +39,13 @@ const NEXT_LABEL: Record<Ticket["who"], string> = {
 
 export function buildTicketEmail(plans: Pick<Plans, "issues" | "businesses">, opts: { edition: Edition; now: Date; timeZone: string; origin: string; unreadable?: number; token?: (t: Ticket) => string | null }): TicketEmail {
   const open = emailTickets(plans.issues);
-  const top = open.slice(0, MAX_TICKETS);
+  // The evening email is also the day's digest of reminders: every one that is still up, parked tickets included.
+  const reminders = opts.edition === "evening" ? remindersDue(plans.issues, zonedDate(opts.now, opts.timeZone)) : [];
+  const rest = open.filter((t) => !reminders.includes(t));
+  const top = rest.slice(0, MAX_TICKETS);
   // A question for the reader is worth showing whatever the ticket's priority.
-  const asks = open.slice(MAX_TICKETS).filter((t) => questionOf(t)?.own && !lastAnswer(t)).slice(0, MAX_QUESTIONS);
-  const shown = [...top, ...asks];
+  const asks = rest.slice(MAX_TICKETS).filter((t) => questionOf(t)?.own && !lastAnswer(t)).slice(0, MAX_QUESTIONS);
+  const shown = [...reminders, ...top, ...asks];
   const urgent = open.filter((t) => priorityOf(t) === 0).length;
   const yours = open.filter((t) => t.who === "you" || t.who === "both").length;
   const appName = (t: Ticket) => (t.app === "hub" ? "Shared" : (plans.businesses.find((b) => b.id === t.app)?.name ?? t.app));
@@ -52,13 +56,14 @@ export function buildTicketEmail(plans: Pick<Plans, "issues" | "businesses">, op
   const date = on({ weekday: "long", day: "numeric", month: "long" });
   const heading = opts.edition === "morning" ? "Top tickets this morning" : "Top tickets this evening";
   const summary = open.length ? `${count(open.length, "open ticket")}: ${urgent} urgent, ${yours} needing you.` : "No open tickets.";
-  const more = open.length - shown.length;
+  const more = rest.length - top.length - asks.length;
   const moreText = more > 0 ? `${count(more, "more open ticket")} on the portal.` : "";
   const warning = opts.unreadable ? `${count(opts.unreadable, "record")} couldn’t be read, so a ticket may be missing here.` : "";
   const meta = (t: Ticket) => {
     const severity = severityOf(t);
     const due = /^\d{4}-\d{2}-\d{2}$/.test(said(t.due)) ? day(said(t.due)) : "";
-    return [appName(t), STATUS[t.status], severity !== undefined && `${SEVERITY[severity]} severity`, due && `Due ${due}`, said(t.waits) && `Waits on: ${said(t.waits)}`, `Owner: ${OWNER[t.who]}`].filter(Boolean).join(" · ");
+    const remind = reminders.includes(t) && `Reminder for ${day(said(t.remind))}`;
+    return [remind, appName(t), t.parked ? "Parked" : STATUS[t.status], severity !== undefined && `${SEVERITY[severity]} severity`, due && `Due ${due}`, said(t.waits) && `Waits on: ${said(t.waits)}`, `Owner: ${OWNER[t.who]}`].filter(Boolean).join(" · ");
   };
 
   const tokens = new Map(shown.map((t) => [t.id, opts.token?.(t) ?? null]));
@@ -78,10 +83,13 @@ export function buildTicketEmail(plans: Pick<Plans, "issues" | "businesses">, op
     return `\n${[ask(t) && `Your yes or no: ${ask(t)}`, answered(t), questionOf(t) && `Approve: ${answerLink(token, "approve")}\nReject: ${answerLink(token, "reject")}`, `Comment: ${answerLink(token, "comment")}`].filter(Boolean).join("\n")}`;
   };
 
+  const REMINDERS = "Reminders";
   const ASKS = "Also waiting for your yes or no";
   const plain = (t: Ticket) => `${ticketNumber(t.id)} (${PRIORITY[priorityOf(t)]}): ${t.title}\n${meta(t)}\n${NEXT_LABEL[t.who]}: ${nextStep(t)}\n${link(t)}${answerText(t)}`;
   const text = [
     `${heading}, ${date}`,
+    reminders.length ? REMINDERS : "",
+    ...reminders.map(plain),
     summary,
     ...top.map(plain),
     asks.length ? ASKS : "",
@@ -123,12 +131,13 @@ ${answers(t, amp)}
 </td></tr></table>`;
   const note = (s: string) => (s ? `<p style="margin:16px 0 0;font-size:14px;line-height:1.5;color:#6e6e73">${esc(s)}</p>` : "");
 
-  const subject = `${opts.edition === "morning" ? "Morning" : "Evening"} tickets, ${on({ day: "numeric", month: "short" })}: ${open.length ? `${urgent} urgent, ${open.length} open` : "none open"}`;
+  const subject = `${opts.edition === "morning" ? "Morning" : "Evening"} tickets, ${on({ day: "numeric", month: "short" })}: ${open.length ? `${urgent} urgent, ${open.length} open` : "none open"}${reminders.length ? `, ${count(reminders.length, "reminder")}` : ""}`;
   const body = (amp: boolean) => `<body style="margin:0;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif${amp ? "" : ";-webkit-text-size-adjust:100%"}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px"><tr><td>
 <div style="font-size:14px;color:#6e6e73">${esc(date)}</div>
 <h1 style="margin:4px 0 0;font-size:24px;line-height:1.25;color:#1d1d1f">${heading}</h1>
+${reminders.length ? `<h2 style="margin:20px 0 0;font-size:18px;line-height:1.3;color:#1d1d1f">${REMINDERS}</h2>${reminders.map((t) => card(t, amp)).join("\n")}<h2 style="margin:28px 0 0;font-size:18px;line-height:1.3;color:#1d1d1f">Top tickets</h2>` : ""}
 <p style="margin:8px 0 4px;font-size:15px;line-height:1.5;color:#1d1d1f">${esc(summary)}</p>
 ${top.map((t) => card(t, amp)).join("\n")}
 ${asks.length ? `<h2 style="margin:28px 0 0;font-size:18px;line-height:1.3;color:#1d1d1f">${ASKS}</h2>` : ""}

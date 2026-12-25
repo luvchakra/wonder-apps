@@ -172,7 +172,7 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   2 minor), `next` (the exact next step), `waits` (who it waits on, in words), `ask` (the one yes or no
   question to answer; empty it once answered), `status` (`todo`, `doing`, `waiting`, `lawyer` for "Dependent on
   lawyer", which only tickets have, or `done`), `parked` (true: on hold on
-  purpose, listed after the open ones), `due`, `area`, `fix` (details) and `why` (the problem and why it matters).
+  purpose, listed after the open ones), `due`, `remind`, `area`, `fix` (details) and `why` (the problem and why it matters).
 - `activity` holds the comments and the audit history (`{ at, by, kind: "comment" | "change", text }`), shown
   apart on the ticket. A change entry says what each field was and became. The site adds one on every save and
   refuses a change it can't record; a change made straight in the database must add its own entry.
@@ -180,6 +180,9 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   stored tickets: in words, by status for each app, what needs the founder, and what is critical and open.
 - The Kanban board (`board.tsx`) has a column per status, plus Parked. Moving a card saves the status (or
   `parked`) like any other edit, so it is in the audit history. Dragging works with a mouse, and each card also has a menu.
+- `remind` (`YYYY-MM-DD`, set on the ticket) brings a ticket back, parked ones included. From that day in India it is
+  an alert at the top of every dashboard page and in the evening ticket email, until someone dismisses it (which
+  empties `remind`), picks a later date or closes the ticket.
 - `blockedBy` and `related` hold other tickets' ids (`src/lib/plans/ticket-links.ts`). Only the blocked ticket
   stores the link, and a done blocker no longer blocks. The site refuses loops and unknown numbers.
   `/dashboard/tickets/map` ("What blocks what") draws the chains and lists what to clear first.
@@ -272,7 +275,7 @@ period, download the HTML, send yourself a test, or send to the list now.
 
 Every day at **08:00 and 18:00 India time**, `/api/cron/tickets` emails the top open tickets, by priority
 then severity, each with its next step (`src/lib/plans/ticket-email.ts`). Done and parked tickets are left
-out. It goes only to `TICKET_EMAIL_TO`; there is no default, so unset means it is not sent. If the tickets
+out. The evening email starts with every reminder that is up, parked tickets included. It goes only to `TICKET_EMAIL_TO`; there is no default, so unset means it is not sent. If the tickets
 can't be read, the email says so.
 
 It runs on Vercel *Schedules* (`schedules` in `vercel.json`, beta), not a cron: on Hobby a cron can start

@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { DashNav } from "@/components/dashboard/DashNav";
 import { RefreshButton } from "@/components/dashboard/RefreshButton";
+import { Reminders } from "@/components/dashboard/tickets/Reminders";
 import { Logo, Wordmark } from "@/components/Logo";
 import { appColor } from "@/lib/dashboard/colors";
 import { requireSession } from "@/lib/dashboard/session";
@@ -41,6 +43,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="mb-6">
           <RefreshButton />
         </div>
+        <Suspense fallback={null}><Reminders /></Suspense>
         {children}
         <div className="mt-10 flex items-center justify-between gap-4 border-t pt-4 lg:hidden" style={{ borderColor: "var(--d-line)" }}>
           <span className="truncate text-xs" style={{ color: "var(--d-ink-3)" }}>{session.email}</span>

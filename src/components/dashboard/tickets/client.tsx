@@ -90,6 +90,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
                   <Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="font-medium underline-offset-2 hover:underline" style={{ color: "#fff" }}>{t.title}</Link>
                   {t.next && t.status !== "done" ? <span className="mt-0.5 line-clamp-2 text-xs" style={soft}>Next: {t.next}</span> : null}
                   <Blocked t={t} all={tickets} />
+                  <RemindOn t={t} />
                 </td>
                 <td className="py-3 pr-3">{name(t.app)}</td>
                 <td className="py-3 pr-3">{t.type ? TYPE[t.type] : "Not set"}</td>
@@ -118,6 +119,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
                 {[name(t.app), t.type && TYPE[t.type], `${PRIORITY[priorityOf(t)]} priority`, t.severity !== undefined && `${severityOf(t)} severity`, OWNER[t.who], t.due && `Due ${day(t.due)}`].filter(Boolean).join(" · ")}
               </span>
               <Blocked t={t} all={tickets} />
+              <RemindOn t={t} />
             </Link>
           </li>
         ))}
@@ -131,6 +133,8 @@ const Blocked = ({ t, all }: { t: Ticket; all: Ticket[] }) => {
   const by = openBlockersOf(t, all);
   return by.length ? <span className="mt-0.5 block text-xs" style={{ color: "var(--d-ink-2)" }}>Blocked by {by.map((b) => ticketNumber(b.id)).join(", ")}</span> : null;
 };
+
+const RemindOn = ({ t }: { t: Ticket }) => (t.remind && t.status !== "done" ? <span className="mt-0.5 block text-xs" style={{ color: "var(--d-ink-2)" }}>Reminder on {day(t.remind)}</span> : null);
 
 export const StatusOf = ({ t }: { t: Ticket }) => (
   <span className="inline-flex items-center gap-2 text-xs"><Dot status={t.status} />{STANDS[standOf(t)]}</span>
@@ -245,11 +249,27 @@ export function TicketView({ ticket, appName }: { ticket: Ticket; appName: strin
         </label>
         {note}
       </div>
+      <Reminder ticket={ticket} />
       <TicketText ticket={ticket} />
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
         <CopyTicket t={ticket} appName={appName} />
       </div>
     </>
+  );
+}
+
+/** From the day chosen, the ticket shows as an alert on every dashboard page and in the 6 PM email. */
+function Reminder({ ticket }: { ticket: Ticket }) {
+  const { v, set, dirty, busy, save, note } = useRecord("issues", { ...ticket, remind: ticket.remind ?? "" }, ["remind"]);
+  return (
+    <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void save({ remind: v.remind }); }}>
+      <label className="grid gap-1 text-xs" style={soft}>Remind me on
+        <input type="date" value={v.remind} onChange={(e) => set({ remind: e.target.value })} className={select} style={fieldStyle} />
+      </label>
+      <button type="submit" className={btn} style={outline} disabled={busy || !dirty || !v.remind}>{ticket.remind ? "Change reminder" : "Set reminder"}</button>
+      {ticket.remind ? <button type="button" className={btn} style={{ color: "var(--d-ink-2)" }} disabled={busy} onClick={async () => { if (await save({ remind: "" })) set({ remind: "" }); }}>Clear reminder</button> : null}
+      {note}
+    </form>
   );
 }
 
