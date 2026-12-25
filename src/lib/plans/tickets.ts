@@ -7,7 +7,9 @@ import type { RecordOf } from "./schema";
 export type Ticket = RecordOf<"issues">;
 export type Activity = NonNullable<Ticket["activity"]>[number];
 
-export const STATUS = { todo: "To do", doing: "In progress", waiting: "Waiting", done: "Done" } as const;
+export const STATUS = { todo: "To do", doing: "In progress", waiting: "Waiting", lawyer: "Dependent on lawyer", done: "Done" } as const;
+/** Tasks have no "Dependent on lawyer" status; only tickets do. */
+export const TASK_STATUS = { todo: STATUS.todo, doing: STATUS.doing, waiting: STATUS.waiting, done: STATUS.done } as const;
 export const OWNER = { you: "You", claude: "Claude", pro: "CA or lawyer", both: "You and Claude" } as const;
 export const TYPE = { bug: "Bug", feature: "Feature request", task: "Task" } as const;
 export const PRIORITY = ["Urgent", "Normal", "Low"] as const;

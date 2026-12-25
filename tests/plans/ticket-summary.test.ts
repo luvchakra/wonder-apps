@@ -17,7 +17,7 @@ test("each ticket counts once, and the counts add up", () => {
     t("bb-2", { status: "waiting", who: "both", pri: 0 }),
   ];
   const s = summarize(all, APPS, NOW);
-  assert.deepEqual(s.total, { todo: 1, doing: 1, waiting: 1, parked: 1, done: 1 });
+  assert.deepEqual(s.total, { todo: 1, doing: 1, waiting: 1, lawyer: 0, parked: 1, done: 1 });
   assert.deepEqual(s.apps.map((a) => a.id), ["aa", "bb"]);
   assert.deepEqual([s.open, s.blocked, s.youParked, s.added, s.closed], [4, 1, 1, 1, 1]);
   assert.deepEqual(s.you.map((x) => x.id), ["bb-2", "aa-1"]);
@@ -28,4 +28,10 @@ test("each ticket counts once, and the counts add up", () => {
 test("a card lands in the column it was moved to, wherever it came from", () => {
   for (const from of [t("aa-1"), t("aa-1", { parked: true }), t("aa-1", { status: "done", parked: true })])
     for (const to of Object.keys(STANDS) as Stand[]) assert.equal(standOf({ ...from, ...moveTo(from, to) }), to);
+});
+
+test("a ticket that depends on a lawyer is counted on its own", () => {
+  const s = summarize([t("aa-1", { status: "lawyer" }), t("aa-2")], [{ id: "aa", name: "A" }]);
+  assert.equal(s.total.lawyer, 1);
+  assert.match(summaryText(s), /0 are waiting for someone, 1 depends on a lawyer, 1 hasn't started/);
 });

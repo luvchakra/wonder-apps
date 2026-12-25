@@ -2,7 +2,7 @@ import { openBlockersOf } from "./ticket-links";
 import { sortTickets, STATUS, type Ticket } from "./tickets";
 
 /** Where a ticket stands, counted once: a parked ticket is Parked whatever its status says, unless it is done. */
-export const STANDS = { todo: STATUS.todo, doing: STATUS.doing, waiting: STATUS.waiting, parked: "Parked", done: STATUS.done } as const;
+export const STANDS = { todo: STATUS.todo, doing: STATUS.doing, waiting: STATUS.waiting, lawyer: STATUS.lawyer, parked: "Parked", done: STATUS.done } as const;
 export type Stand = keyof typeof STANDS;
 export const standOf = (t: Pick<Ticket, "status" | "parked">): Stand => (t.status !== "done" && t.parked ? "parked" : t.status);
 
@@ -37,7 +37,7 @@ export function summaryText(s: ReturnType<typeof summarize>): string {
   const n = s.total;
   return [
     `${many(s.open, "ticket is", "tickets are")} open and ${n.done} ${n.done === 1 ? "is" : "are"} done.`,
-    `Of the open ones, ${n.doing} ${n.doing === 1 ? "is" : "are"} in progress, ${n.waiting} ${n.waiting === 1 ? "is" : "are"} waiting for someone, ${n.todo} ${n.todo === 1 ? "hasn't" : "haven't"} started and ${n.parked} ${n.parked === 1 ? "is" : "are"} parked.`,
+    `Of the open ones, ${n.doing} ${n.doing === 1 ? "is" : "are"} in progress, ${n.waiting} ${n.waiting === 1 ? "is" : "are"} waiting for someone, ${n.lawyer ? `${n.lawyer} ${n.lawyer === 1 ? "depends" : "depend"} on a lawyer, ` : ""}${n.todo} ${n.todo === 1 ? "hasn't" : "haven't"} started and ${n.parked} ${n.parked === 1 ? "is" : "are"} parked.`,
     s.blocked ? `${many(s.blocked, "ticket is", "tickets are")} blocked by another ticket.` : "",
     s.added || s.closed ? `In the last 24 hours, ${s.added} ${s.added === 1 ? "was" : "were"} added and ${s.closed} ${s.closed === 1 ? "was" : "were"} closed.` : "",
   ]
