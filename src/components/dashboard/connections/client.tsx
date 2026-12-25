@@ -47,7 +47,7 @@ export function SheetUpload() {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   return (
-    <Card title="Upload your spreadsheet" hint="Excel (.xlsx) or .csv, up to 2 MB, in any layout. The file is encrypted before it is stored. Claude studies a copy with passwords, keys and anything unclear hidden, and works out the apps, platforms, links and logins from it.">
+    <Card title="Upload your spreadsheet" hint="Excel (.xlsx) or .csv, up to 2 MB, in any layout. The file is encrypted before it is stored. Claude studies a copy with passwords and keys hidden, except their last three characters, and updates the platforms from it. To correct something, upload the whole sheet again: entries are updated, not added twice, and anything you edited here stays.">
       <form
         className="flex flex-wrap items-center gap-3"
         onSubmit={async (e) => {
@@ -55,7 +55,7 @@ export function SheetUpload() {
           if (!file) return;
           const form = new FormData();
           form.set("file", file);
-          if (await send(form, "Uploaded and encrypted. Claude works out the structure next; there is nothing else to do here.")) {
+          if (await send(form, "Uploaded and encrypted. Claude updates the platforms from it next; there is nothing else to do here.")) {
             setFile(null);
             if (input.current) input.current.value = "";
           }

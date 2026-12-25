@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 import { test } from "node:test";
-import { looksSecret, outlineOf } from "../../src/lib/connections/outline";
+import { labelKind, looksSecret, OUTLINE_VERSION, outlineOf } from "../../src/lib/connections/outline";
 import { parseCsv, readSheets, SheetError } from "../../src/lib/connections/sheet";
 import { refreshOutlines, storeSheet } from "../../src/lib/connections/store";
 import { seal, unseal } from "../../src/lib/connections/vault";
@@ -70,16 +70,16 @@ test("CSV quotes, commas and line breaks", () => {
 const CSV = `Application,Platform,Link,User name,Password,Notes
 App One,Host,https://host.example/team?token=abc123,me@example.invalid,Sup3rSecret!x,the pin is 4411
 App Two,Mail,https://mail.example/login,me@example.invalid,hunter2,`;
-const SECRETS = ["Sup3rSecret", "hunter2", "4411", "abc123", "me@example.invalid"];
+const SECRETS = ["Sup3rSecret", "hunter2", "4411", "abc123"];
 
 const mask = (rows: string[][], name = "Sheet 1") => outlineOf([{ name, rows, hyperlinks: 0 }]).sheets[0].rows;
 
-test("a plain table: structure stays, logins and passwords become markers", async () => {
+test("a plain table: links, logins and notes stay, passwords show only their end", async () => {
   const rows = outlineOf(await readSheets(new TextEncoder().encode(CSV), "x.csv")).sheets[0].rows;
   assert.deepEqual(rows, [
     ["Application", "Platform", "Link", "User name", "Password", "Notes"],
-    ["App One", "Host", "https://host.example/team?…", "[email 1]", "[hidden 1]", "[hidden 2]"],
-    ["App Two", "Mail", "https://mail.example/login", "[email 1]", "[hidden 3]"],
+    ["App One", "Host", "https://host.example/team?…", "me@example.invalid", "[hidden 1 …t!x]", "the pin is [hidden 2]"],
+    ["App Two", "Mail", "https://mail.example/login", "me@example.invalid", "[hidden 3 …2]"],
   ]);
   for (const s of SECRETS) assert.ok(!JSON.stringify(rows).includes(s), s);
 });
@@ -97,34 +97,53 @@ test("labels down the side, env names, and several values in one cell", () => {
     [
       ["WonderHome"],
       ["Supabase", "Login URL", "https://supabase.com/dashboard/project/abcdefghijklmnopqrst"],
-      ["", "Username", "[hidden 1]"],
-      ["", "Password", "[hidden 2]"],
-      ["SUPABASE_SERVICE_ROLE_KEY", "[hidden 3]"],
-      ["Email: [email 1]\nPassword: [hidden 4]\nURL: https://a.example"],
+      ["", "Username", "someone"],
+      ["", "Password", "[hidden 1 …e]"],
+      ["SUPABASE_SERVICE_ROLE_KEY", "[hidden 2 …ord]"],
+      ["Email: me@example.invalid\nPassword: [hidden 3 …two]\nURL: https://a.example"],
     ],
   );
 });
 
 test("a second table lower down uses its own headings", () => {
   const rows = mask([["Platform", "Password"], ["Google", "google"], [], ["Password", "Platform"], ["vercel", "Vercel"]]);
-  assert.deepEqual(rows[1], ["Google", "[hidden 1]"]);
-  assert.deepEqual(rows[4], ["[hidden 2]", "Vercel"]);
+  assert.deepEqual(rows[1], ["Google", "[hidden 1 …e]"]);
+  assert.deepEqual(rows[4], ["[hidden 2 …l]", "Vercel"]);
+});
+
+test("a label tells an ID from a credential", () => {
+  for (const id of ["Client ID", "R2_ACCOUNT_ID", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_ID: x1", "Phone Number ID", "Supabase account", "User name", "GoDaddy customer number", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "VAPID_PUBLIC_KEY", "Region", "Login"])
+    assert.equal(labelKind(id), "id", id);
+  for (const secret of ["Password", "PWD", "DB password", "API_KEY", "apiSecret", "Client Secret", "Access token", "Vercel token for Claude", "VAPID_PRIVATE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_X_SECRET", "DB URL", "Direct connection string", "Session pooler string", "Recovery codes", "Login password", "Value"])
+    assert.equal(labelKind(secret), "secret", secret);
+  for (const neither of ["Notes", "Platform", "Google sign-in"]) assert.equal(labelKind(neither), null, neither);
+});
+
+test("IDs, usernames and sentences are readable; anything shaped like a key isn't", () => {
+  const id = "0123456789abcdef0123456789abcdef";
+  const at = (label: string, v: string) => mask([["Key", "Value", "Notes"], [label, v]])[1][1];
+  assert.equal(at("R2_ACCOUNT_ID", id), id);
+  assert.equal(at("Client ID", "954078-os2d4j91k6kj.apps.googleusercontent.com"), "954078-os2d4j91k6kj.apps.googleusercontent.com");
+  assert.equal(at("Something else", id), "[hidden 1 …def]", "no label to vouch for it");
+  assert.equal(at("Account ID", "whsec_" + "a1b2c3d4e5f6a7b8"), "[hidden 1 …7b8]", "a key in the wrong place");
+  assert.equal(at("CRON_SECRET", "not set"), "not set");
+  assert.equal(at("CRON_SECRET", "Add it in the hosting settings and redeploy the site"), "Add it in the hosting settings and redeploy the site");
+  assert.equal(at("CRON_SECRET", "correct horse battery staple again"), "[hidden 1 …ain]");
 });
 
 test("what can't be told apart is hidden", () => {
-  assert.deepEqual(mask([["Google", "me@example.invalid", "google"]]), [["Google", "[email 1]", "[hidden 1]"]], "no headings: the cell after a login");
-  assert.deepEqual(mask([["Platform", "User name", "", "Notes"], ["Google", "someone", "vercel", "thing"]])[1], ["Google", "[hidden 1]", "[hidden 2]", "[hidden 3]"], "a column without a heading");
-  assert.deepEqual(mask([["Platform", "Notes"], ["Google", "open the console and use bluehorse for the team"]])[1][1], "open the console and use … for the team");
-  assert.deepEqual(mask([["Platform", "Notes"], ["Google", "the pin for the team is google"]])[1][1], "the pin for the team is …");
-  assert.deepEqual(mask([["Platform", "Link"], ["Google", "https://u:pw@hooks.example/services/T0AB12/zzz?x=1"]])[1][1], "[hidden 1]");
-  assert.deepEqual(mask([["Platform", "Link"], ["Google", "https://hooks.example/services/T0AB12"]])[1][1], "https://hooks.example/services/…");
-  assert.deepEqual(mask([["Platform", "Login details"], ["Google", "me@example.invalid\ngoogle"]])[1][1], "[email 1]\n[hidden 1]", "the line after a login");
-  for (const heading of ["Password", "Pass", "PWD", "API_KEY", "Client Secret", "Access Token", "Recovery codes", "Login password", "Value"])
-    assert.equal(mask([["Platform", heading], ["Google", "https://google.com"]])[1][1], "[hidden 1]", heading);
-  for (const v of ["eyJhbGciOiJIUzI1NiJ9.e30.x", "postgres://u:p@h/db", "-----BEGIN X", "Welcome2024", "abc@123", "4411"]) assert.ok(looksSecret(v), v);
+  assert.deepEqual(mask([["Google", "me@example.invalid", "google"]]), [["Google", "me@example.invalid", "[hidden 1 …e]"]], "no headings: the cell after a login");
+  assert.deepEqual(mask([["Platform", "User name", "", "Notes"], ["Google", "someone", "bluehorse", "thing"]])[1], ["Google", "someone", "[hidden 1 …rse]", "thing"], "a column without a heading");
+  assert.equal(mask([["Platform", "Notes"], ["Google", "the pin for the team is google. Ask first."]])[1][1], "the pin for the team is [hidden 1 …e] Ask first.");
+  assert.equal(mask([["Platform", "Link"], ["Google", "https://u:pw@hooks.example/services/T0AB12/zzz?x=1"]])[1][1], "[hidden 1 …x=1]");
+  assert.equal(mask([["Platform", "Link"], ["Google", "https://hooks.example/services/a1B2c3D4e5F6a7B8c9D0"]])[1][1], "https://hooks.example/services/…");
+  assert.equal(mask([["Platform", "Login details"], ["Google", "me@example.invalid\ngoogle"]])[1][1], "me@example.invalid\n[hidden 1 …e]", "the line after a login");
+  assert.equal(mask([["abcd efgh ijkl mnop"]])[0][0], "[hidden 1 …nop]", "an app password");
+  for (const v of ["eyJhbGciOiJIUzI1NiJ9.e30.x", "postgres://u:p@h/db", "-----BEGIN X", "Welcome2024", "abc@123"]) assert.ok(looksSecret(v), v);
+  for (const v of ["WonderHome", "registration-documents", "ap-south-1", "2026-12-24", "OAuth2", "me2024@example.invalid", "SUPABASE_URL"]) assert.ok(!looksSecret(v), v);
 });
 
-test("in a Key and Value table the key column names things and says which values are credentials", () => {
+test("in a Key and Value table each name says whether its value is a credential, and a hidden value is hidden everywhere", () => {
   assert.deepEqual(
     mask([
       ["Key", "Value", "Notes"],
@@ -134,16 +153,14 @@ test("in a Key and Value table the key column names things and says which values
       ["ABCD_EFGH_IJKL"],
       ["tigerlion"],
       ["XYZ_KEY=hunter"],
-      ["Something else", "google"],
     ]).slice(1),
     [
       ["NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co"],
-      ["WHATSAPP_WEBHOOK_VERIFY_TOKEN", "[hidden 1]", "From WhatsApp, the token is …", "", "[hidden 1]"],
-      ["Supabase account", "[email 1]"],
-      ["[hidden 2]"],
-      ["[hidden 3]"],
-      ["[hidden 4]"],
-      ["[hidden 5]", "[hidden 6]"],
+      ["WHATSAPP_WEBHOOK_VERIFY_TOKEN", "[hidden 1 …l]", "From WhatsApp, the token is [hidden 1 …l]", "", "[hidden 1 …l]"],
+      ["Supabase account", "me@example.invalid"],
+      ["ABCD_EFGH_IJKL"],
+      ["[hidden 2 …ion]"],
+      ["XYZ_KEY: [hidden 3 …r]"],
     ],
   );
 });
@@ -157,7 +174,7 @@ test("a sheet masked by older rules is masked again from its sealed file", async
   try {
     assert.deepEqual(await refreshOutlines(), { updated: 1, failed: 0 });
     const sent = calls[2].body!;
-    assert.equal(JSON.parse(sent).p_outline.v, 2);
+    assert.equal(JSON.parse(sent).p_outline.v, OUTLINE_VERSION);
     for (const s of SECRETS) assert.ok(!sent.includes(s), s);
   } finally {
     globalThis.fetch = real;

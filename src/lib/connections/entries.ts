@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { restRpc } from "@/lib/content/supabase";
-import { details, plan as planShape, webLink, type Connection, type Details, type LogEntry, type PlanText, type SaveInput } from "./schema";
+import { plan as planShape, storedDetails, tailOf, webLink, type Connection, type LogEntry, type PlanText, type SaveInput } from "./schema";
 import { readSheets, type Sheet } from "./sheet";
 import { databaseWrite, missingFunction, openStoredFile, storageReady, writeKey, type Result } from "./store";
 import { seal, unseal } from "./vault";
@@ -18,10 +18,10 @@ const IMPORTER = "Imported from the sheet";
 type Row = { id: string; app: string; platform: string; sealed: string; secrets: { id: string; label: string }[]; source: string | null; version: number; updated_at: string; updated_by: string };
 const rows = () => restRpc<Row[]>("connections_all", { write_key: writeKey() });
 
-function openDetails(r: Row): Details | null {
+function openDetails(r: Row) {
   try {
     const plain = unseal(detailsRef(r.id), r.sealed);
-    return plain && details.parse(JSON.parse(plain.toString("utf8")));
+    return plain && storedDetails.parse(JSON.parse(plain.toString("utf8")));
   } catch {
     return null;
   }
@@ -38,7 +38,7 @@ export async function readConnections(): Promise<ConnectionsState> {
     let unreadable = 0;
     for (const r of all) {
       const d = openDetails(r);
-      if (d) connections.push({ ...d, id: r.id, app: r.app, platform: r.platform, secrets: r.secrets, version: r.version, updatedAt: r.updated_at, updatedBy: r.updated_by });
+      if (d) connections.push({ name: d.name, env: d.env, link: d.link, login: d.login, notes: d.notes, plain: d.plain, id: r.id, app: r.app, platform: r.platform, secrets: r.secrets.map((x) => ({ ...x, tail: d.tails[x.id] ?? "" })), version: r.version, updatedAt: r.updated_at, updatedBy: r.updated_by });
       else unreadable++;
     }
     if (unreadable) console.error(`[connections] ${unreadable} connections couldn't be opened`);
@@ -52,9 +52,12 @@ export async function readConnections(): Promise<ConnectionsState> {
 
 const CHANGED = { ok: false, status: 409, error: "This was changed somewhere else since you opened it. Copy anything you typed, then reload." } as const;
 
-async function store(input: SaveInput, actor: string, source: string | null): Promise<Result<{ version: number | null }>> {
+/** `kept` holds the endings of values that stay as they are. */
+async function store(input: SaveInput, actor: string, source: string | null, kept: Record<string, string> = {}): Promise<Result<{ version: number | null }>> {
   const id = input.id ?? randomUUID();
   const { name, env, link, login, notes, plain } = input;
+  const secrets = input.secrets.map((s) => ({ ...s, id: s.id ?? randomUUID() }));
+  const tails = Object.fromEntries(secrets.map((s) => [s.id, s.value === null ? (kept[s.id] ?? "") : tailOf(s.value)]));
   return databaseWrite<number | null, { version: number | null }>(
     "connection_save",
     () => ({
@@ -62,11 +65,8 @@ async function store(input: SaveInput, actor: string, source: string | null): Pr
       p_version: input.id ? input.version : 0,
       p_app: input.app,
       p_platform: input.platform,
-      p_sealed: seal(detailsRef(id), Buffer.from(JSON.stringify({ name, env, link, login, notes, plain }))),
-      p_secrets: input.secrets.map((s) => {
-        const sid = s.id ?? randomUUID();
-        return { id: sid, label: s.label, sealed: s.value === null ? null : seal(valueRef(sid), Buffer.from(s.value)) };
-      }),
+      p_sealed: seal(detailsRef(id), Buffer.from(JSON.stringify({ name, env, link, login, notes, plain, tails }))),
+      p_secrets: secrets.map((s) => ({ id: s.id, label: s.label, sealed: s.value === null ? null : seal(valueRef(s.id), Buffer.from(s.value)) })),
       p_source: source,
       p_actor: actor,
     }),
@@ -76,7 +76,16 @@ async function store(input: SaveInput, actor: string, source: string | null): Pr
 
 export async function saveConnection(input: SaveInput, actor: string): Promise<Result> {
   if (input.secrets.some((s) => !s.id && s.value === null)) return { ok: false, status: 400, error: "Fill in every password or key, or remove its row." };
-  const r = await store(input, actor, null);
+  let kept: Record<string, string> = {};
+  if (input.secrets.some((s) => s.value === null) && storageReady()) {
+    try {
+      const old = (await rows()).find((r) => r.id === input.id);
+      kept = (old && openDetails(old)?.tails) || {};
+    } catch {
+      return { ok: false, status: 502, error: "The database didn't answer. Try again." };
+    }
+  }
+  const r = await store(input, actor, null, kept);
   return r.ok && r.version === null ? CHANGED : r;
 }
 
@@ -106,20 +115,22 @@ function cellText(sheets: Sheet[], t: PlanText): string {
   return v.trim();
 }
 
-/** Carries out the plan written for each sheet. Running it again updates what nobody has edited since and leaves the rest. */
-export async function applyPlans(): Promise<{ saved: number; kept: number; failed: number }> {
-  const count = { saved: 0, kept: 0, failed: 0 };
+/**
+ * Carries out the plan written for each sheet. An item's key identifies its connection across
+ * sheets, so a corrected sheet updates the same ones. What an admin has edited or removed is left alone.
+ */
+export async function applyPlans(): Promise<{ saved: number; kept: number; removed: number; failed: number }> {
+  const count = { saved: 0, kept: 0, removed: 0, failed: 0 };
   if (!storageReady()) return { ...count, failed: 1 };
   try {
     const plans = await restRpc<{ id: string; name: string; plan: unknown }[]>("connection_sheet_plans", { write_key: writeKey() });
     for (const p of plans) {
-      const { items } = planShape.parse(p.plan);
+      const { items, complete } = planShape.parse(p.plan);
       const sheets = await readSheets(await openStoredFile(p.id), p.name);
       const existing = new Map((await rows()).filter((r) => r.source).map((r) => [r.source, r]));
       const failedBefore = count.failed;
       for (const item of items) {
-        const source = `${p.id}:${item.key}`;
-        const old = existing.get(source);
+        const old = existing.get(item.key);
         if (old && old.updated_by !== IMPORTER) {
           count.kept++;
           continue;
@@ -142,11 +153,18 @@ export async function applyPlans(): Promise<{ saved: number; kept: number; faile
             secrets,
           },
           IMPORTER,
-          source,
+          item.key,
         );
         if (!r.ok) count.failed++;
         else if (r.version === null) count.kept++; // removed on the page since
         else count.saved++;
+      }
+      const listed = new Set(items.map((i) => i.key));
+      for (const old of complete && count.failed === failedBefore ? existing.values() : []) {
+        if (listed.has(old.source!) || old.updated_by !== IMPORTER) continue;
+        const r = await removeConnection(old.id, old.version, IMPORTER);
+        if (r.ok) count.removed++;
+        else count.failed++;
       }
       if (count.failed === failedBefore) await restRpc("connection_sheet_plan_done", { write_key: writeKey(), p_id: p.id });
     }

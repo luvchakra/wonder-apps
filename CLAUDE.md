@@ -86,7 +86,7 @@ Full guide: `docs/dashboard/README.md`.
 
 ## Connections (/dashboard/connections): private
 
-- Credentials are encrypted by `src/lib/connections/vault.ts` (key: `CONNECTIONS_KEY_SECRET`, hosting settings only) before they reach `private.connection_secrets` (migrations `0008`, `0012`). Showing one needs a sign-in from the last 30 minutes and is always logged; keep both. Never log, commit or return a stored value; never add a fallback key. Guide: `docs/dashboard/README.md`, Connections.
+- Credentials are encrypted by `src/lib/connections/vault.ts` (key: `CONNECTIONS_KEY_SECRET`, hosting settings only) before they reach `private.connection_secrets` (migrations `0008`, `0012`, `0014`). Showing one needs a sign-in from the last 30 minutes and is always logged; keep both. Never log, commit or return a stored value; never add a fallback key. Guide: `docs/dashboard/README.md`, Connections.
 
 ## Careers (/careers): run by WonderJobs
 
