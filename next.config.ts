@@ -51,6 +51,8 @@ const nextConfig: NextConfig = {
       },
       // WonderAgent was renamed WonderID on 2026-09-26; keep links already shared with investors working.
       { source: "/startups/wonderagent", destination: "/startups/wonderid", permanent: true },
+      { source: "/startups/wonderjobs", destination: "/startups/wonderworks", permanent: true },
+      { source: "/decks/wonderjobs-investor-deck.pdf", destination: "/decks/wonderworks-investor-deck.pdf", permanent: true },
     ];
   },
 };

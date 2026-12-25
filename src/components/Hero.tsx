@@ -15,7 +15,7 @@ const ease = [0.22, 1, 0.36, 1] as const;
 /** Completes "Built for the …", one phrase per startup in portfolio order. Kept short so none wraps on a phone. */
 const ROTATING: Record<string, string> = {
   wonderhome: "household.",
-  wonderjobs: "job seeker.",
+  wonderworks: "job seeker.",
   wondercreator: "creator.",
   wonderark: "business.",
   wonderid: "enterprise.",

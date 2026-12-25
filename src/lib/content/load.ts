@@ -28,6 +28,13 @@ import {
 const CONTENT = { revalidate: CONTENT_REVALIDATE, tags: ["content"] };
 const PROGRESS = { revalidate: CONTENT_REVALIDATE, tags: ["progress"] };
 
+/**
+ * WonderJobs became WonderWorks on 2026-12-25. The database (copy, snapshots, dashboard rows) keeps
+ * the key it was recorded under; pages, links and files use the public slug.
+ */
+const PUBLIC_SLUG: Record<string, string> = { wonderjobs: "wonderworks" };
+export const publicSlug = (key: string) => PUBLIC_SLUG[key] ?? key;
+
 type Kind = "site" | "startup" | "deck_copy" | "legal" | "tracker";
 type DocRow = { slug: string; data: unknown };
 
@@ -151,7 +158,7 @@ export const getStartups = cache(async (): Promise<Startup[]> => {
       if (!vars) return [];
       return [{ label: t.label, value: fillTemplate(t.value, vars), ...(t.note ? { note: fillTemplate(t.note, vars) } : {}) }];
     });
-    return { ...s, traction };
+    return { ...s, slug: publicSlug(s.slug), traction };
   });
 });
 
@@ -160,7 +167,7 @@ export async function getStartup(slug: string): Promise<Startup | undefined> {
 }
 
 export const getDeckCopy = cache(async (): Promise<Record<string, DeckCopy>> =>
-  Object.fromEntries(parseAll("deck_copy", DeckCopySchema, await docsOf("deck_copy")).map((d) => [d.slug, d.data])),
+  Object.fromEntries(parseAll("deck_copy", DeckCopySchema, await docsOf("deck_copy")).map((d) => [publicSlug(d.slug), d.data])),
 );
 
 /** A startup's deck, built from its record and its deck copy. */
@@ -217,7 +224,7 @@ export const getTrackerProducts = cache(async (): Promise<ProductProgress[]> => 
     const l = latest.get(slug);
     if (!l?.rows.length) throw new Error(`No progress snapshot for ${slug}; run the progress recorder first.`);
     return {
-      slug,
+      slug: publicSlug(slug),
       name: meta.name,
       accent: meta.accent,
       stage: meta.stage,

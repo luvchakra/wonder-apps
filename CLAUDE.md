@@ -1,6 +1,6 @@
 # WonderApps
 
-Investor portfolio site for five AI-native startups: WonderHome, WonderJobs, Wonder Creator,
+Investor portfolio site for five AI-native startups: WonderHome, WonderWorks (formerly WonderJobs), Wonder Creator,
 WonderArk, WonderID (formerly WonderAgent). Next.js 16, React 19, TypeScript, Tailwind 4,
 Framer Motion, zod, nodemailer (GoDaddy SMTP), Supabase over REST. Pages pre-render from
 Supabase every five minutes. System font stack on purpose.
@@ -29,10 +29,12 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 - Startups stand alone: no copy implying a shared platform, chassis, customers or team. The per-product legal security paragraph is deliberate; only the tracker and footer show them together.
 - No internal tech stack in public pages, decks or legal text: no database, framework, cloud, payment or model-vendor names, no test-framework or route/migration counts. Third-party product features (WhatsApp, Alexa, Greenhouse, Okta) are fine. The dashboard is exempt.
 - Outbound links only: "Open the live product" (deep-dive hero), figure sources. No public page, page source or API answer names the code host, a repository or a person; tracker text passes through `src/lib/scrub.ts` on the server. Help centres (`<product>/help`) are public; `helpUrl` is data, never rendered.
-- Product `url`/`helpUrl` use custom domains (`home.`, `works.` (WonderJobs), `creator.`, `ark.`, `id.`, all `.wonderapps.biz`). If one isn't cut over, that is infrastructure: don't revert copy; verify with a request first. `jobs.wonderapps.biz` is on this project only to forward old WonderJobs links to `works.` (`next.config.ts`).
+- Product `url`/`helpUrl` use custom domains (`home.`, `works.` (WonderWorks), `creator.`, `ark.`, `id.`, all `.wonderapps.biz`). If one isn't cut over, that is infrastructure: don't revert copy; verify with a request first. `jobs.wonderapps.biz` is on this project only to forward old WonderJobs links to `works.` (`next.config.ts`).
 - `site.contactEmail` (`connect@wonderapps.biz`) is the one address for every product; only the business name beside it changes. Every `mailto:` goes through `enquiryMailto()` (`src/lib/mailto.ts`).
 - **Never invent traction.** Every number traces to a product's public tracker or live site. Completion percentages are floored: 223 of 224 is 99%.
 - Changes to public numbers or legal text need the founder's review before merge.
+- WonderJobs became **WonderWorks** on this site on 2026-12-25. Public slug `wonderworks`; the database, snapshots, dashboard and careers client keep the key `wonderjobs`, mapped by `publicSlug()` (`src/lib/content/load.ts`). `/startups/wonderjobs` and the old deck address redirect; contact maps `?interest=wonderjobs`.
+- WonderWorks can submit an application when the user turns that on (off by default): never write that it "never submits".
 - WonderAgent became **WonderID** on 2026-09-26 (repo `wonder-agent` unchanged). Address `id.wonderapps.biz`; `agent.wonderapps.biz` was retired on 2026-10-10: never link, redirect or re-add it. Slug `wonderid`; `/startups/wonderagent` redirects (`next.config.ts`); contact maps `?interest=wonderagent`. Say "formerly WonderAgent" at most once per page.
 
 ## Pages and components

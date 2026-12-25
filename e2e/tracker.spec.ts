@@ -13,7 +13,7 @@ test("the site under test reads the throwaway database, not the live one", async
 
 /** What no public page may carry. */
 const PRIVATE = /github|luvchakra|supabase|vercel|postgres|playwright|godaddy|\brepositor(y|ies)\b/i;
-const PRODUCTS = ["WonderHome", "WonderJobs", "Wonder Creator", "WonderArk", "WonderID"];
+const PRODUCTS = ["WonderHome", "WonderWorks", "Wonder Creator", "WonderArk", "WonderID"];
 
 test("the tracker shows all five products with real completion figures", async ({ page }) => {
   const live = page.waitForResponse("**/api/tracker");

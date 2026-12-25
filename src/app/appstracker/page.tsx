@@ -9,7 +9,7 @@ import { site } from "@/content/site";
 export const metadata: Metadata = {
   title: "Portfolio engineering tracker",
   description:
-    "High-level and story-level build progress across WonderHome, WonderJobs, WonderArk and WonderID, read live from each product's own engineering tracker.",
+    "High-level and story-level build progress across WonderHome, WonderWorks, Wonder Creator, WonderArk and WonderID, read live from each product's own engineering tracker.",
 };
 
 export default async function AppsTrackerPage() {

@@ -11,7 +11,7 @@ import { chromium } from "playwright-core";
 
 const PORT = process.env.DECKS_PORT || "3111";
 const base = `http://localhost:${PORT}`;
-const slugs = ["wonderhome", "wonderjobs", "wondercreator", "wonderark", "wonderid"];
+const slugs = ["wonderhome", "wonderworks", "wondercreator", "wonderark", "wonderid"];
 
 async function up() {
   try { return (await fetch(base)).ok; } catch { return false; }

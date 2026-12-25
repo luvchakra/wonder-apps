@@ -60,6 +60,16 @@ test("the old WonderAgent address goes to WonderID", async ({ page }) => {
   await expect(page).toHaveURL(/\/startups\/wonderid$/);
 });
 
+test("the old WonderJobs address and deck go to WonderWorks", async ({ page, request }) => {
+  await page.goto("/startups/wonderjobs");
+  await expect(page).toHaveURL(/\/startups\/wonderworks$/);
+  const deck = await request.get("/decks/wonderjobs-investor-deck.pdf");
+  expect(deck.status()).toBe(200);
+  expect(new URL(deck.url()).pathname).toBe("/decks/wonderworks-investor-deck.pdf");
+  await page.goto("/contact?interest=wonderjobs");
+  await expect(page.getByRole("button", { name: "WonderWorks" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("the old jobs. address forwards to the same page on works.", async ({ request }) => {
   for (const path of ["/", "/careers", "/startups/wonderagent?ref=old&x=1", "/dashboard"]) {
     const res = await request.get(path, { headers: { host: "jobs.wonderapps.biz" }, maxRedirects: 0 });
