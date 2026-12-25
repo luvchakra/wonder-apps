@@ -105,7 +105,7 @@ export function TicketBoard({ tickets, apps }: { tickets: Ticket[]; apps: { id: 
                 {STANDS[c]}
                 <span className="font-normal tabular-nums" style={soft}>{cards.length}</span>
               </h2>
-              <ul className="grid min-h-24 flex-1 content-start gap-2 overflow-y-auto px-2 pb-2">
+              <ul className="grid min-h-24 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-2 overflow-y-auto px-2 pb-2">
                 {shown.map((t) => {
                   const by = openBlockersOf(t, tickets);
                   const said = commentsOf(t).length;
@@ -122,7 +122,7 @@ export function TicketBoard({ tickets, apps }: { tickets: Ticket[]; apps: { id: 
                         setDrag(null);
                         setOver(null);
                       }}
-                      className="grid cursor-grab gap-2 rounded-xl border p-3 active:cursor-grabbing"
+                      className="grid cursor-grab grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border p-3 active:cursor-grabbing"
                       style={{ background: "var(--d-card-2)", borderColor: "var(--d-line)", opacity: drag === t.id || pending(t)?.saving ? 0.5 : 1 }}
                     >
                       <Link draggable={false} href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="break-words text-sm font-medium leading-snug underline-offset-2 hover:underline" style={{ color: "#fff" }}>{t.title}</Link>
