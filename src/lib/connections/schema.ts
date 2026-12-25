@@ -22,12 +22,20 @@ export const details = z.object({
   plain: z.array(z.object({ label: line(120).min(1), value: line(4000) })).max(60),
 });
 export type Details = z.infer<typeof details>;
+/** What is sealed for a connection: its details, and the last characters of each password or key by id. */
+export const storedDetails = details.extend({ tails: z.record(z.string(), z.string().max(3)).default({}) });
+
+/** The end of a hidden value, enough to recognise it. A short value gives away less. */
+export function tailOf(value: string): string {
+  const v = value.trim();
+  return v.length >= 8 ? v.slice(-3) : v.length >= 5 ? v.slice(-1) : "";
+}
 
 export type Connection = Details & {
   id: string;
   app: string;
   platform: string;
-  secrets: { id: string; label: string }[];
+  secrets: { id: string; label: string; tail: string }[];
   version: number;
   updatedAt: string;
   updatedBy: string;
@@ -52,6 +60,8 @@ export type SaveInput = z.infer<typeof saveInput>;
 const cell = z.object({ at: z.string().regex(/^\d+:\d+:\d+$/), after: z.boolean().optional(), line: z.number().int().optional() });
 const text = z.union([z.string(), cell]);
 export const plan = z.object({
+  /** The plan covers everything: imported connections it no longer mentions are removed. */
+  complete: z.boolean().default(false),
   items: z.array(
     z.object({
       key: z.string().regex(/^[a-z0-9-]{1,80}$/),

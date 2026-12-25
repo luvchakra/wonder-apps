@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Loader2, Plus, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Loader2, Plus, X } from "lucide-react";
 import { Card } from "@/components/dashboard/parts";
 import { btn, field, fieldStyle, outline, soft, solid } from "@/components/dashboard/plans/client";
 import type { Connection, SaveInput } from "@/lib/connections/schema";
@@ -33,98 +33,123 @@ const Problem = ({ r }: { r: Reply }) => (
 
 const title = (c: Connection) => [c.platform, c.name].filter(Boolean).join(" · ");
 
-/** Everything, grouped by app. Passwords and keys are fetched one at a time, only when asked for. */
+/** Shared logins come after the apps. */
+const byApp = (a: string, b: string) => Number(a === "Shared") - Number(b === "Shared") || a.localeCompare(b);
+const textOf = (c: Connection) =>
+  [c.app, title(c), c.env, c.login, c.link, c.notes, ...c.plain.flatMap((p) => [p.label, p.value]), ...c.secrets.map((s) => `${s.label} ${s.tail}`)].join(" ").toLowerCase();
+type Pick = { app: string; platform: string };
+
+/**
+ * Choose an app, then a platform: everything about it stands open beside the list. A search looks
+ * through every app at once. Passwords and keys are fetched one at a time, only when asked for.
+ * On a phone the list and the platform take turns.
+ */
 export function ConnectionList({ connections }: { connections: Connection[] }) {
-  const [app, setApp] = useState("");
-  const [platform, setPlatform] = useState("");
+  const apps = [...new Set(connections.map((c) => c.app))].sort(byApp);
+  const platforms = [...new Set(connections.map((c) => c.platform))].sort((a, b) => a.localeCompare(b));
+  const [chosenApp, setApp] = useState("");
+  const [picked, setPicked] = useState<Pick | null>(null);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
-  const count = (list: string[]) => [...list.reduce((m, v) => m.set(v, (m.get(v) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b));
-  const apps = count(connections.map((c) => c.app));
-  const platforms = count(connections.map((c) => c.platform));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const app = apps.includes(chosenApp) ? chosenApp : (apps[0] ?? "");
   const needle = q.trim().toLowerCase();
-  const found = connections.filter(
-    (c) =>
-      (!app || c.app === app) &&
-      (!platform || c.platform === platform) &&
-      (!needle || [c.app, title(c), c.env, c.login, c.link, c.notes, ...c.plain.flatMap((p) => [p.label, p.value]), ...c.secrets.map((s) => s.label)].join(" ").toLowerCase().includes(needle)),
-  );
+  const found = connections.filter((c) => (needle ? textOf(c).includes(needle) : c.app === app));
+
+  const groups = new Map<string, Pick & { list: Connection[] }>();
+  for (const c of [...found].sort((a, b) => byApp(a.app, b.app) || a.platform.localeCompare(b.platform))) {
+    const key = `${c.app}\n${c.platform}`;
+    if (!groups.has(key)) groups.set(key, { app: c.app, platform: c.platform, list: [] });
+    groups.get(key)!.list.push(c);
+  }
+  const shown = (picked && groups.get(`${picked.app}\n${picked.platform}`)) || [...groups.values()][0];
+  const onPhone = !!picked || adding; // the platform rather than the list
+  const choose = (p: Pick | null) => {
+    setAdding(false);
+    setPicked(p);
+    if (p) requestAnimationFrame(() => heading.current?.focus({ preventScroll: window.innerWidth >= 1024 }));
+  };
+
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="Search connections" placeholder="Search by platform, login or setting" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} max-w-xs`} style={fieldStyle} />
-        <select aria-label="Platform" value={platform} onChange={(e) => setPlatform(e.target.value)} className="h-10 rounded-xl border px-2 text-sm" style={fieldStyle}>
-          <option value="">All platforms</option>
-          {platforms.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
-        </select>
-        <button type="button" className={btn} style={outline} onClick={() => setAdding(true)} disabled={adding}><Plus className="size-4" aria-hidden /> Add a connection</button>
-      </div>
-      <div role="group" aria-label="App" className="flex gap-1.5 overflow-x-auto pb-1">
-        {[["", connections.length] as const, ...apps].map(([a, n]) => (
-          <button key={a} type="button" aria-pressed={app === a} onClick={() => setApp(a)} className="min-h-10 shrink-0 rounded-full px-3.5 text-sm tabular-nums" style={app === a ? solid : { background: "var(--d-card-2)", ...ink2 }}>
-            {a || "All apps"} {n}
+    <div className="grid grid-cols-1 gap-5">
+      <div role="group" aria-label="App" className={`${onPhone ? "hidden lg:flex" : "flex"} gap-1.5 overflow-x-auto pb-1`}>
+        {apps.map((a) => (
+          <button key={a} type="button" aria-pressed={!needle && app === a} onClick={() => { setApp(a); setQ(""); choose(null); }} className="min-h-10 shrink-0 rounded-full px-4 text-sm" style={!needle && app === a ? solid : { background: "var(--d-card-2)", ...ink2 }}>
+            {a}
           </button>
         ))}
       </div>
-      {adding ? (
-        <Card title="New connection"><Editor apps={apps.map(([a]) => a)} platforms={platforms.map(([p]) => p)} startApp={app} close={() => setAdding(false)} /></Card>
-      ) : null}
-      {apps.map(([a]) => {
-        const list = found.filter((c) => c.app === a);
-        return list.length ? (
-          <Card key={a} title={a} hint={[...new Set(list.map((c) => c.platform))].join(", ")}>
-            <ul>{list.map((c) => <Entry key={c.id} c={c} apps={apps.map(([x]) => x)} platforms={platforms.map(([p]) => p)} />)}</ul>
-          </Card>
-        ) : null;
-      })}
-      {found.length ? null : <p className="text-sm" style={soft}>{connections.length ? "Nothing matches." : "No connections yet. Upload your spreadsheet below, or add one."}</p>}
-    </>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className={`${onPhone ? "hidden lg:grid" : "grid"} grid-cols-1 gap-3 lg:sticky lg:top-6`}>
+          <input type="search" aria-label="Search connections" placeholder="Search every app" value={q} onChange={(e) => { setQ(e.target.value); choose(null); }} className={field} style={fieldStyle} />
+          <nav aria-label="Platforms" className="lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
+            <ul className="grid grid-cols-1 gap-0.5">
+              {[...groups.values()].map((g) => {
+                const on = !adding && g === shown;
+                return (
+                  <li key={`${g.app} ${g.platform}`}>
+                    <button type="button" aria-current={on || undefined} onClick={() => choose({ app: g.app, platform: g.platform })} className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-white/5 ${on ? "lg:bg-white/10" : ""}`}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium" style={ink}>{g.platform}</span>
+                        {needle ? <span className="block truncate text-xs" style={soft}>{g.app}</span> : null}
+                      </span>
+                      {g.list.length > 1 ? <span className="text-xs tabular-nums" style={soft}>{g.list.length}</span> : null}
+                      <ChevronRight className="size-4 lg:hidden" style={soft} aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {groups.size ? null : <p className="px-3 py-2 text-sm" style={soft}>{connections.length ? "Nothing matches." : "No connections yet. Upload your spreadsheet, or add one."}</p>}
+          </nav>
+          <div><button type="button" className={btn} style={outline} onClick={() => { setPicked(null); setAdding(true); }} disabled={adding}><Plus className="size-4" aria-hidden /> Add a connection</button></div>
+        </div>
+        <section aria-label="Details" className={`${onPhone ? "grid" : "hidden lg:grid"} min-w-0 grid-cols-1 gap-4`}>
+          <div className="lg:hidden"><button type="button" className={btn} style={outline} onClick={() => choose(null)}><ChevronLeft className="size-4" aria-hidden /> All platforms</button></div>
+          {adding ? (
+            <Card title="New connection"><Editor apps={apps} platforms={platforms} startApp={app} close={() => setAdding(false)} /></Card>
+          ) : shown ? (
+            <>
+              <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none" style={ink}>
+                {shown.platform} <span className="font-normal" style={soft}>{shown.app}</span>
+              </h2>
+              {shown.list.map((c) => <Entry key={c.id} c={c} apps={apps} platforms={platforms} />)}
+            </>
+          ) : null}
+        </section>
+      </div>
+    </div>
   );
 }
 
 function Entry({ c, apps, platforms }: { c: Connection; apps: string[]; platforms: string[] }) {
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const panel = `connection-${c.id}`;
   return (
-    <li className="border-t first:border-t-0" style={line}>
-      <div className="flex items-center gap-3 py-1.5">
-        <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
-          <ChevronRight className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} style={soft} aria-hidden />
-          <span className="min-w-0 flex-1 sm:grid sm:grid-cols-2 sm:gap-4">
-            <span className="block break-words text-sm font-medium" style={ink}>
-              {title(c)} {c.env ? <span className="ml-1 rounded-full px-2 py-0.5 text-xs font-normal" style={{ background: "var(--d-card-2)", ...ink2 }}>{c.env}</span> : null}
-            </span>
-            <span className="block truncate text-sm" style={ink2}>{c.login}</span>
-          </span>
-        </button>
+    <article className="dash-card min-w-0 p-5" aria-label={title(c)}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="min-w-0 flex-1 break-words text-[15px] font-medium" style={ink}>
+          {c.name || c.platform} {c.env ? <span className="ml-1 rounded-full px-2 py-0.5 text-xs font-normal" style={{ background: "var(--d-card-2)", ...ink2 }}>{c.env}</span> : null}
+        </h3>
+        {editing ? null : <button type="button" className={btn} style={ink2} onClick={() => setEditing(true)} aria-label={`Edit ${title(c)}`}>Edit</button>}
         {c.link ? (
-          <a href={c.link} target="_blank" rel="noopener noreferrer" className={btn} style={outline} aria-label={`Open ${title(c)}`}>
+          <a href={c.link} target="_blank" rel="noopener noreferrer" className={btn} style={solid} aria-label={`Open ${title(c)}`}>
             Open <ExternalLink className="size-3.5" aria-hidden />
           </a>
         ) : null}
       </div>
-      {open ? (
-        <div id={panel} className="pb-5 sm:pl-7">
-          {editing ? (
-            <Editor c={c} apps={apps} platforms={platforms} close={() => setEditing(false)} />
-          ) : (
-            <>
-              <dl className="grid grid-cols-1">
-                {c.login ? <Plain label="Login" value={c.login} /> : null}
-                {c.secrets.map((s) => <Secret key={s.id} connection={c.id} id={s.id} label={s.label} />)}
-                {c.plain.map((p, i) => <Plain key={i} label={p.label} value={p.value} />)}
-              </dl>
-              {c.notes ? <p className="mt-3 max-w-3xl whitespace-pre-wrap break-words text-sm" style={ink2}>{c.notes}</p> : null}
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <button type="button" className={btn} style={outline} onClick={() => setEditing(true)}>Edit</button>
-                <span className="text-xs" style={soft}>{c.updatedBy}, {new Date(c.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</span>
-              </div>
-            </>
-          )}
-        </div>
-      ) : null}
-    </li>
+      {editing ? (
+        <div className="mt-4"><Editor c={c} apps={apps} platforms={platforms} close={() => setEditing(false)} /></div>
+      ) : (
+        <>
+          <dl className="mt-3 grid grid-cols-1">
+            {c.login ? <Plain label="Login" value={c.login} /> : null}
+            {c.secrets.map((s) => <Secret key={s.id} connection={c.id} {...s} />)}
+            {c.plain.map((p, i) => <Plain key={i} label={p.label} value={p.value} />)}
+          </dl>
+          {c.notes ? <p className="mt-3 max-w-3xl whitespace-pre-wrap break-words text-sm" style={ink2}>{c.notes}</p> : null}
+        </>
+      )}
+    </article>
   );
 }
 
@@ -165,7 +190,7 @@ const Plain = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-function Secret({ connection, id, label }: { connection: string; id: string; label: string }) {
+function Secret({ connection, id, label, tail }: { connection: string; id: string; label: string; tail: string }) {
   const [value, setValue] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Reply | null>(null);
@@ -192,7 +217,7 @@ function Secret({ connection, id, label }: { connection: string; id: string; lab
     <div className={rowClass} style={line}>
       <dt className="col-span-2 text-xs sm:col-span-1" style={soft}>{label}</dt>
       <dd className="min-w-0 whitespace-pre-wrap break-all font-mono text-sm" style={ink}>
-        {value ?? <span aria-label="Hidden">••••••••</span>}
+        {value ?? <><span className="sr-only">Hidden{tail ? `, ends in ${tail}` : ""}</span><span aria-hidden>••••••••{tail}</span></>}
         {problem ? <Problem r={problem} /> : null}
       </dd>
       <div className="flex">
@@ -216,7 +241,7 @@ function Editor({ c, apps, platforms, startApp = "", close }: { c?: Connection; 
   const [v, setV] = useState<Draft>(() => ({
     app: c?.app ?? startApp, platform: c?.platform ?? "", name: c?.name ?? "", env: c?.env ?? "", link: c?.link ?? "", login: c?.login ?? "", notes: c?.notes ?? "",
     plain: c?.plain ?? [],
-    secrets: c ? c.secrets.map((s) => ({ ...s, value: "" })) : [{ id: null, label: "Password", value: "" }],
+    secrets: c ? c.secrets.map((s) => ({ id: s.id, label: s.label, value: "" })) : [{ id: null, label: "Password", value: "" }],
   }));
   const busy = sending || refreshing;
   const set = (p: Partial<Draft>) => setV((old) => ({ ...old, ...p }));

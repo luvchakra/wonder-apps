@@ -213,11 +213,12 @@ and this repository is public, so none of it is ever committed**, including in t
 
 - Everything about a connection except its app, platform and the names of its values is encrypted
   before it is stored (`entries.ts`, migration `0012`: `private.connections`, values in
-  `private.connection_secrets`). The page gets the names of passwords and keys, never the values.
+  `private.connection_secrets`). The page gets the names and last characters of passwords and keys,
+  never the values.
 - Showing or copying a value, and any change, needs a sign-in from the last 30 minutes (`FRESH_S`,
   `session.ts`); older sessions get a "Sign in again" link (`/dashboard/login?to=connections`).
 - Every view, copy and change goes to `private.connection_log`, in the same transaction that hands
-  the value out. The page shows the latest 100.
+  the value out. The Activity view (`?view=activity`) shows the latest 100; uploads are at `?view=sheet`.
 - Edits carry the version they were based on. Removing a connection wipes its values.
 
 ### From a spreadsheet
@@ -227,15 +228,18 @@ and this repository is public, so none of it is ever committed**, including in t
   `private.connection_secrets` (migration `0008`). No page or answer gives a stored file back.
   Removing one wipes it.
 - Beside it goes a masked copy (`outline.ts`) that the structure is worked out from. Each cell is
-  judged by its content and the headings and labels around it. Known words (`vocabulary.ts`), names
-  of apps and platforms, and shortened links stay; passwords, keys, logins and anything unclear
-  become numbered markers, the same value always the same marker. When unsure, it hides.
+  judged by the label or heading it belongs to (`labelKind`) and by its shape. Names, IDs, usernames,
+  emails, links and notes stay (founder's decision, 2026-12-25). Passwords, keys, tokens and database
+  addresses become numbered markers that end in the value's last three characters (`tailOf`; one for
+  short values), the same value always the same marker. A lone word that nothing explains is hidden too.
 - After a change to the masking rules, raise `OUTLINE_VERSION` and `POST /api/cron/connections` with
   `CONNECTIONS_WORKER_KEY`: stored sheets are masked again. It answers with counts only.
 - The masked copy is turned into a plan (`schema.ts`, `plan`): which cell is which app's login, link or
   key. It holds cell positions, never values, and lives in the sheet's `plan` column. The same `POST`
-  fills the connections from it on the server. Running a new plan updates what the import made and
-  leaves anything an admin edited or removed.
+  fills the connections from it on the server. An item's `key` names its connection across uploads
+  (`source`, migration `0014`), so keep keys when planning a corrected sheet: the same connections are
+  updated, anything an admin edited or removed is left alone, and with `complete` the imported ones the
+  plan no longer lists are removed.
 - `vault.ts` is the only code that locks or unlocks a value, so an outside vault can replace it.
 - Losing or changing `CONNECTIONS_KEY_SECRET` makes everything stored unreadable.
 - This repo is public: never commit a real sheet, value or outline, in tests or docs either.
