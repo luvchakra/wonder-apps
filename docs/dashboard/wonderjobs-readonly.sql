@@ -355,6 +355,17 @@ GRANT SELECT ON
   wonderapps_dashboard.apply_session_facts
 TO wonderapps_dashboard;
 
+-- The monthly AI limit (one row: month, spend, limit). This view belongs to WonderWorks' own
+-- migrations, not to this script, which only gives back the grant that section 2 took away.
+DO $$
+BEGIN
+  IF to_regclass('wonderapps_dashboard.ai_limit_status') IS NULL THEN
+    RAISE NOTICE 'wonderapps_dashboard.ai_limit_status does not exist yet: skipped';
+  ELSE
+    GRANT SELECT ON wonderapps_dashboard.ai_limit_status TO wonderapps_dashboard;
+  END IF;
+END $$;
+
 -- 5b. Flat tables with no personal data: column-level SELECT on exactly the columns the dashboard
 -- queries read, plus the read policy the role needs because these tables have row-level security
 -- on and the role does not bypass it. A table that does not exist yet (the JobsLake tables come

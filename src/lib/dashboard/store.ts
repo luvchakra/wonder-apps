@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { restRpc } from "@/lib/content/supabase";
 import { dashboardConfig } from "./config";
 import { collectSnapshot } from "./db";
@@ -110,8 +111,11 @@ export async function readStored(): Promise<StoreState> {
   return { state: Object.keys(periods).length ? "ok" : "empty", periods };
 }
 
+/** The same read, once per page: the layout's AI limit alert and the page itself share it. */
+const readStoredOnce = cache(() => readStored());
+
 export async function readPeriod(period: StoredPeriod): Promise<StoredPeriodData & { state: StoreState["state"]; error?: string }> {
-  const s = await readStored();
+  const s = await readStoredOnce();
   return { ...(s.periods[period] ?? emptyPeriod()), state: s.periods[period] ? "ok" : s.state === "ok" ? "empty" : s.state, error: s.error };
 }
 
