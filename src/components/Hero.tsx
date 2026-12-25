@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Gift } from "lucide-react";
 import type { Startup } from "@/content/types";
+import type { SiteCopy } from "@/lib/content/schema";
 import { DevicePair } from "./DevicePair";
+import { FreeUseNotice } from "./FreeUseNotice";
 import { Button } from "./ui";
 import { Logo } from "./Logo";
 import { WordRotator } from "./WordRotator";
@@ -24,7 +26,7 @@ const DWELL = 4800;
 
 export type HeroProduct = Pick<Startup, "slug" | "name" | "category" | "accent" | "screens">;
 
-export function Hero({ products: startups }: { products: HeroProduct[] }) {
+export function Hero({ products: startups, freeUse }: { products: HeroProduct[]; freeUse: SiteCopy["freeUse"] }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -72,6 +74,11 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
           >
             Ideas for a brighter tomorrow
           </motion.p>
+          {freeUse ? (
+            <a href="#free-use" className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium transition-colors hover:bg-white/15">
+              <Gift className="size-4" aria-hidden /> {freeUse.headline}
+            </a>
+          ) : null}
           <h1 id="hero-title" className="display mt-6 text-[clamp(2.75rem,8.5vw,6.75rem)]">
             {["Five startups.", "Five markets.", "Built for the"].map((line, i) => (
               <span key={line} className="block overflow-hidden">
@@ -115,6 +122,9 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
             <Button href="/contact" size="lg" variant="secondary" className="bg-white/10 text-white ring-white/15 hover:bg-white/15">
               Talk to the founder
             </Button>
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease, delay: 0.85 }}>
+            <FreeUseNotice copy={freeUse} className="mt-9" />
           </motion.div>
         </motion.div>
 

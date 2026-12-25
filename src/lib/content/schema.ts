@@ -101,6 +101,8 @@ export const SiteCopySchema = z.object({
   description: text,
   jurisdiction: text,
   lastUpdated: text,
+  /** The free-use notice on the home and product pages. Remove it from the document to take the notice down. */
+  freeUse: z.object({ headline: text, body: text }).optional(),
 });
 
 /** How the tracker presents a product. The numbers themselves come from progress snapshots. */
