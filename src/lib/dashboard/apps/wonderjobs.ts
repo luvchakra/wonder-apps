@@ -389,6 +389,28 @@ SELECT round(100.0 * count(*) FILTER (WHERE EXISTS (SELECT 1 FROM wonderjobs.ai_
 FROM wonderapps_dashboard.accounts a, p
 WHERE a.created_at < p.w_end`,
     },
+    // The monthly AI limit. The view is WonderWorks' own (one row for the current month); the alert
+    // on every dashboard page is src/lib/dashboard/ai-limit.ts.
+    {
+      kind: "stat", id: "ai-month-spent", section: "ai", label: "AI spend this month", format: "usd", snapshot: true, optional: true, good: "neutral",
+      hint: "What the product's own AI has cost since the month began.",
+      sql: `SELECT l.spent_usd::numeric AS value FROM wonderapps_dashboard.ai_limit_status l LIMIT 1`,
+    },
+    {
+      kind: "stat", id: "ai-month-limit", section: "ai", label: "Monthly AI limit", format: "usd", snapshot: true, optional: true, good: "neutral",
+      hint: "The most the product's own AI may cost in a month, set by an admin in the product.",
+      sql: `SELECT l.limit_usd::numeric AS value FROM wonderapps_dashboard.ai_limit_status l LIMIT 1`,
+    },
+    {
+      kind: "stat", id: "ai-month-used", section: "ai", label: "Monthly AI limit used", format: "pct", snapshot: true, optional: true, good: "neutral",
+      hint: "Spend this month as a share of the limit; at least 100% once the product says the limit was reached.",
+      sql: `-- NOTE: the last call may be refused just before the limit, so the product's own "reached" mark counts as 100%.
+SELECT CASE WHEN l.limit_reached_at IS NOT NULL OR l.spent_usd >= l.limit_usd
+            THEN GREATEST(100, COALESCE(100.0 * l.spent_usd / NULLIF(l.limit_usd, 0), 100))
+            -- Rounded down, so 99.6% never reads as the limit.
+            ELSE floor(100.0 * l.spent_usd / NULLIF(l.limit_usd, 0)) END::numeric AS value
+FROM wonderapps_dashboard.ai_limit_status l LIMIT 1`,
+    },
 
     /* -------------------------------------------------------------- health */
     {

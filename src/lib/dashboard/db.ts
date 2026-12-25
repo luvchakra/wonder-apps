@@ -107,7 +107,11 @@ function paramsFor(sql: string, w: Window) {
   return [w.start, w.end, w.prevStart, w.tz].slice(0, Math.min(4, max));
 }
 
-async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricResult> {
+/** undefined_table: the view a product was going to add isn't there yet. */
+export const notThereYet = (def: MetricDef, e: unknown) => def.kind === "stat" && !!def.optional && (e as { code?: string } | null)?.code === "42P01";
+
+/** Null when an optional metric's view doesn't exist yet. */
+async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricResult | null> {
   let client;
   try {
     client = await pool.connect();
@@ -120,6 +124,7 @@ async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricR
     const { rows } = await client.query(def.sql, paramsFor(def.sql, w));
     return shape(def, rows, w);
   } catch (e) {
+    if (notThereYet(def, e)) return null;
     return { id: def.id, kind: "error", message: clean(e instanceof Error ? e.message : "query failed") };
   } finally {
     try {
@@ -148,7 +153,10 @@ async function snapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> {
   const queue = [...app.metrics];
   await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
-      for (let m = queue.shift(); m; m = queue.shift()) results[m.id] = await runMetric(pool, m, w);
+      for (let m = queue.shift(); m; m = queue.shift()) {
+        const r = await runMetric(pool, m, w);
+        if (r) results[m.id] = r;
+      }
     }),
   );
   const failed = Object.values(results).filter((r) => r.kind === "error").length;

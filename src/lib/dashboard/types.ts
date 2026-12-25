@@ -52,6 +52,11 @@ export type StatDef = Base & {
   /** Which direction is good news. Defaults to "up". "neutral" suppresses red/green. */
   good?: "up" | "down" | "neutral";
   snapshot?: boolean;
+  /**
+   * The view or table it reads is the product's to add and may not be there yet. Until it is, the
+   * metric is left out; it neither fails nor alerts. Any other error still counts.
+   */
+  optional?: boolean;
   /** Mark the handful of numbers that lead the app page and the newsletter (max 6 per app). */
   headline?: boolean;
 };

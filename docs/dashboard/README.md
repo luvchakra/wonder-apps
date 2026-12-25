@@ -60,6 +60,12 @@ If the daily run can't store the numbers, or a connected product is unreachable 
 read, the addresses in `DASHBOARD_ALLOWED_EMAILS` get one email that day
 (`src/lib/dashboard/alerts.ts`). Only the morning run emails; the later runs carry `?run=` and stay quiet. A product that was never connected doesn't trigger it.
 
+When WonderWorks reaches its monthly AI limit, every dashboard page opens with an alert
+(`src/lib/dashboard/ai-limit.ts`), as of the last collection. It goes once a collection reads spend below the
+limit again, or when a new month starts. WonderWorks emails its own admins. The numbers come from
+`wonderapps_dashboard.ai_limit_status`, a view WonderWorks adds itself; its metrics are `optional`, so
+until the view exists they are left out rather than failing.
+
 ## Setup (once per product)
 
 1. Open the product's database SQL editor and run `docs/dashboard/<product>-readonly.sql`
