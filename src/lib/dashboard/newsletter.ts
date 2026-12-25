@@ -10,7 +10,7 @@ import { daysIn, windowLabel, zonedDate } from "./window";
 
 export type Cadence = "weekly" | "monthly" | "custom";
 
-export type Newsletter = { subject: string; html: string; text: string; preheader: string; highlights: string[] };
+export type Newsletter = { subject: string; html: string; text: string; highlights: string[] };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
@@ -93,7 +93,6 @@ export function buildNewsletter(opts: {
     roll.newUsers != null
       ? `${formatValue(roll.newUsers, "int")} new signups across the portfolio${newD && newD.dir !== "flat" && newD.pct != null ? `, ${newD.dir === "new" ? "from none" : `${newD.pct > 0 ? "up" : "down"} ${Math.abs(Math.round(newD.pct))}%`} on the previous period` : ""}.`
       : "Here is how the portfolio moved.";
-  const preheader = hl[0] ?? summary;
   const first = hl.find((h) => /\d+%/.test(h));
   const subject = `WonderApps ${kicker.toLowerCase().replace(" briefing", "")} · ${title}${first ? `: ${first.replace(/^[^:]+: /, "").replace(/\.$/, "")}` : ""}`.slice(0, 120);
 
@@ -163,14 +162,14 @@ ${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-h
 </td></tr></table>`
     : "";
 
+  // No pictures from the web and no hidden text: Gmail can hold such an email back behind "show images".
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
 <body style="margin:0;background:#f2f2f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px">
 <tr><td style="background:#0c0c0e;border-radius:18px;padding:26px 24px 24px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td valign="middle"><img src="${origin}/brands/wonderapps/mark.png" width="38" alt="WonderApps" style="display:block;border:0"></td>
+<td valign="middle" style="font-size:17px;font-weight:700;letter-spacing:-.01em;color:#fff">WonderApps</td>
 <td align="right" valign="middle" style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8c8b84">${esc(kicker)}</td></tr></table>
 <div style="font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.025em;color:#fff;margin-top:22px">${esc(title)}</div>
 <div style="font-size:15px;line-height:1.5;color:#c3c2b7;margin-top:10px">${esc(summary)}</div>
@@ -207,5 +206,5 @@ ${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-h
     "",
     `Dashboard: ${origin}/dashboard`,
   ];
-  return { subject, html, text: lines.join("\n"), preheader, highlights: hl };
+  return { subject, html, text: lines.join("\n"), highlights: hl };
 }

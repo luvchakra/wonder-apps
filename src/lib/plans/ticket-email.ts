@@ -125,7 +125,6 @@ ${answers(t, amp)}
 
   const subject = `${opts.edition === "morning" ? "Morning" : "Evening"} tickets, ${on({ day: "numeric", month: "short" })}: ${open.length ? `${urgent} urgent, ${open.length} open` : "none open"}`;
   const body = (amp: boolean) => `<body style="margin:0;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif${amp ? "" : ";-webkit-text-size-adjust:100%"}">
-<div style="display:none;max-height:0;overflow:hidden">${esc(summary)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px"><tr><td>
 <div style="font-size:14px;color:#6e6e73">${esc(date)}</div>
