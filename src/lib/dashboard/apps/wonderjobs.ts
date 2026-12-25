@@ -393,7 +393,7 @@ WHERE a.created_at < p.w_end`,
     // on every dashboard page is src/lib/dashboard/ai-limit.ts.
     {
       kind: "stat", id: "ai-month-spent", section: "ai", label: "AI spend this month", format: "usd", snapshot: true, optional: true, good: "neutral",
-      hint: "What the product's own AI has cost since the month began.",
+      hint: "What the product's own AI has cost since the month began (India time). Portfolio AI writing has its own limit and is not included.",
       sql: `SELECT l.spent_usd::numeric AS value FROM wonderapps_dashboard.ai_limit_status l LIMIT 1`,
     },
     {
@@ -404,11 +404,10 @@ WHERE a.created_at < p.w_end`,
     {
       kind: "stat", id: "ai-month-used", section: "ai", label: "Monthly AI limit used", format: "pct", snapshot: true, optional: true, good: "neutral",
       hint: "Spend this month as a share of the limit; at least 100% once the product says the limit was reached.",
-      sql: `-- NOTE: the last call may be refused just before the limit, so the product's own "reached" mark counts as 100%.
-SELECT CASE WHEN l.limit_reached_at IS NOT NULL OR l.spent_usd >= l.limit_usd
-            THEN GREATEST(100, COALESCE(100.0 * l.spent_usd / NULLIF(l.limit_usd, 0), 100))
-            -- Rounded down, so 99.6% never reads as the limit.
-            ELSE floor(100.0 * l.spent_usd / NULLIF(l.limit_usd, 0)) END::numeric AS value
+      sql: `-- NOTE: only the product's own "reached" mark means 100%: AI can stop just below the limit, and
+-- changing the limit clears the mark. Without it the share stays under 100.
+SELECT CASE WHEN l.limit_reached_at IS NOT NULL THEN GREATEST(100, COALESCE(100.0 * l.spent_usd / NULLIF(l.limit_usd, 0), 100))
+            WHEN l.limit_usd > 0 THEN LEAST(99, floor(100.0 * l.spent_usd / l.limit_usd)) END::numeric AS value
 FROM wonderapps_dashboard.ai_limit_status l LIMIT 1`,
     },
 
