@@ -1,4 +1,4 @@
-import { getStartups } from "@/lib/content/load";
+import { getStartups, publicSlug } from "@/lib/content/load";
 import { apps } from "./registry";
 
 export type DashProduct = { slug: string; name: string; oneLiner: string | null };
@@ -13,7 +13,7 @@ export async function dashProducts(): Promise<DashProduct[]> {
     return null;
   });
   return apps.map((a) => {
-    const s = list?.find((x) => x.slug === a.slug);
+    const s = list?.find((x) => x.slug === publicSlug(a.slug));
     return { slug: a.slug, name: s?.name ?? a.slug, oneLiner: s?.oneLiner ?? null };
   });
 }

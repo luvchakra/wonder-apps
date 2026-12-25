@@ -182,7 +182,7 @@ test.describe("with a session", () => {
       await expect(card.locator("svg[role=img]"), title).toBeVisible();
     }
     // One line per product, each in the legend.
-    for (const name of ["WonderHome", "WonderJobs", "Wonder Creator", "WonderArk", "WonderID"])
+    for (const name of ["WonderHome", "WonderWorks", "Wonder Creator", "WonderArk", "WonderID"])
       await expect(page.locator("section", { has: page.getByRole("heading", { name: "Completion over time" }) }).getByText(name)).toBeVisible();
   });
 

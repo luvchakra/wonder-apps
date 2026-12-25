@@ -44,15 +44,15 @@
       ],
       "solution": [
         {
-          "body": "AI finds and scores customers, plans campaigns and runs the investor pipeline.",
-          "title": "Discovery, Marketing & Funding"
+          "body": "AI finds and scores customers, explains why now and drafts the first message.",
+          "title": "Discovery"
         },
         {
           "body": "Stock, orders, jobs, crews and field work on one record of the truth.",
           "title": "Inventory & Service"
         },
         {
-          "body": "One inbox across WhatsApp and email, tied to the same customer record.",
+          "body": "One shared inbox, tied to the same customer record every module uses.",
           "title": "CRM"
         },
         {
@@ -77,7 +77,7 @@
           "step": "Connect"
         },
         {
-          "body": "Shape writing, carousels, images, video, audio or slides.",
+          "body": "Shape writing, carousels, images, audio, slides or video plans.",
           "step": "Create"
         },
         {
@@ -221,7 +221,7 @@
           "title": "Deterministic by architecture"
         },
         {
-          "body": "Saviynt, SailPoint, Entra, Okta and MCP map into one model without any becoming the architecture.",
+          "body": "Directories, HR systems, applications and AI agents map into one model without any becoming the architecture.",
           "title": "Vendor-neutral model"
         }
       ],
@@ -276,7 +276,7 @@
       ],
       "moat": [
         {
-          "body": "Only sources actually searched are shown, and nothing is ever submitted on a candidate's behalf.",
+          "body": "Every listing names its source, and nothing is submitted unless the candidate turns that on.",
           "title": "Honesty as a feature"
         },
         {
@@ -308,7 +308,7 @@
           "title": "Apply in minutes"
         },
         {
-          "body": "It never submits. The final click is always the candidate's.",
+          "body": "The final click is the candidate's, unless they choose to hand it over.",
           "title": "Stay in control"
         }
       ]
@@ -326,7 +326,7 @@
         {
           "heading": "1. Who we are",
           "paragraphs": [
-            "{{legalName}} operates this website to present the WonderHome, WonderJobs, WonderArk and WonderID products to prospective investors and partners. Each product has its own privacy policy governing its own users; this policy covers only this portfolio site."
+            "{{legalName}} operates this website to present the WonderHome, WonderWorks, WonderArk and WonderID products to prospective investors and partners. Each product has its own privacy policy governing its own users; this policy covers only this portfolio site."
           ]
         },
         {
@@ -450,7 +450,7 @@
         {
           "heading": "3. Linked products",
           "paragraphs": [
-            "When you follow a link to WonderHome, WonderJobs, WonderArk or WonderID, you leave this site and that product's own cookie policy applies."
+            "When you follow a link to WonderHome, WonderWorks, WonderArk or WonderID, you leave this site and that product's own cookie policy applies."
           ]
         },
         {
@@ -498,7 +498,7 @@
         {
           "heading": "5. Do your own diligence",
           "paragraphs": [
-            "Nothing here is legal, tax, accounting or investment advice. Prospective investors should conduct their own diligence and consult their own advisers. The founder will make source code, trackers and live demos available to serious parties on request.",
+            "Nothing here is legal, tax, accounting or investment advice. Prospective investors should conduct their own diligence and consult their own advisers. The founder will make progress trackers and live demos available to serious parties on request.",
             "Questions about this document can be sent through the contact form at {{url}}{{contactPath}}, or by emailing {{contactEmail}}."
           ]
         }
@@ -578,8 +578,8 @@
     "position": 0,
     "data": {
       "tagline": "Ideas for a brighter tomorrow.",
-      "description": "WonderApps is an investor portfolio of five AI-native startups — WonderHome, WonderJobs, Wonder Creator, WonderArk and WonderID. Each has a live product, a cited market case and a downloadable investor deck.",
-      "lastUpdated": "8 October 2026",
+      "description": "WonderApps is an investor portfolio of five AI-native startups — WonderHome, WonderWorks, Wonder Creator, WonderArk and WonderID. Each has a live product, a cited market case and a downloadable investor deck.",
+      "lastUpdated": "25 December 2026",
       "positioning": "Five AI-native startups across five markets. Investor decks, cited market data and live products.",
       "jurisdiction": "India"
     }
@@ -605,8 +605,8 @@
           "title": "Household graph"
         },
         {
-          "body": "A single HomeTalk contract, not a per-assistant bolt-on: linked voice identities carry hashed, scoped OAuth grants that activate as each assistant account is connected, and payments, orders and health changes are never reachable by voice alone.",
-          "title": "Governed multi-channel voice"
+          "body": "One conversation behaves the same by text and by voice, and any channel added later follows the same rules. Payments and orders can never be approved by voice alone.",
+          "title": "Governed voice"
         },
         {
           "body": "Engineering guardrails target under US$2,000/month infrastructure at 10,000 active households and under US$0.75 of background AI per household per month.",
@@ -629,16 +629,16 @@
           "value": "Free · Pro · Max (no card for Free)"
         }
       ],
-      "stage": "Live product · early households onboarding",
+      "stage": "Live product · free during early access",
       "accent": "oklch(0.49 0.09 190)",
       "market": {
         "lede": "Dual-income, multi-generational homes with school-age children, domestic help and dense admin are the norm across India's metros and a fast-growing share of homes worldwide. They already pay for convenience — delivery, tutoring, help — but nobody sells them coordination.",
         "title": "Every family is a household to run.",
         "whyNow": [
           "Assistants that can plan and act — not just answer — became reliable enough to run background loops in 2025–26.",
-          "Household commerce, school portals and calendars all now have programmatic surfaces to observe and act on.",
+          "Families already receive school notices, bills and bookings as messages and photos, which AI can now read reliably.",
           "Consumer trust hinges on consent-first design; WonderHome's governed-tool architecture is built for exactly that.",
-          "Voice assistants (Gemini Live, Alexa) and WhatsApp are wired to the same governed gateway and switch on the moment a household connects one — the scoped, revocable grant a household will actually trust."
+          "Natural voice conversation with AI now works on an ordinary phone, so a busy parent can speak instead of type."
         ],
         "figures": [
           {
@@ -745,27 +745,27 @@
       },
       "roadmap": [
         {
+          "horizon": "Now",
           "items": [
-            "Turn on WhatsApp, Alexa and Gemini voice as each account is connected",
-            "Voice release gates: a real Alexa and Gemini Live end-to-end run",
-            "Activate payments as plans go live"
-          ],
-          "horizon": "Now"
+            "Finish the food, school and events modules",
+            "Final checks on voice conversation"
+          ]
         },
         {
+          "horizon": "Next",
           "items": [
-            "First partners on the developer platform (scoped keys and a sandbox are built)",
-            "Right-to-left layouts on the remaining screens",
-            "Forwarded-email intake once a receiving domain is set up"
-          ],
-          "horizon": "Next"
+            "Switch on payments when paid plans begin",
+            "Reminders on WhatsApp",
+            "Connect outside calendars and forwarded email"
+          ]
         },
         {
+          "horizon": "Later",
           "items": [
-            "Regional expansion beyond India",
-            "More languages from the same catalog"
-          ],
-          "horizon": "Later"
+            "Right-to-left layouts",
+            "More languages, and regions beyond India",
+            "Partners on the developer platform"
+          ]
         }
       ],
       "screens": [
@@ -815,8 +815,8 @@
             "title": "Reads anything, corrects like a person"
           },
           {
-            "body": "A single gateway carries the same household context everywhere. It's live on the web today; WhatsApp, Alexa and Gemini Live are built on the same gateway and switch on as each account is connected — payments and orders are never approved by voice.",
-            "title": "One HomeTalk, every channel"
+            "body": "Type, or talk hands-free and hear the answer, with the same household context either way. Payments and orders are never approved by voice.",
+            "title": "One HomeTalk, by text or voice"
           },
           {
             "body": "Family & profiles, Today, School, Groceries, Meals, Bills, Househelper, Maintenance, Laundry, Pet care, Health & Fitness and Family time — one place, one assistant, text or voice. Every screen, reminder and HomeTalk reply in English, Hindi, Marathi, Spanish, French, German, Arabic or Mandarin, with each record keeping its own currency.",
@@ -837,7 +837,7 @@
         },
         {
           "live": true,
-          "note": "Voice release gates need a real Alexa and Gemini Live run; right-to-left layouts are deferred",
+          "note": "The largest open areas are food, school and events",
           "label": "Modules complete",
           "value": "{rowsDone} of {rows}"
         },
@@ -856,7 +856,7 @@
       "accentSoft": "oklch(0.93 0.03 190)",
       "howItWorks": [
         {
-          "body": "Connected calendars, school portals, email and the family's own words tell WonderHome what is happening.",
+          "body": "The family calendar, school notices, bills, photos and the family's own words tell WonderHome what is happening.",
           "step": "Observe"
         },
         {
@@ -891,7 +891,7 @@
               "The full household: school, commerce, meals, bills, family time",
               "Voice conversation",
               "School and homework intelligence",
-              "Ordering and groceries"
+              "Groceries and shopping lists"
             ],
             "tagline": "Let WonderHome Think",
             "featured": true
@@ -918,29 +918,29 @@
       "ask": "Seeking early-stage investors and distribution partners — universities, bootcamps and career services — who want candidates to have an agent of their own.",
       "url": "https://works.wonderapps.biz/",
       "hero": {
-        "sub": "Tell Wonder what you're looking for, in your own words. It searches real job sources, explains every match, builds your résumé and fills the employer's form — you make the final call, and it never submits on anyone's behalf.",
+        "sub": "Tell Wonder what you're looking for, in your own words. It searches real job sources, explains every match, builds your résumé and fills the employer's form. You make the final call: it submits only if you turn that on.",
         "headline": "Your next opportunity is out there. Wonder finds it."
       },
       "logo": {
-        "dark": "/brands/wonderjobs/wonderjobs-logo-dark.webp",
-        "mark": "/brands/wonderjobs/wonder-mark.webp",
-        "light": "/brands/wonderjobs/wonderjobs-logo-light.webp"
+        "light": "/brands/wonderworks/wonderworks-logo-light.webp",
+        "dark": "/brands/wonderworks/wonderworks-logo-dark.webp",
+        "mark": "/brands/wonderworks/wonderworks-mark.webp"
       },
       "moat": [
         {
-          "body": "Only sources actually searched are shown. Illustrative scenarios are labelled. Wonder never submits on an employer's site — Apply with Wonder fills a form but is structurally unable to click submit. Trust compounds where competitors burn it.",
+          "body": "Every listing names its source. Illustrative scenarios are labelled. Apply with Wonder fills the employer's form and leaves the last click to the candidate, unless they choose to turn submitting on. Trust compounds where competitors burn it.",
           "title": "Honesty as a feature"
         },
         {
-          "body": "Canonical opportunities deduplicated across sources with per-field provenance, a REST/stream/MCP protocol and source-health monitoring — the data layer a single-source competitor would have to rebuild from scratch.",
-          "title": "JobsLake: infrastructure, not a feature"
+          "body": "Opportunities are deduplicated across sources, each with a record of where it came from, and every source is checked for health. A single-source competitor would have to rebuild that from scratch.",
+          "title": "A job-data layer, not a feature"
         },
         {
           "body": "Matching, ranking and quality checks are rule-based and unit-tested; language models only draft prose. Cheap, auditable and consistent.",
           "title": "Deterministic core, generative edge"
         },
         {
-          "body": "Apply with Wonder never holds the account session in the browser helper. It mints a short-lived, read-only, HMAC-signed token that can't reach WonderJobs' own API and expires in 30 minutes.",
+          "body": "The browser helper never holds the account sign-in. It gets a short-lived pass for one application only.",
           "title": "Scoped, ephemeral browser access"
         },
         {
@@ -948,7 +948,7 @@
           "title": "Local-first, sync-second"
         }
       ],
-      "name": "WonderJobs",
+      "name": "WonderWorks",
       "slug": "wonderjobs",
       "facts": [
         {
@@ -957,14 +957,14 @@
         },
         {
           "label": "AI",
-          "value": "Drafts and explains; never submits for you"
+          "value": "Drafts and explains; submits only if you turn it on"
         },
         {
           "label": "Pricing",
-          "value": "Free today · Pro in development"
+          "value": "Free · Pro · Max (Max free until 31 March 2027)"
         }
       ],
-      "stage": "Live product · free plan · public demo",
+      "stage": "Live product · Max free until 31 March 2027",
       "accent": "oklch(0.55 0.23 285)",
       "market": {
         "lede": "Job search is universal, recurring and painful. Incumbent boards monetise employers; the candidate side is under-served by tools that either spam or overreach. Remote-first hiring has widened the field a single person must scan.",
@@ -1080,90 +1080,63 @@
       },
       "roadmap": [
         {
+          "horizon": "Now",
           "items": [
-            "JobsLake production rollout and a real-account verification pass",
-            "Email delivery for follow-ups and thank-you notes",
-            "Google sign-in and a custom email sender"
-          ],
-          "horizon": "Now"
+            "Finish résumé coaching",
+            "List the Apply with Wonder browser helper in the Chrome Web Store"
+          ]
         },
         {
+          "horizon": "Next",
           "items": [
-            "Pro plan billing",
-            "Chrome Web Store listing for Apply with Wonder",
-            "Two-way calendar sync"
-          ],
-          "horizon": "Next"
+            "Two-way calendar sync",
+            "Switch on paid plans"
+          ]
         },
         {
+          "horizon": "Later",
           "items": [
             "Additional regional sources",
-            "Mock-interview AI and deeper coaching",
-            "Platform admin for usage and key rotation"
-          ],
-          "horizon": "Later"
+            "Deeper interview coaching"
+          ]
         }
       ],
       "screens": [
         {
-          "alt": "WonderJobs landing page on desktop: a plain-language search, today's priorities and an application ready for the candidate's final action",
-          "src": "/screenshots/wonderjobs/home-desktop.webp",
+          "src": "/screenshots/wonderworks/home-desktop.webp",
+          "alt": "WonderWorks home page on desktop: your next opportunity is out there, Wonder finds it",
           "kind": "desktop",
-          "caption": "Scroll-linked hero on the product site"
+          "caption": "The product site"
         },
         {
-          "alt": "WonderJobs Find, Decide, Apply, Progress outcome sections on desktop",
-          "src": "/screenshots/wonderjobs/how-it-works-desktop.webp",
-          "kind": "desktop",
-          "caption": "Find · Decide · Apply · Progress — the whole app reorganised around outcomes"
-        },
-        {
-          "alt": "WonderJobs Home dashboard showing what deserves the candidate's attention today",
-          "src": "/screenshots/wonderjobs/app-desktop.webp",
-          "kind": "desktop",
-          "caption": "Home — what deserves your attention today"
-        },
-        {
-          "alt": "WonderJobs jobs list in demo mode with fit labels, filters and why-surfaced reasons",
-          "src": "/screenshots/wonderjobs/jobs-desktop.webp",
-          "kind": "desktop",
-          "caption": "Jobs view — every match explains itself"
-        },
-        {
-          "alt": "WonderJobs Apply with Wonder / browser extension page explaining what it fills and where it works",
-          "src": "/screenshots/wonderjobs/extension-desktop.webp",
-          "kind": "desktop",
-          "caption": "Apply with Wonder — fills the employer's own form, never submits it"
-        },
-        {
-          "alt": "WonderJobs applications dashboard with a needs-attention list and pipeline board",
-          "src": "/screenshots/wonderjobs/applications-desktop.webp",
-          "kind": "desktop",
-          "caption": "Applications — a real pipeline, not a spreadsheet"
-        },
-        {
-          "alt": "WonderJobs Résumé Studio showing eight ATS-friendly templates",
-          "src": "/screenshots/wonderjobs/resume-studio-desktop.webp",
-          "kind": "desktop",
-          "caption": "Résumé Studio — eight ATS-friendly templates, PDF or Word"
-        },
-        {
-          "alt": "WonderJobs landing on a phone",
-          "src": "/screenshots/wonderjobs/home-mobile.webp",
+          "src": "/screenshots/wonderworks/home-mobile.webp",
+          "alt": "WonderWorks home page on a phone",
           "kind": "mobile",
-          "caption": "Installable PWA"
+          "caption": "The same, on a phone"
         },
         {
-          "alt": "WonderJobs insights view in demo mode",
-          "src": "/screenshots/wonderjobs/insights-desktop.webp",
+          "src": "/screenshots/wonderworks/kinds-desktop.webp",
+          "alt": "WonderWorks features page: what you can do for jobs, internships, teaching and co-founders",
           "kind": "desktop",
-          "caption": "Insights derived from real runs and applications"
+          "caption": "More than jobs: one way to search and track every kind"
+        },
+        {
+          "src": "/screenshots/wonderworks/control-desktop.webp",
+          "alt": "WonderWorks control page: choose how much Wonder handles, with each action marked as on its own or asks you first",
+          "kind": "desktop",
+          "caption": "You choose how much Wonder handles"
+        },
+        {
+          "src": "/screenshots/wonderworks/extension-desktop.webp",
+          "alt": "WonderWorks browser helper page explaining what it fills in on an application form",
+          "kind": "desktop",
+          "caption": "Apply with Wonder fills the employer's own form and leaves the last click to you"
         }
       ],
       "tagline": "Find. Grow. Belong.",
-      "audience": "Job seekers, career switchers, students and senior professionals",
-      "category": "Consumer · Career AI agent",
-      "oneLiner": "An AI career agent that searches real job sources, explains every match, prepares every application — and leaves the decisions to the candidate.",
+      "audience": "Job seekers, students, teachers, career switchers and senior professionals",
+      "category": "Consumer · Jobs and opportunities",
+      "oneLiner": "One place to look for work, learning and opportunities. It searches real sources, explains how each job fits, prepares every application and leaves the decisions to the candidate.",
       "solution": {
         "lede": "The whole product is organised around outcomes, not screens: a plain-language search that shows what it read before running, cards that explain why a job surfaced and what to weigh, an Application Pack built only from materials that actually exist, and a progress view built from real applications — never a staged step.",
         "title": "Find, decide, apply, progress — with the candidate in control.",
@@ -1173,34 +1146,38 @@
             "title": "Career DNA, scored honestly"
           },
           {
-            "body": "A platform layer behind the search — canonical opportunities deduplicated across sources with per-field provenance, a REST/stream/MCP protocol, and an admin console with source health. 'Where this job was found' is always one click away.",
-            "title": "JobsLake: a job-data layer, not a scraper"
+            "body": "One search covers employers' own career sites, job boards and remote feeds, with duplicates removed. 'Where this job was found' is always one click away.",
+            "title": "A job-data layer, not a scraper"
           },
           {
-            "body": "Fills the employer's own Greenhouse, Lever, Ashby or generic form through the candidate's browser — AI drafts, a guided mode, a downloadable pack — and stops for whatever only the candidate should answer. Structurally unable to submit; the candidate always does.",
-            "title": "Apply with Wonder, never on your behalf"
+            "body": "Fills the employer's own form on the candidate's computer, with AI drafts, a guided mode or a downloadable pack, and stops for whatever only the candidate should answer. The candidate submits, unless they turn on submitting for them. That setting starts switched off.",
+            "title": "Apply with Wonder, with you in control"
           },
           {
             "body": "Eight ATS-friendly templates rendered from one structured Career Profile, each a real PDF or Word download, plus a job-specific version generated straight from the Application Pack.",
             "title": "Résumé Studio"
           },
           {
-            "body": "Use WonderJobs AI by default, or bring your own AI key. Keys are encrypted and never shown again.",
+            "body": "Use the built-in AI by default, or bring your own AI key. Keys are encrypted and never shown again.",
             "title": "Your AI, your keys"
+          },
+          {
+            "title": "More than jobs",
+            "body": "The same search and tracking also cover internships, teaching jobs, scholarships and student projects, events, co-founders, local services and handmade or second-hand items. Skill Up adds free courses."
           }
         ]
       },
       "traction": [
         {
-          "live": true,
-          "note": "The rest are partial, with operator steps or provider config outstanding",
-          "label": "Epics complete",
-          "value": "{rowsDone} / {rows}"
+          "label": "Jobs stories complete",
+          "value": "{done} / {total}",
+          "note": "{pct}% of the original jobs plan; {partial} partly done and {notStarted} not started. Newer areas are not in this count",
+          "live": true
         },
         {
-          "note": "Including end-to-end runs against mock Greenhouse, Lever, Ashby and generic application forms",
-          "label": "Apply with Wonder",
-          "value": "95 tests"
+          "label": "Kinds of opportunity",
+          "value": "9",
+          "note": "Jobs, internships, teaching, scholarships and projects, co-founders, services, counsellors, events, and buying and selling"
         },
         {
           "note": "PDF and Word downloads from one structured Career Profile, covered by automated tests",
@@ -1208,16 +1185,16 @@
           "value": "8 ATS templates"
         },
         {
-          "note": "Greenhouse/Lever/Ashby boards across 20+ companies plus six aggregators, now behind JobsLake",
-          "label": "Live job sources",
-          "value": "7 families"
+          "label": "Price today",
+          "value": "Free",
+          "note": "The Max plan is free for everyone until 31 March 2027, with no card needed"
         }
       ],
-      "geography": "Global remote-first sources plus India via Adzuna",
+      "geography": "India and worldwide",
       "accentSoft": "oklch(0.94 0.04 285)",
       "howItWorks": [
         {
-          "body": "One natural-language search, prefilled from the candidate's own goal. WonderJobs shows what it read and where from before it runs, against real sources through JobsLake.",
+          "body": "One natural-language search, prefilled from the candidate's own goal. WonderWorks shows what it read before it runs, then searches real sources and names each one.",
           "step": "Find"
         },
         {
@@ -1225,7 +1202,7 @@
           "step": "Decide"
         },
         {
-          "body": "An Application Pack opens only once real materials exist — tailored résumé, cover letter and screening answers, each labelled AI draft or the candidate's edit. Apply with Wonder fills the employer's form; the final action is always the candidate's.",
+          "body": "An Application Pack opens only once real materials exist: tailored résumé, cover letter and screening answers, each labelled AI draft or the candidate's edit. Apply with Wonder fills the employer's form; the candidate decides when it goes.",
           "step": "Apply"
         },
         {
@@ -1234,14 +1211,14 @@
         }
       ],
       "businessModel": {
-        "lede": "The free plan is real and the demo runs without an account. Pro is the natural upgrade for scheduled runs, deeper coaching and higher limits; billing is designed but not yet connected, so today 'Upgrade' records interest. BYOK means heavy users can bring their own inference cost.",
+        "lede": "Three plans: Free, Pro and Max. Max is free for everyone until 31 March 2027, with no card needed. Bringing your own AI key means heavy users can cover their own AI cost.",
         "plans": [
           {
             "name": "Free",
             "bullets": [
               "Real sources, explainable matching",
               "Application materials and tracker",
-              "WonderJobs AI or bring your own key",
+              "Built-in AI, or bring your own key",
               "Installable on any device"
             ],
             "tagline": "Search and prepare"
@@ -1249,16 +1226,24 @@
           {
             "name": "Pro",
             "bullets": [
-              "Scheduled runs with a server-side scheduler",
-              "Deeper résumé coaching and mock interviews",
-              "Higher usage limits",
-              "Priority sources as they land"
+              "Scheduled searches",
+              "Résumé help and mock interviews",
+              "Higher usage limits"
             ],
-            "tagline": "In development",
+            "tagline": "For an active search",
             "featured": true
+          },
+          {
+            "name": "Max",
+            "tagline": "Free until 31 March 2027",
+            "bullets": [
+              "Everything in Pro",
+              "The highest usage limits",
+              "No card needed"
+            ]
           }
         ],
-        "title": "Free to search. Pro for depth and automation."
+        "title": "Free to start. Paid plans to follow."
       }
     }
   },
@@ -1424,27 +1409,26 @@
       },
       "roadmap": [
         {
+          "horizon": "Now",
           "items": [
-            "Connect and verify AI, live voice/video and payment providers in production",
-            "Finish the UI redesign canvas across the remaining screens",
-            "Complete CreatorPublish's remaining phases"
-          ],
-          "horizon": "Now"
+            "Confirm scripts from trends, and sending books to Kindle, on the live product",
+            "Finish the remaining gaps in publishing and licence requests"
+          ]
         },
         {
+          "horizon": "Next",
           "items": [
-            "Open the licence marketplace (built, behind a flag)",
-            "Brand partnerships on the campaign foundation",
-            "Publication analytics from connected destinations"
-          ],
-          "horizon": "Next"
+            "Choose the first paid plan with creators",
+            "Open the licence marketplace (built, not switched on)"
+          ]
         },
         {
+          "horizon": "Later",
           "items": [
-            "Revenue splits for collaborations",
-            "More creator business tools on the income ledger"
-          ],
-          "horizon": "Later"
+            "Posting to social accounts",
+            "Custom web addresses for Creator Pages",
+            "Revenue splits for collaborations"
+          ]
         }
       ],
       "screens": [
@@ -1494,7 +1478,7 @@
       "tagline": "Everything begins with a little wonder.",
       "audience": "Independent writers, photographers, filmmakers, musicians and designers, from hobbyists to working professionals",
       "category": "Consumer · Creator tools",
-      "oneLiner": "An AI-native creative studio where artists and creators keep their thoughts, photos and voice notes, see how they connect, and shape them into writing, carousels, images, video, audio and presentations — with every version, source and right kept on record.",
+      "oneLiner": "An AI-native creative studio where artists and creators keep their thoughts, photos and voice notes, see how they connect, and shape them into writing, carousels, images, audio, presentations and video plans, with every version, source and right kept on record.",
       "solution": {
         "lede": "Wonder Creator keeps everything a creator brings in, connects it, and helps shape it — with the creator in control of every consequential step.",
         "title": "A personal creative universe, with a studio inside.",
@@ -1508,7 +1492,7 @@
             "title": "CreativeMind suggests, never decides"
           },
           {
-            "body": "A canvas for writing, carousels, images, video, audio and presentations. Versions are immutable and can be compared or restored, and a lineage graph shows what was made from what.",
+            "body": "A canvas for writing, carousels, images, audio, presentations and video plans. Versions are immutable and can be compared or restored, and a lineage graph shows what was made from what.",
             "title": "CreativeStudio, every version kept"
           },
           {
@@ -1529,9 +1513,9 @@
           "value": "{done} / {total}"
         },
         {
-          "note": "Identity, material, CreatorSend, CreatorTalk, CreatorBrain, Studio, versions, lineage, rights, Huddles and more; one partial",
+          "note": "Two are partly done: browsing very large libraries, and one gap in sending material in",
           "label": "P0 capabilities",
-          "value": "24 built"
+          "value": "22 of 24 done"
         },
         {
           "note": "Authorisation and data-isolation tests against a real database, plus browser flows at desktop and 360px",
@@ -1539,7 +1523,7 @@
           "value": "306 tests"
         },
         {
-          "note": "AI, live voice/video and payments switch on when their providers are connected; the product says 'not connected' until then",
+          "note": "Free to use. Licence payments between creators are built and not switched on yet",
           "label": "Product",
           "value": "Live, sign-up open"
         }
@@ -1573,7 +1557,7 @@
         }
       ],
       "businessModel": {
-        "lede": "No paid plan is published yet. The product is free to start and already contains the machinery a creator business needs: usage allowances per generation tier, bring-your-own AI key, a licensing marketplace built behind a flag, and licence-fee collection that switches on when payments go live. Revenue terms will be finalised with the first creators.",
+        "lede": "No paid plan is published yet. The product is free to start and already contains the machinery a creator business needs: usage allowances, bring-your-own AI key, a licence marketplace and licence-fee collection, both built and not switched on yet. Revenue terms will be finalised with the first creators.",
         "plans": [
           {
             "name": "Creators",
@@ -1592,9 +1576,9 @@
               "Licences with terms, territory and dates",
               "Licence fees in INR and international currencies",
               "A creator-side income ledger",
-              "A licence marketplace, built behind a flag"
+              "A licence marketplace, not switched on yet"
             ],
-            "tagline": "Built, provider-gated"
+            "tagline": "Built, not switched on yet"
           }
         ],
         "title": "Free to start. Creator income built in."
@@ -1609,7 +1593,7 @@
       "ask": "Seeking design customers in field service and distribution, and investors who understand vertical SaaS in India's GST-native SMB market.",
       "url": "https://ark.wonderapps.biz/",
       "hero": {
-        "sub": "WonderArk replaces the pile of disconnected apps a growing business ends up with — discovery, marketing, fundraising, inventory, field service, a shared inbox and accounting with GST — with one portal where every module already knows your customers, your items and your team.",
+        "sub": "WonderArk replaces the pile of disconnected apps a growing business ends up with — customer discovery, inventory, field service, a shared inbox and accounting with GST — with one portal where every module already knows your customers, your items and your team.",
         "headline": "One login. Every part of your business. Zero duplicate data."
       },
       "moat": [
@@ -1639,10 +1623,10 @@
         },
         {
           "label": "Pricing",
-          "value": "Free · Pro (per module) · Max (bundle)"
+          "value": "Free · Pro · Max (every module free to turn on for now)"
         }
       ],
-      "stage": "Live platform · five modules, paid plans in readiness review",
+      "stage": "Live platform · five modules, free to turn on for now",
       "accent": "oklch(0.605 0.217 257)",
       "market": {
         "lede": "Businesses with a warehouse, a field crew, a sales pipeline and a tax identity — trades, distributors, installers, service companies — are too complex for a single-purpose app and too small for an enterprise suite. India's GST regime makes structured, compliant data non-optional.",
@@ -1758,27 +1742,25 @@
       },
       "roadmap": [
         {
+          "horizon": "Now",
           "items": [
-            "Billing production-readiness review, then self-serve paid plans",
-            "Global tax: VAT/GST for UAE, Saudi Arabia, Australia, NZ and Southeast Asia",
-            "Platform administration portal (26 stories left)"
-          ],
-          "horizon": "Now"
+            "Put the first businesses on real invoices",
+            "Open online payment for paid plans"
+          ]
         },
         {
+          "horizon": "Next",
           "items": [
-            "E-invoice and e-way bill transaction lists and their exports",
-            "Finish the offering-centric Discovery upgrade (6 stories left)",
-            "CRM channel connectors (WhatsApp, email)"
-          ],
-          "horizon": "Next"
+            "WhatsApp and social messages in the shared inbox",
+            "E-invoices and e-way bills"
+          ]
         },
         {
+          "horizon": "Later",
           "items": [
-            "Public API and partner integrations",
-            "Independent deployability per module as scale demands"
-          ],
-          "horizon": "Later"
+            "Tax rules for countries beyond India",
+            "Public API and partner integrations"
+          ]
         }
       ],
       "screens": [
@@ -1795,10 +1777,10 @@
           "caption": "Responsive across devices"
         },
         {
-          "alt": "WonderArk Discovery module: scored prospects per offering, with Marketing and Funding alongside",
-          "src": "/screenshots/wonderark/modules-desktop.webp",
+          "alt": "WonderArk Discovery module: scored prospects per offering",
+          "src": "/screenshots/wonderark/discovery-desktop.webp",
           "kind": "desktop",
-          "caption": "Discovery now finds customers, markets to them and funds the growth"
+          "caption": "Discovery finds customers and explains why each is worth a conversation"
         },
         {
           "alt": "WonderArk how-it-works: create the business once, license modules independently, data connects automatically",
@@ -1810,25 +1792,25 @@
       "tagline": "Business in one place.",
       "audience": "Growing businesses outgrowing spreadsheets and a pile of disconnected apps",
       "category": "B2B · SMB operating platform",
-      "oneLiner": "One login and one data model for a growing business: customer discovery, marketing, fundraising, inventory, field service, a shared inbox and accounting with GST — licensed module by module, never duplicating a customer, an item or an invoice.",
+      "oneLiner": "One login and one data model for a growing business: customer discovery, inventory, field service, a shared inbox and accounting with GST, licensed module by module, never duplicating a customer, an item or an invoice.",
       "solution": {
         "lede": "A strictly bounded modular platform: a shared core schema owns every cross-module noun — parties, items, documents, payments, messages — and each module owns only what is genuinely its own.",
         "title": "One portal. One account. Five modules. One truth.",
         "pillars": [
           {
-            "body": "Per business offering, AI builds the ideal customer profile, finds and scores real accounts and explains why now. Marketing (strategy, campaigns, AI content, SEO, analytics) and Funding (investor pipeline, readiness, data room, diligence) sit on the same data. AI researches; humans approve every outreach.",
-            "title": "Discovery, Marketing & Funding"
+            "body": "Per business offering, AI builds the ideal customer profile, finds and scores real accounts and explains why now. It drafts first emails and follow-ups, or a sign-up page with posts to share. AI-written messages wait for a person, unless the business turns on automatic sending.",
+            "title": "Discovery"
           },
           {
             "body": "Multi-warehouse stock, purchase and sales orders, returns; opportunity-to-job pipeline, crew dispatch calendar, mobile field work with time, notes and signatures, and job invoicing that consumes stock.",
             "title": "Inventory & Service"
           },
           {
-            "body": "A unified inbox across WhatsApp, email and more, routing rules, lead lifecycle and a follow-up queue — tied to the same customer record every other module uses.",
+            "body": "A shared inbox, routing rules, lead lifecycle and a follow-up queue, tied to the same customer record every other module uses.",
             "title": "CRM"
           },
           {
-            "body": "Automatic posting from sales and purchases, statements with drill-down to the source document, cash flow, bank rules and reporting dimensions — and GST returns computed from actual sales data rather than re-entered.",
+            "body": "Automatic posting from sales and purchases, statements with drill-down to the source document, cash flow and bank rules. GST return figures come from actual sales data, ready to file.",
             "title": "Finance & GST"
           },
           {
@@ -1845,7 +1827,7 @@
           "value": "{done} / {total}"
         },
         {
-          "note": "Discovery (with Marketing and Funding), Inventory, Service, CRM, Finance — independently licensable",
+          "note": "Discovery, Inventory, Service, CRM, Finance — independently licensable",
           "label": "Modules",
           "value": "5 on one schema"
         },
@@ -1881,7 +1863,7 @@
         }
       ],
       "businessModel": {
-        "lede": "Published pricing in Indian Rupees: Free, Pro at ₹2,999/month and Max at ₹9,999/month, plus AI credit packs (₹1,000 for 500 runs up to ₹6,000 for 4,000) or bring-your-own-key. Billing is built and in its production-readiness review, so Pro and Max are sold by conversation today. Licensing is enforced at every layer, so an unlicensed module is genuinely off, not merely hidden.",
+        "lede": "Published pricing in Indian Rupees: Free, Pro at ₹2,999/month and Max at ₹9,999/month, plus AI credit packs (₹1,000 for 500 runs up to ₹6,000 for 4,000) or bring-your-own-key. Billing is built but online payment is not open yet, so every module is free to turn on for now. Licensing is enforced at every layer, so an unlicensed module is genuinely off, not merely hidden.",
         "plans": [
           {
             "name": "Free",
@@ -1921,7 +1903,7 @@
     "slug": "wonderid",
     "position": 4,
     "data": {
-      "ask": "Seeking two to three enterprise design partners with agents in production or an identity estate to consolidate, and investors focused on security and identity infrastructure.",
+      "ask": "Not raising or selling yet. The product is live, and its progress is on the tracker.",
       "url": "https://id.wonderapps.biz/",
       "hero": {
         "sub": "People, service accounts and AI agents all hold real access to real systems. WonderID makes each one a governed identity — starting with AI agents, where it compares what an agent SHOULD do, CAN do and DID, and raises an evidence-backed finding the moment they disagree. Read-only to start; your IAM stays the system of record.",
@@ -1942,7 +1924,7 @@
           "title": "Deterministic by architecture"
         },
         {
-          "body": "Saviynt, SailPoint, Entra, Okta, custom IAM and MCP map into one model without any becoming the internal architecture.",
+          "body": "Directories, HR systems, applications and AI agent runtimes map into one model without any becoming the internal architecture.",
           "title": "Vendor-neutral canonical model"
         },
         {
@@ -1963,7 +1945,7 @@
         },
         {
           "label": "Pricing",
-          "value": "Pilot · Enterprise (packaging with design partners)"
+          "value": "Free · Pro · Max · Enterprise"
         }
       ],
       "stage": "Live multi-tenant platform · formerly WonderAgent",
@@ -2082,28 +2064,28 @@
       },
       "roadmap": [
         {
+          "horizon": "Now",
           "items": [
-            "Business and IT roles, preventive SoD and delegations",
-            "Provisioning and deprovisioning pipeline",
-            "Access ledger, imported-access classification and Rogue Access management"
-          ],
-          "horizon": "Now"
+            "Finish checks that stop risky combinations of access",
+            "Company single sign-on, proven with a first organisation",
+            "More connectors that can change access, not only read it"
+          ]
         },
         {
+          "horizon": "Next",
           "items": [
-            "Certification campaigns for every identity type",
-            "Passkey (WebAuthn) sign-in and step-up",
-            "WonderID Home and a My Access self-service portal"
-          ],
-          "horizon": "Next"
+            "Passkey sign-in",
+            "My Access self-service portal",
+            "More configuration without code"
+          ]
         },
         {
+          "horizon": "Later",
           "items": [
-            "Configuration Studio and a workflow designer",
-            "An advisory-only WonderID AI assistant",
-            "Partner and MSSP editions"
-          ],
-          "horizon": "Later"
+            "Workflow designer",
+            "Insights and identity graph views",
+            "An advisory-only AI assistant"
+          ]
         }
       ],
       "screens": [
@@ -2149,7 +2131,7 @@
       "category": "Enterprise · Identity governance & security",
       "oneLiner": "Vendor-neutral identity governance for everything that holds access — people, service accounts, applications and AI agents — starting with the identity nobody governs yet: the AI agent.",
       "solution": {
-        "lede": "Agent governance stays at its core; the same deterministic engine now extends to a unified identity directory, application onboarding and self-service access — across the IAM platforms a customer already runs (Saviynt, Okta, Entra, custom IAM and MCP runtimes map into one canonical model).",
+        "lede": "Agent governance stays at its core; the same deterministic engine now covers a unified identity directory, application onboarding, self-service access, roles and certification, working alongside the identity and HR systems a customer already runs.",
         "title": "SHOULD. CAN. DID. — then every identity around it.",
         "pillars": [
           {
@@ -2165,11 +2147,11 @@
             "title": "Applications, onboarded properly"
           },
           {
-            "body": "A request catalog with per-item policies, multi-stage approval chains that forbid self-approval, and access packages that work the same for people and agents.",
+            "body": "A request catalog with per-item policies, multi-stage approval chains that forbid self-approval, time-limited access, business and IT roles, delegations, and access packages that work the same for people and agents.",
             "title": "Self-service access, real approvals"
           },
           {
-            "body": "Deterministic scoring — never an LLM guess — for excessive access, unauthorised actions, sensitive-data violations and behavioural deviation. Certification campaigns produce auditor-ready evidence packs.",
+            "body": "Deterministic scoring — never an LLM guess — for excessive access, unauthorised actions, sensitive-data violations and behavioural deviation. Certification campaigns cover every identity type and produce auditor-ready evidence packs.",
             "title": "Risk, certification & evidence"
           }
         ]
@@ -2177,19 +2159,19 @@
       "traction": [
         {
           "live": true,
-          "note": "{pct}% across {rows} modules; the tracker grew by 74 stories when WonderID's identity roadmap was adopted",
+          "note": "{pct}% across {rows} modules; {partial} more are partly done",
           "label": "Stories complete",
           "value": "{done} / {total}"
         },
         {
-          "note": "Identity directory, reconciliation, application onboarding, account inventory, requests, approvals and access packages shipped; 4 more partial",
-          "label": "WonderID roadmap",
-          "value": "14 of 36 done"
+          "label": "Added since October",
+          "value": "Roles & delegations",
+          "note": "Also certification for every identity type, a record of where each access came from, and removing access through connected systems"
         },
         {
-          "note": "Customer pages plus the vendor platform-admin console",
-          "label": "Screens",
-          "value": "78 + 8"
+          "label": "Pricing",
+          "value": "Free to start",
+          "note": "Pro and Max are priced on the product site; Enterprise is by conversation"
         }
       ],
       "geography": "Global enterprise",
@@ -2213,30 +2195,47 @@
         }
       ],
       "businessModel": {
-        "lede": "Multi-tenant from day one with a separate vendor-only platform-admin boundary for tenants, subscriptions, feature flags, usage and health. Deployment-ready today; commercial packaging follows the first design customers.",
+        "lede": "Every plan has the whole product. Plans differ only in how many people, agents and integrations are governed, and how long audit history is kept. Pro is $499 and Max $1,499 a month; Enterprise is priced per organisation. Online payment is not open yet.",
         "plans": [
           {
-            "name": "Pilot",
+            "name": "Free",
+            "tagline": "A small team and its first agents",
             "bullets": [
-              "Connect one IAM and one runtime source",
-              "Discover and register agents",
-              "First risk findings and a certification round"
-            ],
-            "tagline": "Read-only proof"
+              "3 users and 5 AI agents",
+              "1 integration",
+              "1 year of audit history"
+            ]
+          },
+          {
+            "name": "Pro",
+            "tagline": "$499 / month",
+            "featured": true,
+            "bullets": [
+              "25 users and 50 AI agents",
+              "5 integrations",
+              "1 year of audit history"
+            ]
+          },
+          {
+            "name": "Max",
+            "tagline": "$1,499 / month",
+            "bullets": [
+              "100 users and 250 AI agents",
+              "20 integrations",
+              "3 years of audit history"
+            ]
           },
           {
             "name": "Enterprise",
+            "tagline": "Priced per organisation",
             "bullets": [
-              "Unlimited identities and integrations",
-              "Identity directory, application onboarding and self-service access",
-              "SSO/MFA, scoped roles and permissions",
-              "Certification, evidence packs and human-confirmed remediation"
-            ],
-            "tagline": "Governance in production",
-            "featured": true
+              "Limits sized to the organisation",
+              "7 years of audit history",
+              "Annual contract and invoicing"
+            ]
           }
         ],
-        "title": "Enterprise SaaS, priced per tenant."
+        "title": "Published plans, from free to enterprise."
       }
     }
   },
@@ -2247,20 +2246,20 @@
     "data": {
       "name": "WonderHome",
       "notes": {
-        "14": "Grew from 14 to 19 stories this cycle: WhatsApp intake, and whole-document reading with a review/apply/receipt flow",
-        "18": "Scoped, expiring partner keys and a write-nothing sandbox shipped this cycle",
-        "20": "Billing, refunds and nightly reconciliation code-complete; payments stay off until they are switched on",
-        "22": "Every screen in 8 languages (Mandarin added) and per-record currencies; right-to-left layouts deferred by the owner",
-        "23": "Notification center, snooze, escalation, smart batching and behaviour-learned timing all shipped this cycle",
-        "04": "Voice release gates are built; a real Alexa and Gemini Live end-to-end run needs the owner"
+        "04": "Voice conversation works in the app; its final release checks are still open",
+        "08": "School connections and the children’s trivia game are in progress",
+        "20": "Billing and refunds are built; payments stay off until paid plans begin",
+        "22": "Every screen in 8 languages; right-to-left layouts deferred",
+        "25": "The newest module, with the most stories left",
+        "26": "Invitations and events, partly built"
       },
-      "stage": "Live product · early households onboarding",
+      "stage": "Live product · free during early access",
       "accent": "oklch(0.49 0.09 190)",
       "rowLabel": "Backlog module",
       "sourceUrl": "https://github.com/luvchakra/wonder-home/blob/main/docs/PROGRESS.md",
       "methodology": "Stories grouped by module, tagged P0/P1/P2 at design time. A module's remaining stories are a mix of not-started and in-progress work not split out in the source tracker, so they're counted together here as “remaining.” A story the owner deferred counts as set aside.",
       "sourceLabel": "docs/PROGRESS.md (generated)",
-      "currentFocus": "Every module but one is complete — 04-017 voice release gates are built and wait on a real Alexa and Gemini Live run by the owner; 22-008 right-to-left layouts deferred by the owner"
+      "currentFocus": "Food, school and events hold most of the open stories; voice checks continue; right-to-left layouts are deferred"
     }
   },
   {
@@ -2268,19 +2267,18 @@
     "slug": "wonderjobs",
     "position": 1,
     "data": {
-      "name": "WonderJobs",
+      "name": "WonderWorks",
       "notes": {
-        "2": "Google sign-in needs provider config; custom SMTP recommended",
-        "8": "Scheduled-run cadence capped by the hosting plan",
-        "13": "Resume Studio and Interview Prep are early versions"
+        "8": "How often scheduled searches run is still limited",
+        "13": "Résumé coaching is partly done; two-way calendar sync is not started"
       },
-      "stage": "Live product · free plan · public demo",
+      "stage": "Live product · Max free until 31 March 2027",
       "accent": "oklch(0.55 0.23 285)",
       "rowLabel": "Epic",
       "sourceUrl": "https://github.com/luvchakra/wonder-jobs/blob/main/docs/PROGRESS.md",
-      "methodology": "Every story in the original requirements spec, tracked epic by epic. Later work, such as Skill Up and Network, is not in this count. “Partial” means shipped but intentionally incomplete (e.g. an early version); items not started are listed by name in the source doc.",
+      "methodology": "Every story in the original jobs plan, tracked epic by epic. The open items were rechecked on 24 December 2026; stories already marked done were not. Later work, such as Skill Up and the other kinds of opportunity, is not in this count. “Partial” means shipped but intentionally incomplete.",
       "sourceLabel": "docs/PROGRESS.md",
-      "currentFocus": "Epic 13 — secondary product areas (Resume Studio, Interview Prep going deeper)"
+      "currentFocus": "Résumé coaching, two-way calendar sync and more reliable scheduled searches"
     }
   },
   {
@@ -2290,7 +2288,7 @@
     "data": {
       "name": "Wonder Creator",
       "notes": {
-        "01": "AI and live voice/video are built and need provider keys to be live; the product says 'not connected' otherwise"
+        "01": "Two capabilities are partly done: browsing very large libraries, and one gap in sending material in"
       },
       "stage": "Live product · sign-up open",
       "accent": "oklch(0.6 0.21 350)",
@@ -2298,7 +2296,7 @@
       "sourceUrl": "https://github.com/luvchakra/wonder-creator/blob/main/docs/progress.md",
       "methodology": "Wonder Creator keeps one running delivery log rather than a numbered backlog: each dated deliverable is a row with a status, grouped by workstream. Every row is counted once; a row marked partial or in progress is counted as partial. Rows differ in size (one is a whole phase, another a single screen), so this is a tally of tracked deliverables, not of equally sized stories.",
       "sourceLabel": "docs/progress.md",
-      "currentFocus": "Creative Room parts, Creation pages and the UI redesign canvas; AI and live voice/video switch on with provider keys"
+      "currentFocus": "Closing the last gaps in the material library, publishing and licence requests"
     }
   },
   {
@@ -2308,22 +2306,22 @@
     "data": {
       "name": "WonderArk",
       "notes": {
-        "11": "India GST is done; VAT/GST for UAE, Saudi Arabia, Australia, NZ and Southeast Asia is the remaining scope",
-        "12": "Marketing strategy, campaigns, AI content, SEO and analytics; an investor pipeline, readiness, data room and diligence",
-        "13": "Every module exports; e-invoice/e-way bill export waits for those transaction lists to exist",
-        "14": "Checkout, licence provisioning and billing UI built; production-readiness review remains",
-        "15": "Business-scoped roles, invitations and licence × permission enforcement",
-        "04": "Finance now posts automatically, with statements and drill-down, cash flow, bank rules and reporting dimensions; AI bank-line categorisation deliberately deferred",
+        "04": "Finance posts automatically, with statements and drill-down, cash flow and bank rules",
         "08": "Fully superseded by backlog 10 (offering-centric); no story here is abandoned work",
-        "09": "AI feature kill switch, configuration history and least-privilege controls now cited in code"
+        "10": "One story left to confirm",
+        "11": "India GST is done; tax for other countries is deferred until WonderArk targets those markets",
+        "12": "Built, but not part of the launch product",
+        "13": "Every module exports; e-invoice and e-way bill export waits for those lists to exist",
+        "14": "Billing is built; online payment is not open yet",
+        "15": "Business-scoped roles, invitations and licence × permission enforcement"
       },
-      "stage": "Live platform · five modules, paid plans in readiness review",
+      "stage": "Live platform · five modules, free to turn on for now",
       "accent": "oklch(0.605 0.217 257)",
       "rowLabel": "Backlog",
       "sourceUrl": "https://github.com/luvchakra/founder-collab/blob/main/docs/PROGRESS-TRACKER.md",
       "methodology": "Generated from the repository itself: a story counts as done only when its id is cited by the code, migration or test that implements it. “Set aside” stories were deliberately deferred or superseded by later work, not abandoned — the whole 30-story “opportunity intelligence” backlog was superseded by the “offering-centric” backlog that followed it. Stories the tracker marks unverified (written about, but not cited by code) are counted as remaining.",
       "sourceLabel": "docs/PROGRESS-TRACKER.md (generated)",
-      "currentFocus": "Billing production-readiness review (the last billing story), then global tax (VAT/GST beyond India) and the platform administration portal"
+      "currentFocus": "Putting the first businesses on real invoices, then opening online payment"
     }
   },
   {
@@ -2333,23 +2331,21 @@
     "data": {
       "name": "WonderID",
       "notes": {
-        "10": "Workflow designer and identity insights not started",
-        "01": "Scoped WonderID permissioning shipped; SAML SSO waits on a paid hosting plan; passkeys and permission simulation not started",
-        "02": "Unified identity model and relationships shipped; directory and joiner/mover/leaver partial",
-        "03": "Identity reconciliation, app discovery and AI onboarding proposals shipped; provisioning pipeline not started",
-        "04": "Application onboarding, account inventory, request catalog, approvals and access packages shipped; roles, SoD, delegations and the access ledger are next",
-        "06": "Rogue Access management not started",
-        "07": "Certification for every identity type not started",
-        "08": "WonderID brand and navy navigation shipped; My Access portal and AI assistant not started",
-        "09": "Support access deferred rather than shortcut; Configuration Studio not started"
+        "01": "Company single sign-on is partly done; passkeys and permission simulation are not started",
+        "03": "Access can be removed and granted through connected systems; standard connectors are partly done",
+        "04": "Roles, delegations, time-limited access and the access ledger are done; checks on risky combinations are partly done",
+        "07": "Certification now covers every identity type",
+        "08": "My Access portal and AI assistant are not started",
+        "09": "Configuration Studio is partly built",
+        "10": "Workflow designer and identity insights are not started"
       },
       "stage": "Live multi-tenant platform · identity roadmap underway",
       "accent": "oklch(0.563 0.24 264)",
       "rowLabel": "Module (agent)",
       "sourceUrl": "https://github.com/luvchakra/wonder-agent/blob/main/docs/PROGRESS.md",
-      "methodology": "Generated from the per-module backlog tables. WonderAgent became WonderID on 2026-09-26, and its identity-governance roadmap added 74 stories to the same modules, so totals grew while earlier work stayed done. “Deferred” rows are named, reasoned decisions recorded in the module's own backlog, not silent gaps. Beyond these tracked stories, the backlogs list 52 forward-looking P1 and 32 P2 items not yet in scope.",
+      "methodology": "Generated from the per-module backlog tables. WonderAgent became WonderID on 2026-09-26, and its identity-governance roadmap added stories to the same modules, so totals grew while earlier work stayed done. “Deferred” rows are named, reasoned decisions recorded in the module’s own backlog, not silent gaps. The backlogs also list forward-looking items that are not yet in scope.",
       "sourceLabel": "docs/PROGRESS.md (generated)",
-      "currentFocus": "WonderID identity roadmap: 14 of 36 stories done — next are business roles, preventive SoD, delegations and the provisioning pipeline"
+      "currentFocus": "Checks that stop risky combinations of access, company single sign-on, and more connectors that can change access"
     }
   }
 ]

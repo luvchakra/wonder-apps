@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { TRACKER_SOURCES } from "@/lib/tracker-parsers";
+import { publicSlug } from "@/lib/content/load";
 import { scrub } from "@/lib/scrub";
 import type { ProgressRow } from "@/content/progress";
 import { fetchSourceFile } from "@/lib/github-source";
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Too many requests. Please try again shortly." }, { status: 429, headers: { "Retry-After": "120", "Cache-Control": "no-store" } });
   }
   const entries = Object.entries(TRACKER_SOURCES);
-  const results = await Promise.all(entries.map(([slug, source]) => fetchOne(slug, source)));
+  const results = await Promise.all(entries.map(([slug, source]) => fetchOne(publicSlug(slug), source)));
   return NextResponse.json(
     { fetchedAt: new Date().toISOString(), results },
     { headers: { "Cache-Control": "public, max-age=0, s-maxage=45, stale-while-revalidate=120" } },

@@ -258,7 +258,7 @@ export function BusinessModel({ s }: { s: Startup }) {
         <Reveal>
           <SectionHeading eyebrow="Business model" title={<span id="model">{s.businessModel.title}</span>} lede={s.businessModel.lede} accent={s.accent} align="center" />
         </Reveal>
-        <div className={`mx-auto mt-14 grid gap-4 ${s.businessModel.plans.length === 2 ? "max-w-3xl sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+        <div className={`mx-auto mt-14 grid gap-4 ${s.businessModel.plans.length === 2 ? "max-w-3xl sm:grid-cols-2" : s.businessModel.plans.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
           {s.businessModel.plans.map((p, i) => (
             <Reveal key={p.name} delay={i * 0.08} className={`card relative p-7 ${p.featured ? "ring-2" : ""}`}>
               {p.featured ? (
