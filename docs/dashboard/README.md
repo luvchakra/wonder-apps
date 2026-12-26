@@ -290,7 +290,8 @@ period, download the HTML, send yourself a test, or send to the list now.
 
 `POST /api/cron/email-check` with `Authorization: Bearer $EMAIL_CHECK_KEY` sends one "[Test]" copy of every
 email this site sends to `EMAIL_CHECK_TO`, through the real mailbox and with the real templates. It never
-writes to anyone else, and is off unless both variables are set. A ticket link in a copy opens nothing
+writes to anyone else, and is off unless both variables are set. The answer says which were sent; `?only=contact,signIn`
+sends just those, for the ones it says had "no time left". A ticket link in a copy opens nothing
 unless that address is also in `TICKET_EMAIL_TO`; the sign-in copy links to the sign-in page.
 
 ## Ticket email
