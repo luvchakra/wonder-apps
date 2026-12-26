@@ -110,8 +110,9 @@ needs it, so both the old and the new version work with the database at every mo
      `repository` = `<owner>/<repository>`, `ref` = `refs/heads/main`; to `production`. First used in CHG-13.
    - The job needs `id-token: write` and asks GitHub for a token with that audience. Fetch a new one every two
      minutes and mask it in the log. In Playwright add the header in `context.route()` for the checked
-     origin, never in `extraHTTPHeaders`. An overridden header also follows a redirect, so don't let
-     these checks follow one to another site.
+     origin, never in `extraHTTPHeaders`. A header added with `route.continue()` is repeated after a
+     redirect, also to another site (seen in Ways of Wise). So ask with `route.fetch({ maxRedirects: 0 })`,
+     and when a redirect leads off the checked site, pass it to the browser without the token.
    - Check in the same run that a request without the token still meets the login.
 4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
    as the team's default. If it is, GitHub never hears about a new version and nothing starts.
