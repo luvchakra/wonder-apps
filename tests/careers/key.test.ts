@@ -14,7 +14,8 @@ test("encryption round-trips and the ciphertext doesn't contain the key", () => 
   const box = encrypt(KEY);
   assert.ok(!box.includes(KEY) && !box.includes("wjcs_"));
   assert.equal(decrypt(box), KEY);
-  assert.equal(decrypt(box.slice(0, -2) + "AA"), null, "tampering is detected");
+  const at = box.length - 8; // a whole character of the ciphertext, always changed to a different one
+  assert.equal(decrypt(box.slice(0, at) + (box[at] === "A" ? "B" : "A") + box.slice(at + 1)), null, "tampering is detected");
 });
 
 test("saving stores only ciphertext and last four, with the actor for the audit row", async () => {

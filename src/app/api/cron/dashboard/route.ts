@@ -1,9 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { noStore } from "@/lib/dashboard/request-guards";
 import { alertOnProblems } from "@/lib/dashboard/alerts";
 import { dashProducts, namesOf } from "@/lib/dashboard/products";
 import { collectAndStore } from "@/lib/dashboard/store";
+import { watchAll } from "@/lib/releases/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,8 @@ export async function GET(req: Request) {
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!same(given, secret)) return NextResponse.json({ ok: false }, { status: 401, headers: noStore });
 
+  // A second clock for the releases, in case their own (/api/cron/releases) isn't called.
+  after(() => watchAll().catch(() => console.error("[releases] the look-over didn't finish")));
   const r = await collectAndStore();
   console.log(`[dashboard] collection: stored ${r.stored} rows in ${r.ms} ms; ${r.products.map((p) => `${p.slug}=${p.status}`).join(", ")}`);
   const names = await dashProducts().then(namesOf).catch(() => ({}) as Record<string, string>);
