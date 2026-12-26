@@ -11,6 +11,10 @@
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
  *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true,
  *                                                      and TESTS_HOLD=true when its tests must pass first
+ *   node scripts/release.mjs merged                    just after a merge: tells the portal, and starts the release
+ *                                                      itself when its tests come first and no signal arrives
+ *   node scripts/release.mjs built                     hosting has built a version (or couldn't): starts its release
+ *                                                      if the merge didn't
  *   node scripts/release.mjs stage <stage> <outcome> [--suite "Name=report file"]… [--site URL] [--note text]
  *   node scripts/release.mjs beside                    what runs beside the version that just went live: writes
  *                                                      CHANGE_ID, RUN_TESTS and RUN_LIVE
@@ -25,6 +29,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const env = process.env;
@@ -47,8 +52,18 @@ export function ticketsIn(text) {
 /** The pull requests behind a list of commit titles, squashed or merged with a merge commit. */
 export const pullsIn = (titles) => unique([...titles.matchAll(/\(#(\d+)\)$|^Merge pull request #(\d+) from /gm)].map((m) => Number(m[1] ?? m[2])));
 
-/** Has hosting built this commit? Its status says so when it is done, or held until the release gate opens. */
-export const isBuilt = (statuses) => statuses.some((s) => s.context.startsWith("Vercel") && ((s.state === "success" && /completed/i.test(s.description ?? "")) || (s.state === "pending" && /waiting for checks/i.test(s.description ?? ""))));
+/**
+ * How far hosting is with this commit, from its statuses: "built" when it is done or held until the release gate
+ * opens, "failed", "canceled" (a newer commit took its place) or "building". A repository that feeds several
+ * Vercel projects names the right status in VERCEL_STATUS.
+ */
+export function buildState(statuses, name = "") {
+  const mine = statuses.filter((s) => (name ? s.context === name : s.context.startsWith("Vercel")));
+  const is = (state, re) => mine.some((s) => state.includes(s.state) && re.test(s.description ?? ""));
+  if (is(["success"], /completed/i) || is(["pending"], /waiting for checks/i)) return "built";
+  if (is(["success", "failure", "error"], /cancell?ed/i)) return "canceled";
+  return is(["failure", "error"], /(?:)/) ? "failed" : "building";
+}
 
 /** The steps under "Founder check:" in a pull request, up to the next blank line. They are shown on the change request; the release goes live without waiting. */
 export function founderCheck(body) {
@@ -115,7 +130,7 @@ export function readSuite(name, text) {
 
 /** GitHub's `needs` for a pull request, one line per job, as one suite. */
 export function jobSuite(needs) {
-  const l = Object.entries(needs).filter(([name, j]) => j.result !== "skipped" && !name.startsWith("report"));
+  const l = Object.entries(needs).filter(([name, j]) => j.result !== "skipped" && !name.startsWith("report") && name !== "stored-data");
   const bad = l.filter(([, j]) => j.result !== "success");
   return { name: "Checks", passed: l.length - bad.length, failed: bad.length, problems: bad.map(([name, j]) => ({ title: name, error: `The ${name} check ended as ${j.result}.` })) };
 }
@@ -145,6 +160,11 @@ const output = (k, v) => {
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${k}=${v}\n`);
 };
 const event = () => JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"));
+/** The app's own "skip this build" rule, for a project whose vercel.json may be in a folder of the repository. */
+const unbuilt = () => {
+  const config = env.VERCEL_CONFIG || "vercel.json";
+  return existsSync(config) && skipsBuild(readFileSync(config, "utf8"), dirname(config));
+};
 const run = () => `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
 
 async function identity() {
@@ -265,7 +285,15 @@ const commands = {
 
   async open() {
     const sha = env.RELEASE_SHA;
-    const { sha: last } = await portal({ action: "base" });
+    const { sha: last, holds } = await portal({ action: "base" });
+    if (env.EARLY === "true") {
+      // Started by the merge, while hosting is still building.
+      const why = unbuilt() ? "Hosting builds nothing for this merge." : holds !== false ? "Its tests come first and need the built version, so its release starts when that is ready." : "";
+      if (why) {
+        console.log(why);
+        return output("SKIP", true);
+      }
+    }
     let base = `${sha}~1`;
     if (last && last !== sha)
       try {
@@ -304,12 +332,13 @@ const commands = {
       output("START", true);
     };
     const prs = (await github(`commits/${sha}/pulls`)).map((p) => ({ n: p.number, title: p.title.slice(0, 300) }));
-    if (skipsBuild(existsSync("vercel.json") ? readFileSync("vercel.json", "utf8") : "{}")) {
+    if (unbuilt()) {
       await portal({ action: "merged", sha, prs, unbuilt: true });
       return console.log("Hosting builds nothing for this merge, so it has no release of its own.");
     }
     for (let s = 0; s < Number(env.WAIT_SECONDS || 720); s += 30) {
-      const { started } = await portal({ action: "merged", sha, prs });
+      const { started, holds } = await portal({ action: "merged", sha, prs });
+      if (holds === false) return console.log("Its release starts by itself, while hosting builds it.");
       if (started) return console.log(`Its release started within ${s} seconds.`);
       await wait(30);
     }
@@ -320,8 +349,23 @@ const commands = {
     // A version that is held has no deployment on GitHub until its gate opens, and a project can have deployments
     // switched off. The build then shows only as a status on the commit, without an address.
     const { statuses } = await github(`commits/${sha}/status`);
-    if (isBuilt(statuses)) return start("");
+    if (buildState(statuses, env.VERCEL_STATUS) === "built") return start("");
     throw new Error("Its release didn't start, and the hosting service shows no build of it.");
+  },
+
+  /**
+   * Hosting has built a version, or couldn't. Its release normally started at the merge and is waiting for this.
+   * When tests come first it starts here, because they need the address; when it hasn't started, this is the second way.
+   */
+  async built() {
+    for (let s = 0; s < Number(env.WAIT_SECONDS || 180); s += 10) {
+      const { started, approved, holds } = await portal({ action: "merged", sha: env.RELEASE_SHA, prs: [] });
+      if (started) return console.log("Its release has started already.");
+      if (approved || holds !== false) break; // built again after a yes, or its tests come first
+      await wait(10);
+    }
+    output("START_URL", env.CANDIDATE_URL ?? "");
+    output("START", true);
   },
 
   async stage(stage, outcome, ...flags) {
@@ -360,22 +404,47 @@ const commands = {
     output("GO", go);
   },
 
-  /** Opens the gate for an approved version, then waits for it at the live address. */
+  /**
+   * Waits for the version at the live address; with --open it opens the gate of an approved one first. The gate
+   * can be open before hosting has finished building, so this also watches the build.
+   */
   async "await-live"(...flags) {
     const sha = env.RELEASE_SHA;
-    if (flags.includes("--open")) await gate(sha, "success", `CHG-${env.CHANGE_ID}: approved`);
-    let asked = false;
-    for (let s = 0; s < 600; s += 10) {
+    const id = Number(env.CHANGE_ID);
+    if (flags.includes("--open")) await gate(sha, "success", `CHG-${id}: approved`);
+    const began = Date.now();
+    const seconds = () => Math.round((Date.now() - began) / 1000);
+    let nudge = 0; // when hosting is told again, in seconds
+    for (let turn = 0; seconds() < Number(env.WAIT_SECONDS || 1500); turn++) {
       const res = await fetch(`${env.LIVE_URL}${env.VERSION_PATH || "/api/version"}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) }).catch(() => null);
       const { version } = res?.ok ? await res.json().catch(() => ({})) : {};
-      if (version && String(version).length >= 7 && sha.startsWith(version)) return console.log(`${env.LIVE_URL} shows ${version} after ${s} seconds`);
-      if (s >= 90 && !asked) {
-        asked = true; // after a rollback the hosting service waits to be told
-        await portal({ action: "promote", id: Number(env.CHANGE_ID) }).catch((e) => console.log(e.message));
+      if (version && String(version).length >= 7 && sha.startsWith(version)) return console.log(`${env.LIVE_URL} shows ${version} after ${seconds()} seconds`);
+      if (turn % 3 === 0) {
+        const build = await github(`commits/${sha}/status`).then((r) => buildState(r.statuses, env.VERCEL_STATUS)).catch(() => "building");
+        if (build === "failed") {
+          await commands.stage("candidate", "failure", "--note", "Vercel couldn't build this version.");
+          return;
+        }
+        if (build === "canceled") {
+          console.log("Hosting dropped this build for a newer one, which carries its changes.");
+          return output("GO", false);
+        }
+        if (build === "built" && !nudge) nudge = seconds() + 15;
+        else if (build === "built" && seconds() >= nudge) {
+          // Built, and still not live: hosting missed the open gate, or it waits to be told, as after a rollback.
+          nudge = seconds() + 60;
+          const { stopped } = await portal({ action: "promote", id }).catch((e) => console.log(e.message)) ?? {};
+          if (stopped) {
+            await gate(sha, "failure", `CHG-${id}: kept off, the site was rolled back`);
+            output("REPORTED", true);
+            throw new Error("The site was rolled back while this version was being built, so it was kept off.");
+          }
+          await gate(sha, "success", `CHG-${id}: may go live`);
+        }
       }
-      await wait(10);
+      await wait(3);
     }
-    throw new Error("The live address didn't switch to the new version within 10 minutes.");
+    throw new Error("The live address didn't switch to the new version in time.");
   },
 
   async abort() {

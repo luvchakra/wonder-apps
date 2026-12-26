@@ -46,6 +46,27 @@ migration `0017`) and applies from the next release. A change request keeps the 
   data is the change request (`groupFor()` in `model.ts`, set when the release starts), so the apps' pipelines
   know nothing of it: the number they print may be that of the release. `/dashboard/tickets/changes/<n>` finds both.
 
+## Merging
+
+- A pull request merges by itself as soon as its checks are green (the `merge` job in `ci.yml`), and its
+  release starts at once. **To hold one, make it a draft**; marking it ready runs the checks and merges it.
+  Only the owner's pull requests from this repository's own branches do: never a fork, another author or a bot.
+  A check that failed, was skipped or is missing means no merge.
+  Anything the founder must see first (public numbers, legal text) is opened as a draft.
+- It isn't merged by itself, and must be merged by hand, when it changes `.github/workflows` (GitHub's own token
+  may not), when it conflicts with main, or when the last nightly run failed.
+- No turns: each thread merges when it is ready. Releases queue by themselves, and if several wait the newest
+  carries the others. Only a conflict with main is a reason to wait.
+- No repository setting is needed. GitHub's own auto-merge would need "Allow auto-merge" and a protected main.
+
+## Where the time goes
+
+Measured on 2026-12-26, before: checks 51 to 111 seconds, waiting for someone to merge 11 to 108, merge to live 46 to 89.
+`release.yml` now starts at the merge, beside Vercel's build, so the gate is open before the build is
+done and only the build itself is waited for. Vercel doesn't put a failed build live, whatever the gate says.
+The gate is opened again if Vercel missed it. When tests can stop a release, it starts once the version is
+built, as before, because the tests need its address.
+
 ## What a pull request says
 
 - `Fixes HUB-<n>` closes that ticket once the change is live. `Refs HUB-<n>` only comments on it: use
@@ -109,7 +130,9 @@ somewhere else.** Each wait has a second way to go on, a time limit and an alert
 
 | What waits | Normally started by | Second way | If that fails too |
 |---|---|---|---|
-| A release after a merge | Vercel's "ready" signal → `release.yml` | `release-start.yml` starts it 12 minutes after the merge | The founder is told 25 minutes after the merge |
+| A release after a merge | The merge itself → `release.yml` (the `merge` job starts it, or the push) | Vercel's "ready" signal → `release-start.yml` starts it if nothing has within 3 minutes | The founder is told 25 minutes after the merge |
+| A release whose tests come first | Vercel's "ready" signal → `release-start.yml` → `release.yml` | The merge → `release-start.yml` starts it after 12 minutes | The founder is told 25 minutes after the merge |
+| The switch to a new version | Vercel, once it is built and the gate is open | `release.mjs await-live` opens the gate again and asks the portal to switch, 15 seconds after the build and then every minute | The run fails after 25 minutes and the founder is told |
 | A merge hosting builds nothing for | Nothing: `release.mjs merged` runs the app's own `ignoreCommand` from `vercel.json` and tells the portal | It goes out with the next release | Any doubt counts as a build |
 | An approved version | The portal, with the hosting key | `release-approved.yml`; the portal's clock tries again and looks at the live site | The founder is told once, 10 to 30 minutes after the approval |
 | A rollback | The portal, with the hosting key | The portal's clock looks at the live site | Marked as stopped, and the founder is told, after 90 minutes |
@@ -132,7 +155,7 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
 
 - **A new version isn't going live.** The "Release gate" status on the commit says why. Pending:
   tests are running or it waits for an answer. Missing: `release.yml` didn't start, and
-  `release-start.yml` will start it 12 minutes after the merge; or run it by hand with the commit and the address Vercel gave the build.
+  `release-start.yml` will start it; or run it by hand with the commit (and the address Vercel gave the build, if tests come first).
 - **A release went quiet.** After 90 minutes without a report it is marked as stopped and the founder is told.
 - **The portal is down, so nothing can be released through it.** Vercel → the project → Deployments →
   the version → Promote. This skips the gate, so it leaves no change request: for emergencies only.
@@ -153,7 +176,11 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
 ## Adding an app
 
 1. Copy `scripts/release.mjs` and the five `release*.yml` workflows; set `LIVE_URL`, and make the
-   `test` stage deploy to and test the app's own test site. Add the `report-start` and `report` jobs to its pull-request workflow.
+   `test` stage deploy to and test the app's own test site. Add the `stored-data`, `merge` and
+   `report` jobs to its pull-request workflow. If `vercel.json` isn't in the root, set `VERCEL_CONFIG` (for example
+   `apps/web/vercel.json`) in `release.yml` and `release-start.yml`. If several Vercel projects build the
+   repository, set `VERCEL_STATUS` to the name of the live project's commit status in `release.yml`,
+   `release-start.yml` and `release-approved.yml`.
 2. Add `/api/version`, answering `{ "version": <first 12 characters of the commit> }`, and read-only
    checks like `smoke/` that are safe on the live site.
 3. If the test site or new versions are behind the hosting login, add a Trusted Sources rule to the app's
@@ -171,9 +198,7 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
    - Check in the same run that a request without the token still meets the login.
 4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
    as the team's default. If it is, GitHub never hears about a new version and nothing starts.
-5. Every build of the repository starts `release.yml`, a test site's too. Its job runs only for production
-   builds of `main`, and its concurrency group must make the same distinction: a skipped run in the
-   shared group still pushes a waiting release out of the queue. If the repository feeds two Vercel
-   projects, check the project as well, in both places.
+5. Every build of the repository sends the signal, a test site's too. `release-start.yml` runs only for production
+   builds of `main`. If the repository feeds two Vercel projects, check the project there as well.
 6. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
 7. For one-click rollback, add a hosting key limited to that project on the CI/CD page.

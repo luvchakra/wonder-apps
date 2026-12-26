@@ -5,16 +5,11 @@ Pull requests stay fast; the slow browser suite runs every night. Production dep
 
 | When | Workflow | What runs | Typical time |
 |---|---|---|---|
-| Every pull request | `.github/workflows/ci.yml` | In parallel: **typecheck** · **lint** (changed files; the whole repo when `package.json`, the lockfile, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `postcss.config.mjs`, `playwright.config.ts`, `vercel.json` or `.github/` change) · **dependency audit** (blocks on high/critical in production dependencies; dev-only findings are reported) · **secret scan** (gitleaks, the commits in the change) · **workflow lint** (actionlint on `.github/workflows/`) | 1–2 min |
-| Push to `main` | `ci.yml` | The same jobs with the **whole** lint | 1–2 min |
+| Every pull request | `.github/workflows/ci.yml` | In parallel: **build** (with the types of the whole repository) · **unit tests** · **lint** (changed files; the whole repo when `package.json`, the lockfile, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `postcss.config.mjs`, `playwright.config.ts`, `vercel.json` or `.github/` change) · **dependency audit** (blocks on high/critical in production dependencies; dev-only findings are reported) · **secret scan** (gitleaks, the commits in the change) · **workflow lint** (actionlint on `.github/workflows/`) | 1–2 min |
 | Every new version of `main`, only when the app's switches on `/dashboard/cicd` let tests stop a release | `.github/workflows/release.yml` | Unit tests and the full end-to-end suite, then the read-only checks in `smoke/` against the new version before it goes live ([releases.md](releases.md)) | ~10 min |
 | Every version that goes live | `.github/workflows/release-tests.yml` | The checks in `smoke/` against the live site; and, when automatic tests are switched on without stopping releases, unit tests and the end-to-end suite. A failure alerts the founder and undoes nothing | ~2 to 8 min |
 | Nightly, 03:00 India time | `.github/workflows/e2e-nightly.yml` | Fresh production build of `main`, then the **full end-to-end suite** (Playwright, Chromium, desktop + phone) | ~3 min |
 | By hand | `e2e-nightly.yml` (Run workflow) | All specs, or the spec files you list | |
-
-There are no unit tests in this repository yet, so there is no unit-test job; the typecheck and
-the end-to-end suite cover the code. When unit tests are added, run the ones related to the
-changed files on pull requests (`vitest related`) and all of them on `main` and on config changes.
 
 Vercel builds the site on `main` and fails the deployment if the build breaks; `npm run check`
 (lint + typecheck + build) is still the local gate before pushing.
