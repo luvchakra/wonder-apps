@@ -55,14 +55,14 @@ test("each deep dive links to its live product and carries its deck", async ({ p
   }
 });
 
-test("the home page and every deep dive say the apps are free, and where to send feedback", async ({ page }) => {
+test("the footer, and nothing higher up, says the apps are free and where to send feedback", async ({ page }) => {
   const paths = ["/", ...(await sitemapPaths(page)).filter((p) => p.startsWith("/startups/"))];
   for (const path of paths) {
     await page.goto(path);
-    const notice = page.getByRole("complementary", { name: "Free to use" });
-    await expect(notice, path).toContainText("until 31 March 2027");
-    const slug = path.split("/")[2];
-    await expect(notice.getByRole("link", { name: "Give feedback" }), path).toHaveAttribute("href", slug ? `/contact?interest=${slug}` : "/contact");
+    const footer = page.getByRole("contentinfo");
+    await expect(footer, path).toContainText("Free to use until 31 March 2027");
+    await expect(footer.getByRole("link", { name: "Give feedback" }), path).toHaveAttribute("href", "/contact");
+    await expect(page.locator("main").getByText("Use the apps, enjoy them"), path).toHaveCount(0);
   }
 });
 

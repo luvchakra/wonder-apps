@@ -8,16 +8,16 @@ import { ContactForm } from "@/components/ContactForm";
 import { SectionHeading } from "@/components/ui";
 import { deckFile } from "@/content/decks";
 import { totalsFor } from "@/content/progress";
-import { getLatestProgress, getSiteCopy, getStartups } from "@/lib/content/load";
+import { getLatestProgress, getStartups } from "@/lib/content/load";
 
 export default async function Home() {
-  const [startups, latest, copy] = await Promise.all([getStartups(), getLatestProgress(), getSiteCopy()]);
+  const [startups, latest] = await Promise.all([getStartups(), getLatestProgress()]);
   // Floored to the hundred so the copy can never overstate what the trackers show.
   const shippedFloor = Math.floor(totalsFor([...latest.values()].flatMap((l) => l.rows)).done / 100) * 100;
   const citedFigures = startups.reduce((n, s) => n + s.market.figures.length, 0);
   return (
     <>
-      <Hero freeUse={copy.freeUse} products={startups.map(({ slug, name, category, accent, screens }) => ({ slug, name, category, accent, screens }))} />
+      <Hero products={startups.map(({ slug, name, category, accent, screens }) => ({ slug, name, category, accent, screens }))} />
 
       {/* Snapshot */}
       <section id="snapshot" className="theme-light section bg-bg text-fg" aria-labelledby="snapshot-title">
