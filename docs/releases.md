@@ -200,6 +200,8 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
      redirect, also to another site (seen in Ways of Wise). So ask with `route.fetch({ maxRedirects: 0 })`,
      and when a redirect leads off the checked site, pass it to the browser without the token.
    - Check in the same run that a request without the token still meets the login.
+   - In a large repository add `sparse-checkout: scripts` to the checkout of `release.yml` too when its tests are off
+     (one app went from 62 seconds to 1). The script needs only itself, the root files and the git history.
 4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
    as the team's default. If it is, GitHub never hears about a new version and nothing starts.
 5. Every build of the repository sends the signal, a test site's too. `release-start.yml` runs only for production

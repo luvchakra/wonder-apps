@@ -49,12 +49,13 @@ jobs:
               echo "No lintable files changed."
             fi
           }
-          npm run build > build.log 2>&1 & build=$!
-          npm test > unit.log 2>&1 & unit=$!
-          lint > lint.log 2>&1 & lint=$!
+          declare -A pids
+          npm run build > build.log 2>&1 & pids[build]=$!
+          npm test > unit.log 2>&1 & pids[unit]=$!
+          lint > lint.log 2>&1 & pids[lint]=$!
           bad=0
           for name in build unit lint; do
-            if wait "${!name}"; then echo "$name: passed"; else bad=1; echo "::error::The $name check failed. Its log is below."; echo "::group::$name"; tail -n 200 "$name.log"; echo "::endgroup::"; fi
+            if wait "${pids[$name]}"; then echo "$name: passed"; else bad=1; echo "::error::The $name check failed. Its log is below."; echo "::group::$name"; tail -n 200 "$name.log"; echo "::endgroup::"; fi
           done
           exit $bad
       # Production dependencies must have no high or critical advisory. Dev-only tooling is reported in the

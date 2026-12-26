@@ -54,6 +54,7 @@ jobs:
       ROLLBACK_URL: https://vercel.com/d?to=%2F%5Bteam%5D%2Fwonder-apps%2Fdeployments
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5
         with:
           ref: ${{ env.RELEASE_SHA }}
           fetch-depth: 0

@@ -27,7 +27,9 @@ jobs:
       approved: ${{ steps.next.outputs.APPROVED }}
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 3
         with:
+          sparse-checkout: scripts
           persist-credentials: false
       - id: next
         env:
@@ -54,7 +56,9 @@ jobs:
       LIVE_URL: https://wonderapps.biz
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 3
         with:
+          sparse-checkout: scripts
           persist-credentials: false
       - name: Open the gate and wait for the live address to switch
         env:
