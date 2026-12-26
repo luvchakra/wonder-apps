@@ -1,155 +1,98 @@
-import { accentInk } from "@/lib/accent";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Download, FileText, Presentation } from "lucide-react";
-import { Hero } from "@/components/Hero";
-import { Showcase } from "@/components/Showcase";
-import { Reveal } from "@/components/Reveal";
-import { Stat } from "@/components/Stats";
-import { ContactForm } from "@/components/ContactForm";
-import { SectionHeading } from "@/components/ui";
-import { deckFile } from "@/content/decks";
-import { totalsFor } from "@/content/progress";
-import { getLatestProgress, getStartups } from "@/lib/content/load";
+import { ArrowUpRight } from "lucide-react";
+import { AppAd } from "@/components/AppAd";
+import { OldHomeLinks } from "@/components/OldHomeLinks";
+import { FileCounter } from "@/components/tools/FileCounter";
+import { ToolLinks } from "@/components/tools/ToolLinks";
+import { adLink, jobs } from "@/content/ads";
+import { site } from "@/content/site";
+import { accentInk } from "@/lib/accent";
+import { getStartups } from "@/lib/content/load";
+import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+const title = "Free PDF and image tools, and apps for the bigger jobs";
+
+export const metadata: Metadata = {
+  ...pageMeta({
+    title,
+    description: "Resize a photo for a form, compress an image to an exact size, merge, split or sign a PDF. Free, no sign-up, nothing uploaded. From the makers of five live apps.",
+    path: "/",
+    image: TOOLS_IMAGE,
+  }),
+  title: { absolute: `${site.name}: ${title}` },
+};
 
 export default async function Home() {
-  const [startups, latest] = await Promise.all([getStartups(), getLatestProgress()]);
-  // Floored to the hundred so the copy can never overstate what the trackers show.
-  const shippedFloor = Math.floor(totalsFor([...latest.values()].flatMap((l) => l.rows)).done / 100) * 100;
-  const citedFigures = startups.reduce((n, s) => n + s.market.figures.length, 0);
+  const startups = await getStartups();
+  const data = { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: site.url };
   return (
     <>
       <div data-home hidden />
-      <Hero products={startups.map(({ slug, name, category, accent, screens }) => ({ slug, name, category, accent, screens }))} />
+      <OldHomeLinks />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
 
-      {/* Snapshot */}
-      <section id="snapshot" className="theme-light section bg-bg text-fg" aria-labelledby="snapshot-title">
-        <div className="container">
-          <Reveal>
-            <SectionHeading
-              eyebrow="Portfolio at a glance"
-              title={<span id="snapshot-title">Five startups. Pick the market you believe in.</span>}
-              lede="Each company is its own opportunity with its own customer, market and business model. Compare them here, then open the deep dive or the deck for the one that fits your thesis."
-            />
-          </Reveal>
-          <div className="mt-14 overflow-hidden rounded-3xl border border-line">
-            <ul className="divide-y divide-line">
-              {startups.map((s, i) => (
-                <Reveal as="li" key={s.slug} delay={(i % 3) * 0.05} className="grid gap-5 bg-bg p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
-                  <div className="lg:col-span-4">
-                    <p className="eyebrow" style={{ color: accentInk(s.accent) }}>
-                      {s.category}
-                    </p>
-                    <h3 className="title mt-2 text-2xl">{s.name}</h3>
-                    <p className="mt-1 text-sm text-fg-muted">{s.tagline}</p>
-                  </div>
-                  <div className="lg:col-span-4">
-                    <p className="display text-[clamp(1.75rem,3vw,2.5rem)] leading-none" style={{ color: accentInk(s.accent) }}>
-                      {s.market.figures[0]?.figure}
-                    </p>
-                    <p className="mt-2 text-sm leading-snug text-fg-muted">{s.market.figures[0]?.label}</p>
-                    <p className="mt-1.5 text-xs text-fg-subtle">
-                      {s.market.figures[0]?.source.publisher}, {s.market.figures[0]?.source.year}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium lg:col-span-4 lg:justify-end">
-                    <Link href={`/startups/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-bg transition-opacity hover:opacity-85">
-                      Deep dive <ArrowRight className="size-3.5" />
-                    </Link>
-                    <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-1.5 hover:underline underline-offset-4" style={{ color: accentInk(s.accent) }}>
-                      <Presentation className="size-4" /> View deck
-                    </Link>
-                    <a href={deckFile(s.slug)} download className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg hover:underline underline-offset-4">
-                      <Download className="size-4" /> PDF
-                    </a>
-                  </div>
-                </Reveal>
-              ))}
-            </ul>
+      <section className="theme-dark bg-bg text-fg" aria-labelledby="hero-title">
+        <div className="container grid items-center gap-10 pt-[calc(var(--nav-h)+3rem)] pb-14 sm:pt-[calc(var(--nav-h)+5rem)] sm:pb-20 lg:grid-cols-12 lg:gap-14">
+          <div className="lg:col-span-7">
+            <h1 id="hero-title" className="display balance text-[clamp(2.6rem,6.4vw,5.25rem)]">
+              Free tools for the small jobs. <span className="text-gradient">Apps for the big ones.</span>
+            </h1>
+            <p className="lede mt-6 max-w-xl text-[clamp(1.0625rem,1.6vw,1.3rem)] text-fg-muted">
+              Fix a photo or a PDF right here. No sign-up, no watermark, and your file never leaves your device.
+            </p>
           </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Reveal delay={0}>
-              <Stat label="Startups" value={String(startups.length)} note="Each live and open to try today" />
-            </Reveal>
-            <Reveal delay={0.06}>
-              <Stat label="Investor decks" value={String(startups.length)} note="View full screen or download as PDF" />
-            </Reveal>
-            <Reveal delay={0.12}>
-              <Stat label="Cited market figures" value={String(citedFigures)} note="Every one links to its publisher" />
-            </Reveal>
-            <Reveal delay={0.18}>
-              <Stat label="Engineering trackers" value={String(startups.length)} note="Progress you can check, story by story" />
-            </Reveal>
+          <div className="lg:col-span-5">
+            <FileCounter />
           </div>
         </div>
       </section>
 
-      {/* Portfolio */}
-      <div id="portfolio" className="scroll-mt-[var(--nav-h)]">
-        <div className="theme-dark bg-bg text-fg">
-          <div className="container pt-24 pb-4 text-center sm:pt-32">
-            <Reveal>
-              <SectionHeading eyebrow="The portfolio" title="Five startups. Each a complete company." lede="Scroll through each product, then open its deep dive for problem, market, model, moat, execution, roadmap and deck." align="center" />
-            </Reveal>
-          </div>
+      <div id="tools" className="theme-light scroll-mt-[var(--nav-h)] bg-bg text-fg">
+        <div className="container grid gap-20 py-16 sm:gap-28 sm:py-24">
+          {jobs.map((job, i) => (
+            <section key={job.id} aria-labelledby={`${job.id}-title`} className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
+              <div className={`lg:col-span-5 ${i % 2 ? "lg:order-2" : ""}`}>
+                <h2 id={`${job.id}-title`} className="headline balance text-[clamp(1.75rem,3.2vw,2.5rem)]">
+                  {job.title}
+                </h2>
+                <ToolLinks slugs={job.tools} className="mt-6" />
+              </div>
+              <AppAd app={startups.find((s) => s.slug === job.app)!} page={`home-${job.id}`} as="h3" className="lg:col-span-7" />
+            </section>
+          ))}
         </div>
-        {startups.map((s, i) => (
-          <Showcase key={s.slug} s={s} index={i} />
-        ))}
       </div>
 
-      {/* Founder */}
-      <section id="founder" className="theme-light section bg-bg-soft text-fg" aria-labelledby="founder-title">
-        <div className="container grid items-start gap-12 lg:grid-cols-12">
-          <Reveal className="lg:col-span-5">
-            <SectionHeading eyebrow="Who's building this" title={<span id="founder-title">Founder-led. Specified in writing, checked story by story.</span>} />
-          </Reveal>
-          <Reveal delay={0.1} className="lg:col-span-7">
-            <div className="card p-7 sm:p-10">
-              <p className="lede text-lg text-fg-muted">
-                WonderApps is led by its founder, who designs each product as a complete specification, with a security baseline and acceptance criteria for every part, and has it built and checked story by story before anything goes live.
-              </p>
-              <p className="mt-5 leading-relaxed text-fg-muted">
-                The result: five live products and more than {shippedFloor.toLocaleString("en-US")} tracked stories shipped, with progress anyone doing diligence can follow on the tracker page. The founder&apos;s operating history and background are shared directly in conversation.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/contact" className="inline-flex h-11 items-center gap-2 rounded-full bg-fg px-5 font-medium text-bg transition-opacity hover:opacity-85">
-                  Meet the founder <ArrowRight className="size-4" />
-                </Link>
-                <Link href="/appstracker" className="inline-flex h-11 items-center gap-2 rounded-full px-5 font-medium text-accent-ink hover:underline underline-offset-4">
-                  <FileText className="size-4" /> See the engineering trackers
-                </Link>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Contact */}
-      <section id="contact" className="theme-dark section bg-bg text-fg" aria-labelledby="contact-title">
-        <div className="container grid gap-12 lg:grid-cols-12">
-          <Reveal className="lg:col-span-5">
-            <SectionHeading eyebrow="Get in touch" title={<span id="contact-title">Interested in one? Or more than one?</span>} lede="Investors, strategic partners and design customers: tell us which product caught your eye. Decks are on each page; engineering trackers and live walkthroughs are available on request." />
-            <ul className="mt-10 grid gap-3">
-              {startups.map((s) => (
-                <li key={s.slug}>
-                  <Link href={`/startups/${s.slug}`} className="group flex items-center justify-between rounded-2xl border border-line px-5 py-4 transition-colors hover:bg-fg/5">
-                    <span className="flex items-center gap-3">
-                      <span className="size-2.5 rounded-full" style={{ background: s.accent }} />
-                      <span className="font-medium">{s.name}</span>
-                      <span className="hidden text-sm text-fg-subtle sm:inline">{s.category}</span>
-                    </span>
-                    <ArrowRight className="size-4 text-fg-subtle transition-transform group-hover:translate-x-1" />
+      <section id="apps" className="theme-dark section scroll-mt-[var(--nav-h)] bg-bg text-fg" aria-labelledby="apps-title">
+        <div className="container">
+          <h2 id="apps-title" className="headline balance max-w-3xl text-[clamp(2rem,5vw,3.5rem)]">
+            Five apps, all live
+          </h2>
+          <ul className="mt-10 divide-y divide-line border-y border-line">
+            {startups.map((s) => (
+              <li key={s.slug} className="grid gap-x-8 gap-y-3 py-7 lg:grid-cols-12 lg:items-baseline">
+                <h3 className="title text-2xl lg:col-span-3" style={{ color: accentInk(s.accent) }}>
+                  {s.name}
+                </h3>
+                <p className="text-lg text-fg-muted lg:col-span-5">{s.tagline}</p>
+                <p className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium lg:col-span-4 lg:justify-end">
+                  <a href={adLink(s.url, "home-apps")} target="_blank" rel="noopener" aria-label={`Open ${s.name}`} className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
+                    Open the app <ArrowUpRight className="size-4" aria-hidden />
+                  </a>
+                  <Link href={`/startups/${s.slug}`} aria-label={`About ${s.name}`} className="text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+                    About it
                   </Link>
-                </li>
-              ))}
-            </ul>
-          </Reveal>
-          <Reveal delay={0.1} className="lg:col-span-7">
-            <ContactForm products={startups.map(({ slug, name, accent }) => ({ slug, name, accent }))} />
-          </Reveal>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 text-fg-muted">
+            Investing or partnering?{" "}
+            <Link href="/portfolio" className="text-fg underline underline-offset-4">
+              See the investor portfolio
+            </Link>
+          </p>
         </div>
       </section>
     </>

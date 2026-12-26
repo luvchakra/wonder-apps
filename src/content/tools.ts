@@ -1,0 +1,314 @@
+/**
+ * The free tools: one page each at /tools/<slug>. Titles aim at specific searches ("compress image to
+ * 50 KB"). To add a tool, add an entry here, its screen in src/components/tools/screens.tsx and its
+ * script in src/lib/tools/, and list it in `jobs` (src/content/ads.ts) if the home page should show it.
+ */
+import type { AdId } from "./ads";
+
+export type ToolPage = {
+  slug: string;
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign";
+  /** Short name for links and cards. */
+  name: string;
+  blurb: string;
+  title: string;
+  description: string;
+  h1: string;
+  intro: string;
+  steps: string[];
+  faq: { q: string; a: string }[];
+  /** The app advertised on the page. */
+  app: AdId;
+  related: string[];
+  /** Compress pages: starting size limit in KB. */
+  targetKb?: number;
+  /** Resize pages: starting preset. */
+  preset?: "photo" | "signature";
+};
+
+const privacy = {
+  q: "Are my files uploaded anywhere?",
+  a: "No. The work happens inside your browser, so your files stay on your device. Once the page has loaded, we never receive them.",
+};
+
+export const tools: ToolPage[] = [
+  {
+    slug: "jpg-to-pdf",
+    tool: "images-to-pdf",
+    name: "JPG to PDF",
+    blurb: "Put photos and scans into one PDF, in the order you want.",
+    title: "JPG to PDF: combine images into one PDF, free",
+    description: "Turn JPG, PNG or WebP images into a single PDF. Set the order, page size and margins. Free, no watermark, and nothing is uploaded.",
+    h1: "JPG to PDF",
+    intro: "Add your photos or scans, put them in order and save them as one PDF.",
+    steps: ["Add one or more images.", "Use the arrows to set the page order.", "Pick a page size, then select Create PDF."],
+    faq: [
+      privacy,
+      {
+        q: "Will my photos lose quality?",
+        a: "JPG and PNG images normally go into the PDF exactly as they are. Other formats, and photos that need turning the right way up, are saved again as high-quality JPG.",
+      },
+      {
+        q: "Which page size should I choose?",
+        a: "Choose A4 for documents you will print or submit in most countries, and Letter for the US and Canada. “Same as image” makes each page fit its picture with no white border.",
+      },
+      {
+        q: "Can I add iPhone HEIC photos?",
+        a: "Only in browsers that can open HEIC, such as Safari. In other browsers, save the photo as JPG first.",
+      },
+    ],
+    app: "wonderhome",
+    related: ["merge-pdf", "compress-image", "sign-pdf"],
+  },
+  {
+    slug: "compress-image",
+    tool: "compress",
+    name: "Compress image to a set size",
+    blurb: "Get a photo under the exact KB limit a form asks for.",
+    title: "Compress image to an exact size in KB, free",
+    description:
+      "Type the size limit in KB and get a JPG that fits under it, at the best quality that will fit. Free, works on several images at once, nothing uploaded.",
+    h1: "Compress an image to a set size",
+    intro: "Type the limit you were given. You get the best-looking JPG that fits under it.",
+    steps: ["Enter the size limit in KB.", "Add one or more images.", "Download each result, or all of them together."],
+    faq: [
+      privacy,
+      {
+        q: "How does it reach the exact limit?",
+        a: "It tries different quality levels and keeps the best one that fits. If the limit is very small, it also reduces the width and height, because a smaller sharp picture looks better than a large blurry one.",
+      },
+      {
+        q: "Why is the result a little under my limit?",
+        a: "Some websites count 1 KB as 1,000 bytes and others as 1,024. We use the smaller figure so the file passes either way.",
+      },
+      { q: "What happens to a transparent background?", a: "It becomes white, because JPG has no transparency." },
+    ],
+    app: "wondercreator",
+    related: ["compress-image-to-20kb", "compress-image-to-50kb", "compress-image-to-100kb", "photo-resizer"],
+    targetKb: 100,
+  },
+  {
+    slug: "compress-image-to-20kb",
+    tool: "compress",
+    name: "Compress image to 20 KB",
+    blurb: "For signatures and very small upload limits.",
+    title: "Compress image to 20 KB, free and private",
+    description: "Make a JPG smaller than 20 KB for an online form or signature upload. Add the image and download the result. Nothing is uploaded.",
+    h1: "Compress an image to 20 KB",
+    intro: "Add your image and get a JPG just under 20 KB, ready for a form with a tight limit.",
+    steps: ["Add your image. The limit is already set to 20 KB.", "Compare the new size and dimensions.", "Download the JPG."],
+    faq: [
+      {
+        q: "Will a photo still look good at 20 KB?",
+        a: "At the size of a passport photo, yes. A full phone photo has to be made much smaller to fit, so crop to the part you need first.",
+      },
+      {
+        q: "How do I keep a signature readable at 20 KB?",
+        a: "Crop close to the signature so there is little empty paper around it. Our signature resizer does the cropping, the white background and the size limit together.",
+      },
+      { q: "The form also asks for a minimum size. What then?", a: "Use the photo or signature resizer, which has both a minimum and a maximum." },
+      privacy,
+    ],
+    app: "wonderworks",
+    related: ["signature-resizer", "photo-resizer", "compress-image-to-50kb"],
+    targetKb: 20,
+  },
+  {
+    slug: "compress-image-to-50kb",
+    tool: "compress",
+    name: "Compress image to 50 KB",
+    blurb: "A common limit for application photos.",
+    title: "Compress image to 50 KB, free and private",
+    description:
+      "Make a JPG smaller than 50 KB for an application form or profile photo. Add the image and download the result. Nothing is uploaded.",
+    h1: "Compress an image to 50 KB",
+    intro: "Add your photo and get a JPG just under 50 KB, a common limit for application photos.",
+    steps: ["Add your photo. The limit is already set to 50 KB.", "Compare the new size and dimensions.", "Download the JPG."],
+    faq: [
+      {
+        q: "What picture size works well at 50 KB?",
+        a: "A head-and-shoulders photo of about 400 to 600 pixels wide usually stays sharp. Larger photos are scaled down when they need to be.",
+      },
+      {
+        q: "The form wants exact width and height too. Can I set those?",
+        a: "Yes, in the photo resizer. Enter the width, height and size limit there and it does all three in one step.",
+      },
+      { q: "Can I do several photos at once?", a: "Yes. Add them together and use Download all to save them in one ZIP file." },
+      privacy,
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "compress-image-to-20kb", "compress-image-to-100kb"],
+    targetKb: 50,
+  },
+  {
+    slug: "compress-image-to-100kb",
+    tool: "compress",
+    name: "Compress image to 100 KB",
+    blurb: "For document scans and website images.",
+    title: "Compress image to 100 KB, free and private",
+    description:
+      "Make a JPG smaller than 100 KB for a document upload, email or website. Add the image and download the result. Nothing is uploaded.",
+    h1: "Compress an image to 100 KB",
+    intro: "Add your image and get a JPG just under 100 KB, small enough for most uploads and fast on a website.",
+    steps: ["Add your image. The limit is already set to 100 KB.", "Compare the new size and dimensions.", "Download the JPG."],
+    faq: [
+      {
+        q: "Can I read a scanned page at 100 KB?",
+        a: "Large print usually stays readable. For small print, crop away the edges first, or use a higher limit if the form allows it.",
+      },
+      {
+        q: "Is 100 KB good for a website?",
+        a: "Yes, it is a sensible target for most pictures in an article or product listing, and it helps the page load quickly on phones.",
+      },
+      { q: "What if my image is already under 100 KB?", a: "A JPG that already fits is returned unchanged, so it loses no quality." },
+      privacy,
+    ],
+    app: "wondercreator",
+    related: ["compress-image", "compress-image-to-50kb", "jpg-to-pdf"],
+    targetKb: 100,
+  },
+  {
+    slug: "photo-resizer",
+    tool: "resize",
+    name: "Photo resizer for forms",
+    blurb: "Crop to passport or form size and meet the KB range.",
+    title: "Passport and form photo resizer: set pixels and KB, free",
+    description:
+      "Crop a photo to passport size or the exact pixels a form asks for, and keep it between the minimum and maximum KB. Free and private.",
+    h1: "Photo resizer for forms and passports",
+    intro: "Crop your photo to the exact width and height, and keep it inside the KB range, in one step.",
+    steps: [
+      "Add your photo and choose a preset, or type the size you were given.",
+      "Drag the photo and zoom until your face is framed.",
+      "Download a JPG that meets the size limits.",
+    ],
+    faq: [
+      privacy,
+      {
+        q: "How many pixels is a 35 × 45 mm photo?",
+        a: "At 300 dots per inch, which is normal print quality, it is 413 × 531 pixels. A 2 × 2 inch photo is 600 × 600 pixels.",
+      },
+      {
+        q: "Does this guarantee my photo is accepted?",
+        a: "No. It gets the dimensions and file size right. Background, lighting, expression and head size have their own rules, so check the instructions on your form.",
+      },
+      {
+        q: "What if my form needs a minimum file size?",
+        a: "Fill in the minimum KB. If the picture is too small at full quality, blank data that does not change the image is added to the file.",
+      },
+    ],
+    app: "wonderworks",
+    related: ["signature-resizer", "compress-image-to-50kb", "jpg-to-pdf"],
+    preset: "photo",
+  },
+  {
+    slug: "signature-resizer",
+    tool: "resize",
+    name: "Signature resizer",
+    blurb: "Clean up a signature photo and fit it to a form.",
+    title: "Signature resizer for online forms: set pixels and KB, free",
+    description:
+      "Turn a photo of your signature into a clean JPG with a white background, at the exact pixels and KB a form asks for. Free and private.",
+    h1: "Signature resizer for online forms",
+    intro: "Take a photo of your signature on paper. This whitens the paper, crops it and fits the size limit.",
+    steps: [
+      "Sign on plain white paper, take a photo and add it here.",
+      "Zoom and drag until the signature fills the frame.",
+      "Download the JPG and upload it to your form.",
+    ],
+    faq: [
+      privacy,
+      {
+        q: "What does “Whiten the paper” do?",
+        a: "It removes the grey shadow a phone photo leaves on paper and keeps the ink. Turn it off if your signature becomes too faint.",
+      },
+      {
+        q: "What size should a signature be?",
+        a: "Follow your form. 140 × 60 pixels between 10 and 20 KB is one common request, and it is the starting setting here.",
+      },
+      { q: "Which pen works best?", a: "A black or dark blue pen with a thick line. Thin or light ink can fade when the picture is made small." },
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "compress-image-to-20kb", "sign-pdf"],
+    preset: "signature",
+  },
+  {
+    slug: "merge-pdf",
+    tool: "merge",
+    name: "Merge PDF",
+    blurb: "Join several PDFs into one file.",
+    title: "Merge PDF files into one, free and private",
+    description: "Join PDF files in the order you choose. Free, no watermark, no sign-up, and your documents are never uploaded.",
+    h1: "Merge PDF files",
+    intro: "Add your PDFs, put them in order and save them as one file.",
+    steps: ["Add two or more PDFs.", "Use the arrows to set the order.", "Select Merge PDFs to save the result."],
+    faq: [
+      privacy,
+      { q: "Is there a limit on files or pages?", a: "We set none. Very large files depend on the memory of your phone or computer." },
+      { q: "Can I merge a password-protected PDF?", a: "Not yet. Save a copy without the password first, then add that copy." },
+      { q: "What happens to fillable form fields?", a: "The answers stay visible, but they become part of the page and can no longer be edited." },
+    ],
+    app: "wonderark",
+    related: ["split-pdf", "jpg-to-pdf", "sign-pdf"],
+  },
+  {
+    slug: "split-pdf",
+    tool: "split",
+    name: "Split PDF",
+    blurb: "Take out the pages you need, or save each page on its own.",
+    title: "Split PDF or extract pages, free and private",
+    description: "Pull selected pages out of a PDF, or save every page as its own file. Free, no watermark, and your document is never uploaded.",
+    h1: "Split a PDF or extract pages",
+    intro: "Save just the pages you need as a new PDF, or turn every page into its own file.",
+    steps: ["Add your PDF.", "Type the pages you want, such as 1-3, 5.", "Select Split PDF to save the result."],
+    faq: [
+      privacy,
+      {
+        q: "How do I write the page numbers?",
+        a: "Use commas between pages and a hyphen for a range. For example, 1-3, 5, 8-10 takes seven pages. They are saved in the order you type them.",
+      },
+      { q: "Does this change my original file?", a: "No. You always get a new file and the original stays as it was." },
+      {
+        q: "How are separate pages saved?",
+        a: "As one ZIP file holding a PDF for each page. Phones and computers can open ZIP files without extra software.",
+      },
+    ],
+    app: "wonderark",
+    related: ["merge-pdf", "sign-pdf", "jpg-to-pdf"],
+  },
+  {
+    slug: "sign-pdf",
+    tool: "sign",
+    name: "Sign PDF",
+    blurb: "Draw, type or upload a signature and place it on the page.",
+    title: "Sign PDF online, free with no sign-up",
+    description:
+      "Draw, type or upload your signature and place it anywhere on a PDF. Free, no account, no watermark, and your document is never uploaded.",
+    h1: "Sign a PDF",
+    intro: "Draw, type or upload your signature, place it on the page and save the signed PDF.",
+    steps: [
+      "Add your PDF.",
+      "Draw, type or upload your signature, then add it to the page.",
+      "Drag it into place, resize it from the corner and save.",
+    ],
+    faq: [
+      privacy,
+      {
+        q: "Is this a legally valid signature?",
+        a: "It adds a picture of your signature, which many people accept for everyday paperwork. It is not a certificate-based digital signature, and the rules depend on your country and the document. If in doubt, ask whoever needs it signed.",
+      },
+      { q: "Can I sign more than one page?", a: "Yes. Move to another page and add the signature again. You can place as many as you need." },
+      { q: "Do you keep my signature?", a: "No. It exists only while this page is open and disappears when you close it." },
+    ],
+    app: "wonderark",
+    related: ["merge-pdf", "signature-resizer", "split-pdf"],
+  },
+];
+
+export const toolPath = (slug: string) => `/tools/${slug}`;
+
+export const bySlug = (slug: string) => {
+  const page = tools.find((t) => t.slug === slug);
+  if (!page) throw new Error(`Unknown tool page: ${slug}`);
+  return page;
+};

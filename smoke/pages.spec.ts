@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-/** The pages an investor opens first. Read only: these run against the live site. */
-for (const path of ["/", "/startups/wonderhome", "/startups/wonderworks", "/decks", "/appstracker", "/careers", "/contact", "/privacy"])
+/** The pages a visitor opens first. Read only: these run against the live site. */
+for (const path of ["/", "/tools/photo-resizer", "/tools/sign-pdf", "/portfolio", "/startups/wonderhome", "/startups/wonderworks", "/decks", "/appstracker", "/careers", "/contact", "/privacy"])
   test(`${path} opens, with a heading and no script error`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
