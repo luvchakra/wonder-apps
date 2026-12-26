@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { best, byWeekday, growth, kept, overdue, postOf, trend, weekly } from "@/lib/marketing/analysis";
+import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
+import { heldBy, weekStart } from "@/lib/marketing/rules";
+import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
+import { shape, withKnown, type Day, type StoredActivity, type StoredPost } from "@/lib/marketing/store";
+
+const UC = "UCaaaaaaaaaaaaaaaaaaaaaa";
+const act = (o: Partial<StoredActivity> = {}): StoredActivity => ({ id: "a", version: 1, app: "wonderworks", platform: "youtube", kind: "post", title: "T", text: "Words", where: "", day: "2026-12-28", time: "18:30", status: "approved", link: "", result: "", ...o });
+const acc = { ...defaultAccount("wonderworks"), mode: "on" as const, perDay: 2, perWeek: 3 };
+const post = (o: Partial<StoredPost>): StoredPost => ({ app: "wonderworks", platform: "youtube", readAt: "", id: "v", title: "V", url: "", at: "2026-12-28T10:00:00Z", kind: "Video", views: 1, likes: 0, comments: null, reach: null, saves: null, shares: null, ...o });
+const realFetch = globalThis.fetch;
+afterEach(() => { globalThis.fetch = realFetch; });
+
+test("channel links and names are read, anything else is refused", () => {
+  assert.equal(parseChannel("youtube", `https://www.youtube.com/channel/${UC}`)?.channelId, UC);
+  assert.equal(parseChannel("youtube", "https://youtube.com/@Some-Name/videos")?.handle, "@Some-Name");
+  assert.equal(parseChannel("instagram", "https://www.instagram.com/Some.Name/?hl=en")?.url, "https://www.instagram.com/some.name/");
+  for (const bad of ["https://evil.example/@x/..", "https://www.youtube.com/watch?v=abc", "javascript:alert(1)", "a b"]) assert.equal(parseChannel("youtube", bad), null, bad);
+  assert.equal(parseChannel("instagram", "https://instagram.com.evil.example/x"), null);
+});
+
+test("an approved activity inside the rules may go out", () => {
+  const a = act();
+  assert.deepEqual(heldBy(a, defaultControls, acc, [a]), []);
+});
+
+test("each control holds an activity", () => {
+  const a = act();
+  const why = (x: StoredActivity, c = {}, s = {}, all: StoredActivity[] = [x]) => heldBy(x, { ...defaultControls, ...c }, { ...acc, ...s }, all).join();
+  assert.match(why(a, { paused: true }), /paused/);
+  assert.match(why(a, {}, { mode: "off" }), /YouTube is off/);
+  assert.match(why(act({ status: "planned" })), /approval/);
+  assert.equal(why(act({ status: "planned" }), { approval: false }), "");
+  assert.match(why(a, { days: [0] }), /Monday/);
+  assert.match(why(act({ time: "22:00" })), /Outside/);
+});
+
+test("limits count what comes first, done or planned, and leave course videos out", () => {
+  const first = act({ id: "1", time: "10:00", status: "done" });
+  const second = act({ id: "2", time: "11:00", status: "planned" });
+  const third = act({ id: "3", time: "12:00" });
+  assert.match(heldBy(third, defaultControls, acc, [first, second, third]).join(), /2 a day/);
+  assert.deepEqual(heldBy(third, defaultControls, acc, [{ ...first, kind: "lesson" }, second, third]), []);
+  assert.deepEqual(heldBy(third, defaultControls, acc, [{ ...first, app: "wonderhome" }, second, third]), []);
+  const later = act({ id: "4", day: "2027-01-03" });
+  assert.match(heldBy(later, defaultControls, acc, [first, second, third, later]).join(), /3 a week/);
+  assert.deepEqual(heldBy({ ...later, day: "2027-01-04" }, defaultControls, acc, [first, second, third]), []);
+  assert.equal(weekStart("2027-01-03"), "2026-12-28");
+});
+
+test("approval belongs to the wording it was given for", () => {
+  const before: Activity = act();
+  assert.equal(settledStatus(act({ day: "2026-12-30", result: "x" }), before), "approved");
+  assert.equal(settledStatus(act({ text: "Other words" }), before), "planned");
+  assert.equal(settledStatus(act(), null), "planned");
+  assert.equal(settledStatus(act(), act({ status: "planned" })), "planned");
+});
+
+test("a plan needs a date, links are https only, and the account form can't set the channel id", () => {
+  assert.equal(activity.safeParse(act({ day: "" })).success, false);
+  assert.equal(activity.safeParse(act({ day: "", status: "idea" })).success, true);
+  assert.equal(activity.safeParse(act({ link: "javascript:alert(1)" })).success, false);
+  const r = change.parse({ action: "account", app: "wonderworks", platform: "youtube", version: 0, account: { link: "", mode: "off", perDay: 1, perWeek: 1, goal: 0, note: "", channelId: UC } });
+  assert.equal("channelId" in (r as { account: object }).account, false);
+});
+
+test("unreadable rules pause everything instead of allowing it", () => {
+  const s = shape({ records: [{ id: "controls", version: 4, updated_at: "", data: { paused: "no" } }], days: [], posts: [], readings: [] });
+  assert.equal(s.controls.paused, true);
+  assert.equal(s.controls.version, 4);
+  assert.equal(s.unreadable, 1);
+  assert.equal(shape({ records: [], days: [], posts: [], readings: [] }).controls.paused, false);
+});
+
+const FEED = `<?xml version="1.0"?><feed xmlns:yt="x"><title>C</title><entry><yt:videoId>abc_DEF-123</yt:videoId><title>Cats &amp; dogs</title><published>2026-12-26T12:12:03+00:00</published><media:group><media:community><media:starRating count="2" average="5.00" min="1" max="5"/><media:statistics views="7"/></media:community></media:group></entry></feed>`;
+
+test("the public feed gives views and likes, and never claims a channel total", async () => {
+  assert.deepEqual(parseFeed(FEED).map((p) => [p.id, p.title, p.views, p.likes, p.comments]), [["abc_DEF-123", "Cats & dogs", 7, 2, null]]);
+  assert.throws(() => parseFeed("<html>consent</html>"), ReadProblem);
+  globalThis.fetch = async () => new Response(FEED);
+  const r = await readChannel("youtube", UC, null);
+  assert.deepEqual([r?.totals.source, r?.totals.followers, r?.totals.posts, r?.totals.views], ["feed", null, null, 7]);
+  assert.equal(await readChannel("instagram", "", null), null);
+});
+
+test("with a key every page of videos is read, and the key stays out of addresses", async () => {
+  const seen: string[] = [];
+  globalThis.fetch = async (u, init) => {
+    const url = String(u);
+    seen.push(url);
+    assert.equal(new Headers(init?.headers).get("x-goog-api-key"), "SECRET");
+    if (url.includes("/channels?")) return Response.json({ items: [{ id: UC, statistics: { viewCount: "50", videoCount: "2", subscriberCount: "9" }, contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] });
+    if (url.includes("/playlistItems?")) return Response.json(url.includes("pageToken=n") ? { items: [{ contentDetails: { videoId: "b" } }] } : { items: [{ contentDetails: { videoId: "a" } }], nextPageToken: "n" });
+    return Response.json({ items: ["a", "b"].map((id) => ({ id, snippet: { title: id, publishedAt: "2026-12-26T00:00:00Z" }, statistics: { viewCount: "3" } })) });
+  };
+  const r = await readChannel("youtube", UC, "SECRET");
+  assert.equal(r?.posts.length, 2);
+  assert.deepEqual([r?.totals.views, r?.totals.followers, r?.totals.likes], [50, 9, null]);
+  assert.ok(seen.every((u) => !u.includes("SECRET")));
+});
+
+test("Instagram numbers that can't be read stay unknown, and a dead key says so", async () => {
+  globalThis.fetch = async (u) => {
+    const url = String(u);
+    if (url.includes("/insights")) return Response.json({ error: { code: 100 } }, { status: 400 });
+    if (url.includes("me/media")) return Response.json({ data: [{ id: "1", caption: "One\nTwo", media_product_type: "REELS", permalink: "https://www.instagram.com/reel/x/", like_count: 4, comments_count: 1 }] });
+    return Response.json({ followers_count: 12, media_count: 1 });
+  };
+  const r = await readChannel("instagram", "", "SECRET");
+  assert.deepEqual([r?.posts[0].title, r?.posts[0].kind, r?.posts[0].views, r?.totals.views, r?.totals.likes], ["One", "Reel", null, null, 4]);
+  globalThis.fetch = async () => Response.json({ error: { code: 190 } }, { status: 400 });
+  await assert.rejects(readChannel("instagram", "", "SECRET"), /new one/);
+});
+
+test("items that drop out of the feed still count in the total", () => {
+  const r = withKnown({ posts: [post({ id: "new", views: 2 })], totals: { source: "feed", followers: null, posts: null, views: 2, likes: 0, comments: null } }, [post({ id: "old", views: 5 }), post({ id: "new", views: 1 })]);
+  assert.equal(r.totals.views, 7);
+  assert.equal(r.posts.length, 1);
+});
+
+test("trends leave gaps before the first reading and never mix sources", () => {
+  const d = (day: string, views: number, source: "feed" | "api"): Day => ({ app: "wonderworks", platform: "youtube", day, data: { source, views, followers: null, posts: null, likes: null, comments: null } });
+  const range = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+  const days = [d("2026-12-01", 5, "feed"), d("2026-12-02", 100, "api"), d("2026-12-04", 120, "api")];
+  assert.deepEqual(trend(days, "wonderworks", "youtube", range, "views"), [null, 100, 100, 120]);
+  assert.equal(growth([null, 100, 100, 120]), 20);
+  assert.equal(growth([null, 100]), null);
+});
+
+test("the plan is measured only by what was due", () => {
+  const today = "2026-12-30";
+  const l = [act({ id: "1", status: "done", day: "2026-12-28" }), act({ id: "2", day: "2026-12-29" }), act({ id: "3", day: today }), act({ id: "4", day: "2027-01-02" }), act({ id: "5", kind: "lesson", status: "done", day: "2026-12-28" })];
+  assert.deepEqual(kept(l, today, "2026-12-01"), { done: 1, due: 2 });
+  assert.deepEqual(overdue(l, today).map((a) => a.id), ["2"]);
+  const w = weekly(l, today, 4);
+  assert.equal(w.length, 6);
+  assert.deepEqual(w[3], { week: "2026-12-28", done: 2, planned: 3 });
+});
+
+test("best items, weekdays and an activity's own video", () => {
+  const posts = [post({ id: "a", views: 3 }), post({ id: "b", views: 9 }), post({ id: "c", views: null }), post({ id: "d", views: 1 })];
+  assert.deepEqual(best(posts, 2).map((p) => p.id), ["b", "a"]);
+  assert.deepEqual(byWeekday(posts, "Asia/Kolkata"), [{ label: "Mon (3 posts)", value: 3 }]);
+  assert.equal(postOf(act({ link: "https://www.youtube.com/watch?v=b" }), posts)?.id, "b");
+  assert.equal(postOf(act({ link: "https://www.youtube.com/watch?v=someoneelse&lc=1" }), posts), undefined);
+});

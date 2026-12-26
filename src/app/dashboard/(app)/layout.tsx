@@ -19,7 +19,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const apps = (await dashProducts()).map((s) => ({ slug: s.slug, name: s.name, color: appColor(s.slug) }));
   return (
     <div className="dash lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="border-b p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-b-0 lg:border-r lg:p-5" style={{ borderColor: "var(--d-line)" }}>
+      <aside className="border-b p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-5" style={{ borderColor: "var(--d-line)" }}>
         <Link href="/dashboard" className="mb-4 flex items-center gap-2.5 lg:mb-8">
           <Logo className="h-6 w-auto" />
           <span className="flex flex-col leading-tight">

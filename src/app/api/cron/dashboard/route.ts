@@ -4,6 +4,7 @@ import { noStore } from "@/lib/dashboard/request-guards";
 import { alertOnProblems } from "@/lib/dashboard/alerts";
 import { dashProducts, namesOf } from "@/lib/dashboard/products";
 import { collectAndStore } from "@/lib/dashboard/store";
+import { collectIfOn } from "@/lib/marketing/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
  * `Authorization: Bearer $CRON_SECRET`. It collects every dashboard period for every product
  * and stores them as today's numbers; pages and newsletters read only what is stored. If the
  * store fails or a connected product can't be read, the people who can sign in get one email.
+ * YouTube and Instagram numbers for the Marketing pages are read in the same run.
  * Only the morning run (no `run` in the address) emails, so a long outage is one email a day.
  */
 export async function GET(req: Request) {
@@ -27,7 +29,9 @@ export async function GET(req: Request) {
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!same(given, secret)) return NextResponse.json({ ok: false }, { status: 401, headers: noStore });
 
-  const r = await collectAndStore();
+  // Marketing numbers come along; a problem there shows on its own pages and never fails this run.
+  const [r, marketing] = await Promise.all([collectAndStore(), collectIfOn()]);
+  if (marketing) console.log(`[marketing] read ${marketing.read} channels, ${marketing.problems.length} problems`);
   console.log(`[dashboard] collection: stored ${r.stored} rows in ${r.ms} ms; ${r.products.map((p) => `${p.slug}=${p.status}`).join(", ")}`);
   const names = await dashProducts().then(namesOf).catch(() => ({}) as Record<string, string>);
   const alerted = new URL(req.url).searchParams.has("run") ? false : await alertOnProblems(r, names);

@@ -100,6 +100,12 @@ Full guide: `docs/releases.md`.
 
 - Credentials are encrypted by `src/lib/connections/vault.ts` (key: `CONNECTIONS_KEY_SECRET`, hosting settings only) before they reach `private.connection_secrets` (migrations `0008`, `0012`, `0014`). Showing one needs a sign-in from the last 30 minutes and is always logged; keep both. Never log, commit or return a stored value; never add a fallback key. Guide: `docs/dashboard/README.md`, Connections.
 
+## Marketing (/dashboard/marketing): private
+
+- YouTube and Instagram per app: channels, done and planned activities, analysis, controls. Code: `src/lib/marketing/`, tables `private.marketing_*` (migration `0018`). Never commit activities, wording or keys.
+- The portal records and reads; it never posts. `heldBy()` (`rules.ts`) decides what may go out: check it before posting anything for an app. Approval counts only for the exact wording.
+- Numbers are public counts, never people. Not known is a dash, never zero. Guide: `docs/dashboard/README.md`, Marketing.
+
 ## Careers (/careers): run by WonderJobs
 
 Mechanics: `docs/careers.md`.

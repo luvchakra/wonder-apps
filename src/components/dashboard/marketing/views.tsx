@@ -1,0 +1,380 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { TimeChart } from "@/components/dashboard/charts";
+import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
+import { best, byKind, byWeekday, growth, kept, overdue, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
+import { heldBy } from "@/lib/marketing/rules";
+import { APPS, KINDS, MODES, PLATFORMS, STATUSES, type AppId, type Platform } from "@/lib/marketing/schema";
+import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost } from "@/lib/marketing/store";
+import { addDays } from "@/lib/dashboard/window";
+import { AccountForm, ActivityActions, ControlsForm, KeyForm, NewActivity, PauseAll, ReadNow } from "./client";
+
+const ink2 = { color: "var(--d-ink-2)" };
+const soft = { color: "var(--d-ink-3)" };
+const TZ = "Asia/Kolkata";
+const RANGE_DAYS = [7, 30, 90] as const;
+const appOf = (id: AppId) => APPS.find((a) => a.id === id)!;
+const count = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("en-IN"));
+const dayText = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const instant = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ });
+const date = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: TZ }) : "—");
+const followersWord = (p: Platform) => (p === "youtube" ? "Subscribers" : "Followers");
+const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">{children}</a>;
+
+export type Props = { m: Marketing; app: AppId; today: string };
+
+export function AppPills({ base, current, all, extra = "" }: { base: string; current: AppId | null; all?: boolean; extra?: string }) {
+  const pill = (href: string, label: string, on: boolean) => (
+    <Link key={label} href={href} aria-current={on ? "true" : undefined} className="shrink-0 rounded-full px-4 py-2 text-sm" style={{ background: on ? "#fff" : "var(--d-card)", color: on ? "#0c0c0e" : "var(--d-ink-2)" }}>{label}</Link>
+  );
+  return (
+    <nav aria-label="App" className="flex gap-1.5 overflow-x-auto">
+      {all ? pill(base, "All apps", current === null) : null}
+      {APPS.map((a) => pill(`${base}?app=${a.id}${extra}`, a.name, a.id === current))}
+    </nav>
+  );
+}
+
+function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div className="dash-card p-4 sm:p-5">
+      <p className="dash-eyebrow">{label}</p>
+      <p className="mt-3 text-[1.6rem] font-semibold leading-none tabular-nums tracking-tight sm:text-[2rem]">{value}</p>
+      <p className="mt-3 text-xs" style={soft}>{sub}</p>
+    </div>
+  );
+}
+
+const DOT = { on: "#0ca30c", paused: "#fab219", off: "#8c8b84" } as const;
+const Mode = ({ a }: { a: StoredAccount }) => (
+  <span className="inline-flex items-center gap-1.5 text-xs" style={ink2}>
+    <span className="size-2 rounded-full" style={{ background: DOT[a.mode] }} aria-hidden />
+    {a.url ? MODES[a.mode] : "No account yet"}
+  </span>
+);
+
+function ReadingNote({ r, a }: { r?: LastReading; a: StoredAccount }) {
+  if (!a.url) return null;
+  if (r?.problem) return <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>The last reading on {instant(r.at)} failed: {r.problem} {r.ok_at ? `The numbers below are from ${instant(r.ok_at)}.` : ""}</p>;
+  if (r?.ok_at) return <p className="text-sm" style={soft}>Read {instant(r.ok_at)}, India time.</p>;
+  return <p className="text-sm" style={soft}>{a.platform === "instagram" && !a.keyed ? "Instagram gives no numbers without a key. Add it below." : "Not read yet."}</p>;
+}
+
+export function ActivityList({ list, m, today, empty }: { list: StoredActivity[]; m: Marketing; today: string; empty: string }) {
+  if (!list.length) return <Empty>{empty}</Empty>;
+  return (
+    <ul>
+      {list.map((a) => {
+        const held = heldBy(a, m.controls, m.accounts.find((x) => x.app === a.app && x.platform === a.platform)!, m.activities);
+        const waiting = a.status === "planned" || a.status === "approved";
+        const late = waiting && a.day && a.day < today;
+        const post = postOf(a, m.posts);
+        return (
+          <li key={a.id} className="border-t py-4 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
+            <p className="text-sm font-medium" style={{ color: "#fff" }}>{a.title}</p>
+            <p className="mt-1 text-xs" style={soft}>
+              {[STATUSES[a.status], a.day ? `${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", appOf(a.app).name, PLATFORMS[a.platform], KINDS[a.kind]].join(" · ")}
+            </p>
+            {late ? <p className="mt-1.5 text-sm" style={{ color: "#ffd479" }}>The date has passed and it isn&apos;t marked done.</p> : null}
+            {waiting ? <p className="mt-1.5 text-sm" style={ink2}>{held.length ? `On hold: ${held.join(". ")}.` : "Ready to go out."}</p> : null}
+            {post ? <p className="mt-1.5 text-sm" style={ink2}>Views {count(post.views)} · Likes {count(post.likes)} · Comments {count(post.comments)}</p> : null}
+            {a.result ? <p className="mt-1.5 whitespace-pre-line text-sm" style={ink2}>{a.result}</p> : null}
+            {a.link || a.where ? (
+              <p className="mt-1.5 flex flex-wrap gap-x-4 text-sm" style={ink2}>
+                {a.link ? <Out href={a.link}>See it live</Out> : null}
+                {a.where ? <Out href={a.where}>Page it goes on</Out> : null}
+              </p>
+            ) : null}
+            {a.text ? (
+              <details className="mt-1.5 text-sm" style={ink2} open={a.status === "planned" || undefined}>
+                <summary className="cursor-pointer text-xs" style={soft}>Wording</summary>
+                <p className="mt-1.5 max-w-3xl whitespace-pre-line break-words">{a.text}</p>
+              </details>
+            ) : null}
+            <ActivityActions stored={a} today={today} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const soonest = (a: StoredActivity, b: StoredActivity) => `${a.day || "9999"}${a.time || "99"}`.localeCompare(`${b.day || "9999"}${b.time || "99"}`);
+const latest = (a: StoredActivity, b: StoredActivity) => soonest(b, a);
+const waitingOnes = (l: StoredActivity[]) => l.filter((a) => a.status === "planned" || a.status === "approved").sort(soonest);
+
+export function Overview({ m, today }: Omit<Props, "app">) {
+  const soon = waitingOnes(m.activities).filter((a) => a.day <= addDays(today, 14));
+  const month = m.activities.filter((a) => a.status === "done" && a.day > addDays(today, -30));
+  const toApprove = m.activities.filter((a) => a.status === "planned").length;
+  const late = overdue(m.activities, today).length;
+  const failed = m.readings.filter((r) => r.problem && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Tile label="Done" value={count(month.length)} sub="in the last 30 days" />
+        <Tile label="Coming up" value={count(soon.length - late)} sub="in the next 14 days" />
+        <Tile label="Need approval" value={count(toApprove)} sub="planned, wording not approved" />
+        <Tile label="Overdue" value={count(late)} sub="date passed, not marked done" />
+      </div>
+      {failed.length ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>Couldn&apos;t read {failed.map((r) => `${appOf(r.app).name} on ${PLATFORMS[r.platform]}`).join(", ")}. The reason is on its page.</p> : null}
+      <Card title="Channels" hint="Public counts from the latest reading. A dash means not known.">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead><tr className="text-xs" style={soft}>{["App", "Channel", "Marketing", "Followers", "Views", "Done", "Planned"].map((h, i) => <th key={h} scope="col" className={`pb-2 pr-4 font-medium ${i > 2 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
+            <tbody>
+              {m.accounts.map((a) => {
+                const t = totals(m.days, a.app, a.platform)?.data;
+                const mine = m.activities.filter((x) => x.app === a.app && x.platform === a.platform);
+                return (
+                  <tr key={`${a.app}-${a.platform}`} className="border-t" style={{ borderColor: "var(--d-line)" }}>
+                    <th scope="row" className="py-2.5 pr-4 font-medium"><span className="mr-2 inline-block size-2.5 rounded-full" style={{ background: appOf(a.app).color }} aria-hidden />{appOf(a.app).name}</th>
+                    <td className="py-2.5 pr-4"><Link href={`/dashboard/marketing/${a.platform}?app=${a.app}`} className="underline underline-offset-2">{PLATFORMS[a.platform]}</Link></td>
+                    <td className="py-2.5 pr-4"><Mode a={a} /></td>
+                    {[t?.followers, t?.views, mine.filter((x) => x.status === "done").length, waitingOnes(mine).length].map((v, i) => <td key={i} className="py-2.5 pr-4 text-right tabular-nums" style={ink2}>{count(v)}</td>)}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <Card title="Coming up" hint="The next 14 days, and anything whose date has passed."><ActivityList list={soon} m={m} today={today} empty="Nothing is planned for the next 14 days." /></Card>
+    </>
+  );
+}
+
+function manageLinks(a: StoredAccount): [string, string][] {
+  if (!a.url) return [];
+  if (a.platform === "instagram") return [["Open profile", a.url], ["Edit profile", "https://www.instagram.com/accounts/edit/"], ["Insights", "https://www.instagram.com/accounts/insights/"], ["Messages", "https://www.instagram.com/direct/inbox/"]];
+  const studio = `https://studio.youtube.com/channel/${a.channelId}`;
+  return [["Open channel", a.url], ["Videos", `${studio}/videos/upload`], ["Playlists", `${studio}/playlists`], ["Comments", `${studio}/comments/inbox`], ["Channel analytics", `${studio}/analytics/tab-overview/period-default`], ["Name, picture and links", `${studio}/editing/profile`]];
+}
+
+function PostsTable({ posts, platform }: { posts: StoredPost[]; platform: Platform }) {
+  const extra = platform === "instagram";
+  const heads = ["Published", "Views", "Likes", "Comments", ...(extra ? ["Reached", "Saved", "Shared"] : [])];
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead><tr className="text-xs" style={soft}><th scope="col" className="pb-2 pr-4 font-medium">{extra ? "Post" : "Video"}</th>{heads.map((h) => <th key={h} scope="col" className="pb-2 pr-4 text-right font-medium">{h}</th>)}</tr></thead>
+        <tbody>
+          {posts.map((p) => (
+            <tr key={p.id} className="border-t" style={{ borderColor: "var(--d-line)" }}>
+              <th scope="row" className="max-w-sm py-2.5 pr-4 font-normal">{p.url ? <Out href={p.url}>{p.title}</Out> : p.title}</th>
+              <td className="whitespace-nowrap py-2.5 pr-4 text-right" style={ink2}>{date(p.at)}</td>
+              {[p.views, p.likes, p.comments, ...(extra ? [p.reach, p.saves, p.shares] : [])].map((v, i) => <td key={i} className="py-2.5 pr-4 text-right tabular-nums" style={ink2}>{count(v)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function KeyGuide({ platform }: { platform: Platform }) {
+  const steps: ReactNode[] =
+    platform === "youtube"
+      ? [
+          <>Sign in to Google with the account that should own the key and open <Out href="https://console.cloud.google.com/projectcreate">New project</Out>. Name it “WonderApps marketing”. Don&apos;t add billing; it isn&apos;t needed.</>,
+          <>Open <Out href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</Out>, check that project is chosen at the top, and press Enable.</>,
+          <>Open <Out href="https://console.cloud.google.com/apis/credentials">Credentials</Out>, press Create credentials, then API key. Under API restrictions choose YouTube Data API v3 only.</>,
+          <>Copy the key, paste it above and press Save key. One key works for every app.</>,
+        ]
+      : [
+          <>In Instagram, open <Out href="https://www.instagram.com/accounts/convert_to_professional_account/">Switch to a professional account</Out> and choose Business. It is free.</>,
+          <>At <Out href="https://developers.facebook.com/apps/creation/">Meta for Developers</Out>, create an app of the type Business.</>,
+          <>In the app&apos;s menu open Instagram, then “API setup with Instagram business login”. Add this Instagram account and press Generate token.</>,
+          <>Copy the token, paste it above and press Save key. It is renewed automatically from then on.</>,
+        ];
+  return (
+    <details className="mt-5 text-sm" style={ink2}>
+      <summary className="cursor-pointer">How to get the key</summary>
+      <ol className="mt-3 grid list-decimal gap-2 pl-5">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+    </details>
+  );
+}
+
+const SHOWN = 50;
+export function Channel({ m, app, today, platform }: Props & { platform: Platform }) {
+  const a = m.accounts.find((x) => x.app === app && x.platform === platform)!;
+  const { name, color } = appOf(app);
+  const day = totals(m.days, app, platform);
+  const t = day?.data;
+  const r = m.readings.find((x) => x.app === app && x.platform === platform);
+  const posts = m.posts.filter((p) => p.app === app && p.platform === platform).sort((x, y) => y.at.localeCompare(x.at));
+  const mine = m.activities.filter((x) => x.app === app && x.platform === platform);
+  const done = mine.filter((x) => x.status === "done").sort(latest);
+  const partial = t && (t.source === "feed" || platform === "instagram");
+  const asOf = day ? dayText(day.day) : undefined;
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 className="text-xl font-semibold">{name} on {PLATFORMS[platform]}</h2>
+          <Mode a={a} />
+        </div>
+        {a.url ? <ReadNow /> : null}
+      </div>
+      <ReadingNote r={r} a={a} />
+      {t ? (
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <StatTile label={followersWord(platform)} value={t.followers} format="int" color={color} snapshot asOf={asOf} hint={t.followers == null ? "Needs the key below." : a.goal ? `Goal: ${count(a.goal)}` : undefined} />
+          <StatTile label={partial ? "Views, items read so far" : "Views, whole channel"} value={t.views} format="int" color={color} snapshot asOf={asOf} />
+          <StatTile label={platform === "youtube" ? "Public videos" : "Posts"} value={t.posts} format="int" color={color} snapshot asOf={asOf} />
+          <StatTile label="Likes" value={t.likes} format="int" color={color} snapshot asOf={asOf} />
+        </div>
+      ) : null}
+      {a.goal && t?.followers != null ? <p className="text-sm" style={ink2}>{count(t.followers)} of the {count(a.goal)} goal ({Math.floor((t.followers / a.goal) * 100)}%).</p> : null}
+      {a.url ? (
+        <nav aria-label={`Manage on ${PLATFORMS[platform]}`} className="flex flex-wrap gap-2">
+          {manageLinks(a).map(([label, href]) => <a key={label} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium" style={{ border: "1px solid var(--d-line)" }}>{label}</a>)}
+        </nav>
+      ) : null}
+      <NewActivity key={`${app}-${platform}`} app={app} platform={platform} today={today} />
+      <Card title="Planned"><ActivityList list={waitingOnes(mine)} m={m} today={today} empty="Nothing is planned here." /></Card>
+      <Card title="Done" hint={done.length > 10 ? "The latest 10. The rest are under Activities." : undefined}><ActivityList list={done.slice(0, 10)} m={m} today={today} empty="Nothing has been done here yet." /></Card>
+      {a.url ? (
+        <Card title={platform === "youtube" ? "Videos" : "Posts"} hint={posts.length > SHOWN ? `The newest ${SHOWN} of the ${posts.length} read.` : t?.source === "feed" ? "Without a key, YouTube shows only the newest 15 videos at each reading." : undefined}>
+          {posts.length ? <PostsTable posts={posts.slice(0, SHOWN)} platform={platform} /> : <Empty>Nothing has been read yet.</Empty>}
+        </Card>
+      ) : null}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card title="Channel and limits"><AccountForm key={`${app}-${platform}`} stored={a} /></Card>
+        <Card
+          title={a.keyed ? "Numbers: key saved" : platform === "youtube" ? "Numbers: get the full picture" : "Numbers: connect Instagram"}
+          hint={platform === "youtube" ? "Works without a key for the newest 15 videos. A free key adds subscribers, comments and every video, for all apps at once. It can only read." : "Instagram needs a free key for this profile. The portal uses it only to read numbers."}
+        >
+          <KeyForm key={`${app}-${platform}`} app={app} platform={platform} keyed={a.keyed} />
+          <KeyGuide platform={platform} />
+        </Card>
+      </div>
+    </>
+  );
+}
+
+export function Activities({ m, app, today }: Omit<Props, "app"> & { app: AppId | null }) {
+  const l = m.activities.filter((a) => !app || a.app === app);
+  const ideas = l.filter((a) => a.status === "idea").sort(soonest);
+  const done = l.filter((a) => a.status === "done").sort(latest);
+  const skipped = l.filter((a) => a.status === "skipped").sort(latest);
+  return (
+    <>
+      <NewActivity key={app} app={app ?? "wonderworks"} platform="youtube" today={today} />
+      <Card title={`Planned (${waitingOnes(l).length})`} hint="Nothing is posted from this page. It holds the plan, your approval and the record."><ActivityList list={waitingOnes(l)} m={m} today={today} empty="Nothing is planned." /></Card>
+      {ideas.length ? <Card title={`Ideas (${ideas.length})`}><ActivityList list={ideas} m={m} today={today} empty="" /></Card> : null}
+      <Card title={`Done (${done.length})`}><ActivityList list={done} m={m} today={today} empty="Nothing has been done yet." /></Card>
+      {skipped.length ? <Card title={`Skipped (${skipped.length})`}><ActivityList list={skipped} m={m} today={today} empty="" /></Card> : null}
+    </>
+  );
+}
+
+const LINE: Record<Platform, string> = { youtube: "#e66767", instagram: "#9085e9" };
+export const analysisDays = (v: string | undefined) => RANGE_DAYS.find((d) => `${d}` === v) ?? 30;
+
+export function Analysis({ m, app, today, days }: Props & { days: number }) {
+  const range = Array.from({ length: days }, (_, i) => addDays(today, i - days + 1));
+  const platforms = Object.keys(PLATFORMS) as Platform[];
+  const mine = m.activities.filter((a) => a.app === app);
+  const series = (k: "followers" | "views") => platforms.map((p) => ({ name: PLATFORMS[p], color: LINE[p], values: trend(m.days, app, p, range, k) })).filter((s) => s.values.some((v) => v != null));
+  const followers = series("followers");
+  const views = series("views");
+  const gained = (s: { values: (number | null)[] }[]) => { const g = s.map((x) => growth(x.values)).filter((v): v is number => v != null); return g.length ? g.reduce((a, b) => a + b, 0) : null; };
+  const w = weekly(mine, today, Math.max(4, Math.ceil(days / 7)));
+  const k = kept(mine, today, range[0]);
+  const posts = m.posts.filter((p) => p.app === app);
+  const top = best(posts, 10);
+  const inRange = mine.filter((a) => a.day >= range[0] && a.day <= today);
+  const chart = (s: typeof views, label: string, waiting: string) => (s.length ? <TimeChart days={range} series={s} format="int" label={label} /> : <Empty>{waiting}</Empty>);
+  return (
+    <>
+      <nav aria-label="Period" className="flex gap-1.5">
+        {RANGE_DAYS.map((d) => <Link key={d} href={`/dashboard/marketing/analysis?app=${app}&days=${d}`} aria-current={d === days ? "true" : undefined} className="rounded-full px-3.5 py-1.5 text-xs font-medium" style={{ background: d === days ? "#fff" : "var(--d-card)", color: d === days ? "#0c0c0e" : "var(--d-ink-2)" }}>{d} days</Link>)}
+      </nav>
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Tile label="New followers" value={count(gained(followers))} sub={gained(followers) == null ? "needs readings on two days" : `in ${days} days`} />
+        <Tile label="New views" value={count(gained(views))} sub={gained(views) == null ? "needs readings on two days" : `in ${days} days`} />
+        <Tile label="Activities done" value={count(inRange.filter((a) => a.status === "done").length)} sub={`in ${days} days`} />
+        <Tile label="Plan kept" value={k.due ? `${Math.floor((k.done / k.due) * 100)}%` : "—"} sub={k.due ? `${k.done} of ${k.due} due were done` : "nothing due yet"} />
+      </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card title="Followers">{chart(followers, "Followers per day", "Needs a key on the YouTube or Instagram page.")}</Card>
+        <Card title="Views" hint="Running total. History starts with the first reading; earlier days stay empty.">{chart(views, "Total views per day", "No channel has been read yet.")}</Card>
+        <Card title="Activities per week" hint="By the Monday each week starts. The last two weeks are still to come.">
+          <TimeChart days={w.map((x) => x.week)} kind="bars" stacked format="int" label="Activities per week" series={[{ name: "Done", color: "#199e70", values: w.map((x) => x.done) }, { name: "Planned", color: "#6b6a64", values: w.map((x) => x.planned) }]} />
+        </Card>
+        <Card title="What was done, by type"><BreakdownBars items={byKind(inRange, KINDS)} color={appOf(app).color} format="int" /></Card>
+      </div>
+      <Card title="Best posts and videos" hint="By views, of everything read so far, whatever the period.">
+        {top.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead><tr className="text-xs" style={soft}>{["Title", "Where", "Published", "Views", "Likes, comments, saves, shares"].map((h, i) => <th key={h} scope="col" className={`pb-2 pr-4 font-medium ${i > 2 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
+              <tbody>
+                {top.map((p) => (
+                  <tr key={`${p.platform}-${p.id}`} className="border-t" style={{ borderColor: "var(--d-line)" }}>
+                    <th scope="row" className="max-w-sm py-2.5 pr-4 font-normal">{p.url ? <Out href={p.url}>{p.title}</Out> : p.title}</th>
+                    <td className="py-2.5 pr-4" style={ink2}>{PLATFORMS[p.platform]}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-4" style={ink2}>{date(p.at)}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums" style={ink2}>{count(p.views)}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums" style={ink2}>{count(p.reactions)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <Empty>Nothing has been read yet.</Empty>}
+      </Card>
+      <Card title="Typical views by publishing day" hint="The middle value for each weekday, for weekdays with at least three items. A hint, not proof: older items have had longer to be watched.">
+        <Weekdays posts={posts} color={appOf(app).color} />
+      </Card>
+    </>
+  );
+}
+
+function Weekdays({ posts, color }: { posts: StoredPost[]; color: string }) {
+  const d = byWeekday(posts, TZ);
+  if (!d.length) return <Empty>Needs at least three items published on the same weekday.</Empty>;
+  const max = Math.max(...d.map((x) => x.value), 1);
+  return (
+    <ul className="grid gap-2.5">
+      {d.map((x) => (
+        <li key={x.label}>
+          <div className="mb-1 flex justify-between text-xs"><span style={ink2}>{x.label}</span><strong className="tabular-nums">{count(x.value)}</strong></div>
+          <div className="h-2 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.07)" }}><div className="h-full rounded-full" style={{ width: `${(x.value / max) * 100}%`, background: color }} /></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ControlsView({ m }: { m: Marketing }) {
+  return (
+    <>
+      <Card title={m.controls.paused ? "All marketing is paused" : "Marketing is allowed"} hint="Holds every post and comment, for every app. Nothing already published is touched.">
+        <PauseAll paused={m.controls.paused} version={m.controls.version} />
+      </Card>
+      <Card title="Rules for every app" hint="Claude checks these before posting anything. Times are India time.">
+        <ControlsForm stored={m.controls} />
+      </Card>
+      <Card title="Per channel" hint="Open a channel to turn it on or off, or to change its limits and goal.">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead><tr className="text-xs" style={soft}>{["App", "Channel", "Marketing", "Most per day", "Most per week"].map((h) => <th key={h} scope="col" className="pb-2 pr-4 font-medium">{h}</th>)}</tr></thead>
+            <tbody>
+              {m.accounts.map((a) => (
+                <tr key={`${a.app}-${a.platform}`} className="border-t" style={{ borderColor: "var(--d-line)" }}>
+                  <th scope="row" className="py-2.5 pr-4 font-medium">{appOf(a.app).name}</th>
+                  <td className="py-2.5 pr-4"><Link href={`/dashboard/marketing/${a.platform}?app=${a.app}`} className="underline underline-offset-2">{PLATFORMS[a.platform]}</Link></td>
+                  <td className="py-2.5 pr-4"><Mode a={a} /></td>
+                  <td className="py-2.5 pr-4 tabular-nums" style={ink2}>{a.perDay}</td>
+                  <td className="py-2.5 pr-4 tabular-nums" style={ink2}>{a.perWeek}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}
