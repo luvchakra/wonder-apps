@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CircleSlash, ShieldCheck, Split } from "lucide-react";
 import { Card } from "@/components/dashboard/parts";
 import { ticketNumber } from "@/lib/plans/tickets";
-import { APPS, appView, beforeSwitches, changeNumber, DEFAULTS, resultText, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, type AppId, type ChangeRow, type Settings } from "@/lib/releases/model";
+import { APPS, appView, beforeSwitches, changeNumber, changePath, DEFAULTS, nameOf, resultText, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
 import type { ReleasesState, Setting } from "@/lib/releases/store";
 import { KeyForm, RollBack, TestSettings } from "./client";
 import { ChangeLink } from "./Flow";
@@ -38,21 +38,71 @@ export function Tickets({ ids }: { ids: string[] }) {
 
 const lastResult = (c: ChangeRow) => resultText((["live", "candidate", "test", "checks"] as const).flatMap((s) => c.stages[s]?.suites ?? []));
 
-/** Change requests as a table that turns into stacked rows on a phone. */
-export function ChangeTable({ changes, timeZone, showApp = false }: { changes: ChangeRow[]; timeZone: string; showApp?: boolean }) {
+/** "v3 to v7", "v3", or nothing when no version went live. */
+const versionsOf = (l: ChangeRow[]) => {
+  const n = [...new Set(l.filter((c) => c.kind === "change").flatMap((c) => c.release ?? []))].sort((a, b) => a - b);
+  return n.length > 1 ? `v${n[0]} to v${n.at(-1)}` : n.length ? `v${n[0]}` : "";
+};
+
+/** Change requests, one line each however many releases they hold. */
+export function GroupList({ groups, timeZone, showApp = false }: { groups: Group[]; timeZone: string; showApp?: boolean }) {
   return (
     <ul>
-      {changes.map((c) => (
-        <li key={c.id} className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t py-3 text-sm first:border-t-0 md:grid-cols-[minmax(0,1fr)_150px_170px]" style={{ borderColor: "var(--d-line)", color: "var(--d-ink-2)" }}>
-          <div className="min-w-0">
-            <ChangeLink id={c.id}> {c.title}</ChangeLink>
-            <p className="text-xs" style={{ color: "var(--d-ink-3)" }}>{showApp ? `${APPS[c.app]} · ` : ""}<Tickets ids={c.tickets} /></p>
-          </div>
-          <p>{STATES[c.state]}{versionName(c) ? ` · ${versionName(c)}` : ""}{c.replacedBy ? <span className="block text-xs" style={{ color: "var(--d-ink-3)" }}>by {changeNumber(c.replacedBy)}</span> : null}</p>
-          <p>{zoned(c.liveAt ?? c.updatedAt, timeZone)}<span className="block text-xs" style={{ color: "var(--d-ink-3)" }}>{lastResult(c)}</span></p>
+      {groups.map((g) => {
+        const l = g.releases.length ? g.releases : g.carried;
+        const back = g.releases.filter((c) => c.kind === "rollback").length;
+        return (
+          <li key={g.id} className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t py-3 text-sm first:border-t-0 md:grid-cols-[minmax(0,1fr)_150px_170px]" style={{ borderColor: "var(--d-line)", color: "var(--d-ink-2)" }}>
+            <div className="min-w-0">
+              <Link href={`/dashboard/tickets/changes/${g.id}`} style={{ color: "#fff" }}><span className="font-medium tabular-nums underline underline-offset-2">{changeNumber(g.id)}</span> {l[0].title}{l.length > 1 ? ` and ${l.length - 1} more` : ""}</Link>
+              <p className="text-xs" style={{ color: "var(--d-ink-3)" }}>{showApp ? `${APPS[g.app]} · ` : ""}<Tickets ids={[...new Set(l.flatMap((c) => c.tickets))]} /></p>
+            </div>
+            <p>{g.state}</p>
+            <p>{zoned(g.at, timeZone)}<span className="block text-xs" style={{ color: "var(--d-ink-3)" }}>{[g.releases.length ? `${g.releases.length} ${g.releases.length === 1 ? "release" : "releases"}` : "Not released", versionsOf(g.releases), back && `${back} rolled back`].filter(Boolean).join(", ")}</span></p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The releases in one change request, the one being looked at marked. */
+export function ReleaseList({ releases, open, timeZone }: { releases: ChangeRow[]; open: number; timeZone: string }) {
+  return (
+    <ul>
+      {releases.map((c) => (
+        <li key={c.id} className="border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+          <Link href={changePath(c)} scroll={false} aria-current={c.id === open ? "true" : undefined} className="grid min-h-11 grid-cols-[44px_1fr] gap-x-3 py-3 text-sm" style={{ color: "var(--d-ink-2)" }}>
+            <span className="font-medium tabular-nums" style={{ color: "#fff" }}>{versionName(c) || "–"}</span>
+            <span className="min-w-0">
+              <span className={c.id === open ? "" : "underline underline-offset-2"} style={{ color: "#fff" }}>{c.title}</span>
+              <span className="block text-xs">{STATES[c.state]}, {zoned(c.liveAt ?? c.updatedAt, timeZone)}{c.tickets.length ? ` · ${c.tickets.map(ticketNumber).join(", ")}` : ""}{lastResult(c) ? ` · ${lastResult(c)}` : ""}{c.id === open ? " · Shown below" : ""}</span>
+            </span>
+          </Link>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Open pull requests. They join the day's change request once they are accepted. */
+export function ComingNext({ changes, timeZone, showApp = false }: { changes: ChangeRow[]; timeZone: string; showApp?: boolean }) {
+  if (!changes.length) return null;
+  return (
+    <section className="border-t pt-4 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
+      <h3 className="mb-2 text-sm font-semibold" style={{ color: "#fff" }}>Coming next</h3>
+      <ul className="grid grid-cols-1 gap-2 text-sm" style={{ color: "var(--d-ink-2)" }}>
+        {changes.map((c) => {
+          const s = c.stages.checks?.status;
+          return (
+            <li key={c.id}>
+              <ChangeLink c={c} />
+              <span className="block text-xs">{showApp ? `${APPS[c.app]} · ` : ""}{c.mergedAt ? "Accepted, its release is about to start" : s === "failed" ? "A check failed. Claude fixes it; nothing is needed from you" : s === "running" ? "Being checked" : "Checked, not accepted yet"} · <Tickets ids={c.tickets} /> · {zoned(c.updatedAt, timeZone)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -71,13 +121,14 @@ export function AppIndex({ changes, settings }: { changes: ChangeRow[]; settings
           const v = appView(changes, app);
           const mode = settings ? testMode(beforeSwitches(changes, app) ? undefined : settingsOf(settings, app)) : null;
           const Icon = mode ? MODE[mode].Icon : null;
-          const next = v.active[0];
+          const next = v.active.find((c) => c.state !== "proposed");
+          const coming = v.active.filter((c) => c.state === "proposed").length;
           return (
             <li key={app} className="border-t" style={{ borderColor: "var(--d-line)" }}>
               <a href={`#${app}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm">
                 <span className="min-w-0">
                   <span className="font-medium" style={{ color: "#fff" }}>{APPS[app]}</span>
-                  <span className="block text-xs" style={{ color: "var(--d-ink-2)" }}>{[v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", next ? `${changeNumber(next.id)}: ${STATES[next.state].toLowerCase()}` : ""].filter(Boolean).join(" · ")}</span>
+                  <span className="block text-xs" style={{ color: "var(--d-ink-2)" }}>{[v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", next ? `${nameOf(next)}: ${STATES[next.state].toLowerCase()}` : "", coming ? `${coming} coming next` : ""].filter(Boolean).join(" · ")}</span>
                 </span>
                 {mode && Icon ? <span className="inline-flex shrink-0 items-center gap-1.5 text-xs" style={{ color: "var(--d-ink-2)" }}><Icon className="size-3.5" aria-hidden />{SHORT[mode]}</span> : null}
               </a>
