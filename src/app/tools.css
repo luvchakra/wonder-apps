@@ -584,22 +584,27 @@
   display: grid;
   gap: 0.625rem;
 }
-.app-cards a {
+.app-cards > li {
   display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  background: var(--card);
+}
+.app-cards > li > a {
+  display: flex;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  height: 100%;
   padding: 0.9rem 1.1rem;
   border-radius: 1rem;
-  background: var(--card);
 }
 .app-cards b {
   display: block;
   font-weight: 600;
   color: var(--ad);
 }
-.app-cards small {
+.app-cards > li > a small {
   display: block;
   color: var(--fg-muted);
   font-size: 0.95rem;

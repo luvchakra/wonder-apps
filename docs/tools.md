@@ -33,6 +33,7 @@ the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, c
 - Tools are yellow (`--tool`), ads take the app's colour and always say whose app it is, so an ad never looks like a tool's button. On a tool page the ad comes after the tool and its result.
 - The Ways of the Wise has no `startup` document (no deck or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`.
 - Our adverts carry no class or label named like an outside advert (`ad-strip`, `app-ad`): ad blockers hide those.
+- Each app's social handles show in the footer and on its home page card. They come from the portal's Marketing menu through `public.social_accounts()`: give the channel a link there and switch it on, and it appears within about ten minutes. WonderID is left out while its marketing is on hold.
 - Links to the apps are plain addresses: no `utm_` tags, and `rel="noopener"` without `noreferrer`, so an app can see the visitor came from this site.
 - WonderID has no ad while its marketing is on hold; the home page's card shows only its name and tagline.
 

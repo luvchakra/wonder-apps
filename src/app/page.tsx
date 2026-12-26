@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { OldHomeLinks } from "@/components/OldHomeLinks";
+import { SocialLinks } from "@/components/SocialLinks";
 import { AdStrip } from "@/components/AppAd";
 import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
 import { FileCounter } from "@/components/tools/FileCounter";
@@ -11,7 +12,7 @@ import { categories, lastStrip, type AdId } from "@/content/ads";
 import { site } from "@/content/site";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { accentInk } from "@/lib/accent";
-import { getStartups } from "@/lib/content/load";
+import { getSocialAccounts, getStartups } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
 const title = "Free online tools for photos, PDFs and forms";
@@ -27,7 +28,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const apps = [...(await getStartups()), waysOfWise];
+  const [startups, social] = await Promise.all([getStartups(), getSocialAccounts()]);
+  const apps = [...startups, waysOfWise];
   const appBySlug = (slug: AdId) => apps.find((s) => s.slug === slug)!;
   const data = {
     "@context": "https://schema.org",
@@ -88,6 +90,7 @@ export default async function Home() {
                   </span>
                   <ArrowUpRight className="size-5 shrink-0" aria-hidden />
                 </a>
+                <SocialLinks name={s.name} accounts={social.filter((a) => a.app === s.slug)} className="px-[1.1rem] pb-1" />
               </li>
             ))}
           </ul>

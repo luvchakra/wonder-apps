@@ -169,6 +169,11 @@ export async function startTestDb() {
          on conflict (name) do update set sha256 = excluded.sha256`,
         [writeKey],
       );
+      // Two channels the site shows, one that is paused and one of the app whose marketing is on hold.
+      for (const [platform, app, mode] of [["youtube", "wonderworks", "on"], ["instagram", "wonderworks", "on"], ["youtube", "wonderark", "paused"], ["youtube", "wonderid", "on"]]) {
+        const data = { mode, handle: `sample-${app}`, url: `https://www.${platform}.com/sample-${app}`, note: "private note" };
+        await db.query("insert into private.marketing_records (id, data, updated_by) values ($1, $2, 'sample')", [`account-${platform}-${app}`, data]);
+      }
     } finally {
       await db.end();
     }

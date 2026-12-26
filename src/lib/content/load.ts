@@ -9,6 +9,7 @@ import {
   DeckCopySchema,
   LegalDocSchema,
   SiteCopySchema,
+  SocialAccountsSchema,
   StartupSchema,
   TrackerMetaSchema,
   type DeckCopy,
@@ -154,6 +155,9 @@ export const getSiteCopy = cache(async (): Promise<SiteCopy> => {
   if (!main) throw new Error("Content site/main is missing.");
   return main.data;
 });
+
+/** The apps' social channels that are switched on in the portal's Marketing menu, by public slug. */
+export const getSocialAccounts = cache(async () => SocialAccountsSchema.parse(await restGet("rpc/social_accounts", CONTENT)));
 
 /**
  * The five startups in display order. Live traction items are filled from the product's latest

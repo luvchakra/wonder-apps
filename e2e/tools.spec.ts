@@ -381,7 +381,7 @@ test("the home page has every tool but the fixed sizes, and a card for each app"
   expect(listed.map((path) => path!.split("/").at(-1)).sort()).toEqual(shown.map((t) => t.slug).sort());
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of listed) expect(xml).toContain(`${path}</loc>`);
-  expect(await hosts(page.locator(".app-cards a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".app-cards > li > a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
   expect(await hosts(page.locator(".feature-strip a"))).toEqual([...["creator", "ark", "home", "works", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
   const lines = await page.locator(".feature-strip a").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
@@ -417,6 +417,16 @@ test("the categories are pills with a scroll bar on a phone, and our own adverts
   for (const path of ["/", "/tools/merge-pdf"]) {
     await page.goto(path);
     await expect(page.locator(".ad-strip, .app-ad, .ad-cta, [aria-label^='Advert']")).toHaveCount(0);
+  }
+});
+
+test("an app's social handles show in the footer and on its card, only for channels that are switched on", async ({ page }) => {
+  for (const [path, places] of [["/", 2], ["/tools/merge-pdf", 1]] as const) {
+    await page.goto(path);
+    const links = page.locator("a[href*='youtube.com'], a[href*='instagram.com']");
+    const seen = await links.evaluateAll((all) => (all as HTMLAnchorElement[]).map((a) => a.href));
+    expect(seen).toEqual(Array(places).fill(["https://www.youtube.com/sample-wonderworks", "https://www.instagram.com/sample-wonderworks"]).flat());
+    await expect(links.first()).toHaveAccessibleName("WonderWorks on YouTube: @sample-wonderworks");
   }
 });
 
