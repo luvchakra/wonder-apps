@@ -13,7 +13,9 @@ and advertise our own apps. There is no outside ad network.
 - `scripts/copy-pdfjs.mjs` copies pdf.js's run-time files to `public/pdfjs/` after every install; they are not committed.
 
 Files never leave the browser. The privacy page says so and `e2e/tools.spec.ts` fails on any request that
-isn't a page load, or anything kept in browser storage. `FilePromise` says it beside every file picker. If that ever changes, change the privacy page first.
+isn't a page load, or anything kept in browser storage. `FilePromise` says it beside every file picker.
+Opening a tool, adding a file and saving a result are counted as daily totals with nothing about
+the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, change the privacy page first.
 
 ## Ads
 

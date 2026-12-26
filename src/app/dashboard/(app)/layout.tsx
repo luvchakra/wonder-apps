@@ -10,13 +10,13 @@ import { Reminders } from "@/components/dashboard/tickets/Reminders";
 import { Logo, Wordmark } from "@/components/Logo";
 import { appColor } from "@/lib/dashboard/colors";
 import { requireSession } from "@/lib/dashboard/session";
-import { dashProducts } from "@/lib/dashboard/products";
+import { dashProducts, siteProduct } from "@/lib/dashboard/products";
 
 export const metadata: Metadata = { title: { default: "Founder dashboard · WonderApps", template: "%s · WonderApps portal" }, robots: { index: false, follow: false }, other: { robots: "noindex, nofollow, noai, noimageai" } };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
-  const apps = (await dashProducts()).map((s) => ({ slug: s.slug, name: s.name, color: appColor(s.slug) }));
+  const apps = [siteProduct, ...(await dashProducts())].map((s) => ({ slug: s.slug, name: s.name, color: appColor(s.slug) }));
   return (
     <div className="dash lg:grid lg:grid-cols-[248px_1fr]">
       <aside className="border-b p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-b-0 lg:border-r lg:p-5" style={{ borderColor: "var(--d-line)" }}>

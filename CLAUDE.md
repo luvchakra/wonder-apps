@@ -41,7 +41,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 ## Pages and components
 
-- The home page (`/`) is a search box, then the free tools with a thin advert between groups, then the headline and a small card per app; tool pages carry one ad. The investor home page it replaced is archived whole at `/portfolio` (not indexed). Files opened in a tool never leave the browser: no upload, no analytics, no outside ad network. No ad for WonderID while its marketing is on hold. The Ways of the Wise is advertised (`src/content/ways-of-wise.ts`) but isn't in the investor portfolio.
+- The home page (`/`) is a search box, then the free tools with a thin advert between groups, then the headline and a small card per app; tool pages carry one ad. The investor home page it replaced is archived whole at `/portfolio` (not indexed). Files opened in a tool never leave the browser: no upload, no outside analytics or ad network. Site use is counted as anonymous daily totals only (`src/lib/usage/`, `docs/dashboard/README.md`, WonderApps itself); anything more needs the privacy page changed first, with the founder's yes. No ad for WonderID while its marketing is on hold. The Ways of the Wise is advertised (`src/content/ways-of-wise.ts`) but isn't in the investor portfolio.
 - Device frames, screenshots, the way back to `/` (`BackToMain`, `ScrollMemory`) and theme details: `docs/ui.md`. Rules: one phone capture per startup; devices never overlap or get hand-cropped; WonderID shows public pages only; the way back returns to `/` at the scroll position left; dark and light bands use `.theme-dark` and `.theme-light`; colours are CSS variables; motion respects `prefers-reduced-motion`.
 - `startups/[slug]` is pre-rendered, so a new product needs a build.
 
@@ -49,7 +49,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, visitor data or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The last live reading of a day wins (every four hours); a backfill never changes an existing day.

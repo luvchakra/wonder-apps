@@ -15,7 +15,9 @@ const OTHER = "#6b6a65";
 export function toChart(def: SeriesDef, snap: AppSnapshot, w: Window, color: string): { days: string[]; series: ChartSeries[] } | null {
   const r = result(snap, def.id, "series");
   if (!r) return null;
-  const days = daysIn(w);
+  const first = def.fromFirstPoint ? r.points.reduce((a, p) => (p.day < a ? p.day : a), "9999") : "";
+  const days = daysIn(w).filter((d) => d >= first);
+  if (!days.length) return null;
   const idx = new Map(days.map((d, i) => [d, i]));
   const by = new Map<string, number[]>();
   for (const p of r.points) {
@@ -51,7 +53,9 @@ export function SetupPanel({ app, snap }: { app: AppDashboard; snap: AppSnapshot
         {unreachable ? <DatabaseZap className="size-5" style={{ color: "#e66767" }} /> : <PlugZap className="size-5" style={{ color: "#c3c2b7" }} />}
       </span>
       <h2 className="mt-5 text-xl font-semibold">{unreachable ? "The database didn't answer" : "Connect this product"}</h2>
-      {unreachable ? (
+      {app.source === "site" ? (
+        <p className="mt-2 max-w-xl text-sm leading-relaxed" style={{ color: "#c3c2b7" }}>This site&apos;s own totals couldn&apos;t be read ({snap.note}). Press Refresh to try again.</p>
+      ) : unreachable ? (
         <p className="mt-2 max-w-xl text-sm leading-relaxed" style={{ color: "#c3c2b7" }}>
           The connection was refused or timed out ({snap.note}). Check that <code className="rounded bg-white/10 px-1.5 py-0.5 text-xs">{app.envVar}</code> is the pooled, read-only URL and that the database is awake.
         </p>
@@ -115,13 +119,14 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
       {ORDER.map((sec) => {
         const defs = app.metrics.filter((m) => m.section === sec && !(m.kind === "stat" && m.headline) && m.id !== heroSeries?.id);
         if (!defs.length) return null;
+        const { title, blurb } = app.sections?.[sec] ?? SECTION_TITLES[sec];
         const stats = defs.filter((m) => m.kind === "stat");
         const rest = defs.filter((m) => m.kind !== "stat");
         return (
           <section key={sec} aria-labelledby={`sec-${sec}`} className="grid grid-cols-1 gap-4">
             <div className="mt-2">
-              <h2 id={`sec-${sec}`} className="text-xl font-semibold tracking-tight">{SECTION_TITLES[sec].title}</h2>
-              <p className="mt-1 text-sm" style={{ color: "#8c8b84" }}>{SECTION_TITLES[sec].blurb}</p>
+              <h2 id={`sec-${sec}`} className="text-xl font-semibold tracking-tight">{title}</h2>
+              <p className="mt-1 text-sm" style={{ color: "#8c8b84" }}>{blurb}</p>
             </div>
             {stats.length ? (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-4">
@@ -198,10 +203,10 @@ export function AppHeader({ app, name, snap, tagline }: { app: AppDashboard; nam
           <strong style={{ color: "#c3c2b7" }}>Watch first:</strong> {app.focus}
         </p>
         <p>
-          <strong style={{ color: "#c3c2b7" }}>How &ldquo;active&rdquo; is counted:</strong> {app.activeDefinition}
+          <strong style={{ color: "#c3c2b7" }}>{app.source === "site" ? <>How it is counted:</> : <>How &ldquo;active&rdquo; is counted:</>}</strong> {app.activeDefinition}{app.source === "site" && snap.note ? ` ${snap.note}` : ""}
         </p>
       </div>
-      <Link href={`/startups/${app.slug}`} className="mt-3 inline-flex items-center gap-1 text-xs underline-offset-4 hover:underline" style={{ color: "#8c8b84" }}>
+      <Link href={app.source === "site" ? "/" : `/startups/${app.slug}`} className="mt-3 inline-flex items-center gap-1 text-xs underline-offset-4 hover:underline" style={{ color: "#8c8b84" }}>
         Public page <ArrowUpRight className="size-3" />
       </Link>
     </header>

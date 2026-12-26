@@ -333,7 +333,8 @@
           "heading": "2. What we collect",
           "paragraphs": [
             "The free tools run entirely in your browser. The files you open and the signatures you draw stay on your device: they are never sent to us or to anyone else, and they are gone when you close the page.",
-            "This website has no visitor accounts and no analytics cookies. Its database holds only the site's own text and a daily record of each product's public engineering tracker; it holds nothing about you.",
+            "This website has no visitor accounts and no analytics cookies. Its database holds nothing about you: only the site's own text, a daily record of each product's public engineering tracker, and daily totals of how the site is used.",
+            "We count how the site is used: how often each page and free tool is opened and used, what kind of website visitors came from, whether they used a phone, tablet or computer, and which of our products they go on to open. Only the totals for each day are kept. We do not store your IP address, set a cookie or give you an identifier, and nothing about your files is included.",
             "If you submit the contact form, we receive the fields you fill in: your name, email address, organisation, the products you are interested in, and your message. Nothing else on the site records information about you.",
             "Links from this site to our products carry a tag naming the page you came from. It does not identify you."
           ]
