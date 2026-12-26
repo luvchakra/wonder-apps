@@ -2,11 +2,11 @@ import "server-only";
 import { after } from "next/server";
 import { sendMail } from "@/lib/dashboard/mail";
 import { dashboardConfig } from "@/lib/dashboard/config";
-import { subjectStamp } from "@/lib/dashboard/window";
+import { subjectStamp, zonedDate } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
-import { againReasons, APPS, besideFailed, changeNumber, DEFAULTS, existing, isMoving, isStale, logged, MERGED_MS, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
+import { againReasons, APPS, besideFailed, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -15,6 +15,8 @@ import { addChange, readChange, readReleases, readSettings, updateChange } from 
  */
 const BY = "Release pipeline";
 /** A ticket belongs to one app, so an app's pipeline can only touch its own. */
+/** One change request holds all of an app's releases of a day, by the founder's calendar. */
+const dayOf = (d: Date) => zonedDate(d, dashboardConfig.timeZone());
 const own = (app: AppId, l: string[]) => [...new Set(l.filter((t) => t.startsWith(`${app}-`)))];
 
 /** Emails the founder when it needs an answer or stopped. A failed send is logged; the page and its alert still say it. */
@@ -56,7 +58,7 @@ async function reopenTickets(ids: string[], text: string) {
 }
 
 async function stopped(c: ChangeRow) {
-  await tellTickets(c.tickets, `${changeNumber(c.id)} ${c.stages.live?.status === "failed" ? "went live, but the live check failed" : "stopped before going live"}. The change request has the details.`);
+  await tellTickets(c.tickets, `${nameOf(c)} ${c.stages.live?.status === "failed" ? "went live, but the live check failed" : "stopped before going live"}. The change request has the details.`);
   await alert(c);
 }
 
@@ -84,14 +86,14 @@ async function wentLive(saved: ChangeRow, others: ChangeRow[]) {
   for (const c of others.filter((x) => x.state === "live" && x.id !== saved.id)) await updateChange(c.id, (x) => (x.state === "live" ? { ...x, state: "past" } : null));
   if (saved.kind !== "change") return;
   const wait = saved.late?.status === "waiting" && !testsHold(saved);
-  await tellTickets(saved.tickets, `Live with ${changeNumber(saved.id)} (${versionName(saved)}). ${wait ? "Its automatic tests run beside it; a ticket it fixes closes when they pass." : saved.settings?.tests === false ? "Automatic tests are switched off for this app." : "Its tests passed before it went live."}`);
+  await tellTickets(saved.tickets, `Live with ${nameOf(saved)} (${versionName(saved)}). ${wait ? "Its automatic tests run beside it; a ticket it fixes closes when they pass." : saved.settings?.tests === false ? "Automatic tests are switched off for this app." : "Its tests passed before it went live."}`);
   if (!wait) await closeTickets(saved.fixes);
 }
 
 /** Something beside the live version failed. Nothing is undone; the founder and the tickets are told. */
 async function besideBroke(c: ChangeRow, what: string) {
   if (!besideFailed(c)) return;
-  await tellTickets(c.tickets, `${what} of ${changeNumber(c.id)} failed. It is still live. The change request has the details.`);
+  await tellTickets(c.tickets, `${what} of ${nameOf(c)} failed. It is still live. The change request has the details.`);
   await alert(c, "beside");
 }
 
@@ -218,8 +220,9 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
         return logged(withStage({ ...c, ...facts, state: "running", decision: c.sha === r.sha ? c.decision : undefined, stages: checks ? { checks } : {} }, settings?.holds === false ? "golive" : "test", { status: "running", run: r.run }, now), now, "Accepted. The pipeline started.");
       };
       const id = found?.id ?? (await addChange(app, start({ kind: "change", ...facts, state: "running", stages: {}, log: [] })));
-      if (found) await updateChange(found.id, start);
-      for (const c of replacedBy(changes, app, id, numbers)) await updateChange(c.id, (x) => logged({ ...x, state: "superseded", replacedBy: id }, now, `Now part of ${changeNumber(id)}.`));
+      const group = found?.group ?? groupFor(changes, app, id, facts.reasons, now, dayOf);
+      await updateChange(id, (c) => ({ ...(found ? start(c) : c), group }));
+      for (const c of replacedBy(changes, app, id, numbers)) await updateChange(c.id, (x) => logged({ ...x, state: "superseded", replacedBy: id, group }, now, `Now part of ${changeNumber(group)}.`));
       return ok({ id, skip: false, settings });
     }
 
@@ -257,7 +260,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const reasons = openReasons({ ...c, reasons: [...c.reasons.filter((x) => !x.key.startsWith("after-")), ...overtaken(changes, c)] }, changes);
       const saved = await updateChange(c.id, (x) => logged(withStage({ ...x, reasons, state: reasons.length ? "held" : "running" }, "golive", { status: reasons.length ? "waiting" : "running" }, now), now, `${testsHold(c) ? "Its tests passed. " : ""}${reasons.length ? "Waiting for the founder’s answer." : "Going live."}`));
       if (saved?.state === "held") {
-        await tellTickets(saved.tickets, `${changeNumber(saved.id)} waits for the founder’s answer before it goes live.`);
+        await tellTickets(saved.tickets, `${nameOf(saved)} waits for the founder’s answer before it goes live.`);
         await alert(saved);
       }
       return ok({ go: !reasons.length });
@@ -282,7 +285,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       if (!saved) return no(409, "No tests run beside that change request.");
       if (r.status === "failed") await besideBroke(saved, "The automatic tests");
       else if (saved.state === "live" || saved.state === "past") {
-        await tellTickets(saved.fixes, `The automatic tests of ${changeNumber(saved.id)} passed.`);
+        await tellTickets(saved.fixes, `The automatic tests of ${nameOf(saved)} passed.`);
         await closeTickets(saved.fixes);
       }
       return ok();
@@ -345,9 +348,9 @@ export async function answer(id: number, choice: "approved" | "rejected", note: 
           return;
         }
         const again = await rebuild(hosting, saved.sha).catch(() => null);
-        console.error(`[releases] ${changeNumber(id)} not switched at once; ${again ? "it is being built again" : "the pipeline will do it on its next look"}`);
+        console.error(`[releases] ${nameOf(saved)} not switched at once; ${again ? "it is being built again" : "the pipeline will do it on its next look"}`);
       });
-    await tellTickets(saved.tickets, `${changeNumber(id)} was ${choice} by the founder${note ? `: ${note}` : "."}`);
+    await tellTickets(saved.tickets, `${nameOf(saved)} was ${choice} by the founder${note ? `: ${note}` : "."}`);
     return { ok: true };
   } catch {
     return { ok: false, status: 502, error: "The database didn't save that. Try again." };
@@ -373,8 +376,12 @@ export async function rollBack(app: AppId, toId: number, note: string, by: strin
   let c: Change = { kind: "rollback", title: `Back to ${versionName(to)} from ${versionName(from)}`, state: "running", sha: to.sha, prs: to.prs, tickets, fixes: [], reasons: [], check: "", data: "none", release: to.release, liveUrl: to.liveUrl ?? from.liveUrl, rollback: from.rollback, settings: { tests: false, holds: false, live: (await settingsNow(app, changes.filter((c) => c.app === app))).live }, stages: {}, log: [], decision: { answer: "approved", by, at: now.toISOString(), note } };
   c = logged(withStage(c, "golive", { status: "running" }, now), now, `Rollback asked for${note ? `: ${note}` : "."}`, by);
   let id: number;
+  let inGroup = "";
   try {
     id = await addChange(app, c);
+    const group = groupFor(changes, app, id, [], now, dayOf);
+    await updateChange(id, (x) => ({ ...x, group }));
+    inGroup = changeNumber(group);
   } catch {
     return { ok: false, status: 502, error: "The database didn't save that, so nothing was changed. Try again." };
   }
@@ -389,8 +396,8 @@ export async function rollBack(app: AppId, toId: number, note: string, by: strin
     }
     const live = await updateChange(id, (x) => nowLive(x, to.release!, at, done.instant ? "Switched to the version already built and tested." : "Built again from the same code, because only the latest earlier version is kept ready."));
     for (const u of undone) {
-      await updateChange(u.id, (x) => logged({ ...x, state: "rolledback", replacedBy: id }, at, `Rolled back with ${changeNumber(id)}.`, by));
-      await reopenTickets(u.fixes, `Its fix was rolled back with ${changeNumber(id)}. Find what went wrong, fix it, and release it again.`);
+      await updateChange(u.id, (x) => logged({ ...x, state: "rolledback", replacedBy: id }, at, `Rolled back to ${versionName(to)} with ${inGroup}.`, by));
+      await reopenTickets(u.fixes, `Its fix was rolled back with ${inGroup}. Find what went wrong, fix it, and release it again.`);
     }
     if (live) {
       await wentLive(live, changes.filter((c) => c.app === app && !undone.includes(c)));

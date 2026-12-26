@@ -204,7 +204,7 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 
 `/dashboard/cicd` shows each app's changes on their way to its live site, what stopped them, what needs
 the founder, the planned next releases, the Roll back button and each app's test switches. `/dashboard/tickets/changes` lists the change requests
-(`CHG-12`). An app that has never reported says it isn't on the pipeline. Everything about it: [../releases.md](../releases.md).
+(`CHG-12`), one a day for each app with its releases inside. An app that has never reported says it isn't on the pipeline. Everything about it: [../releases.md](../releases.md).
 
 ## Pitch decks
 

@@ -1,7 +1,7 @@
 # Releases: from a pull request to the live site
 
 A change goes live by itself as soon as it is built and nothing needs a person. Its app's switches say
-which tests run, and whether they can stop it. Every go-live has a change request (`CHG-12`) in the portal with its tickets, version number, test results and
+which tests run, and whether they can stop it. Every go-live is in a change request (`CHG-12`) in the portal with its tickets, version number, test results and
 history. `/dashboard/cicd` shows each app's stages; `/dashboard/tickets/changes` lists the change
 requests. Both are private.
 
@@ -35,6 +35,17 @@ migration `0017`) and applies from the next release. A change request keeps the 
 - `release.mjs open` asks for the switches and writes `TESTS_HOLD`. If the database can't answer, the last
   release's answer is used. If the portal can't be reached at all, nothing is released.
 
+## Change requests: one a day for each app
+
+- A change request holds all of an app's releases of one day (the founder's calendar), each with its version,
+  tickets, tests and history. Its number is that of the day's first release. A rollback is a line in it.
+- A release that waits for an answer has a change request of its own, so the question stands alone.
+- An open pull request has none. It shows as "Coming next" and joins the day's once it is merged.
+- A version replaced on its way by a newer one is folded away in the change request of the newer one.
+- In `private.releases` a row is still one release, and rollback and the pipeline work per release. `group` in its
+  data is the change request (`groupFor()` in `model.ts`, set when the release starts), so the apps' pipelines
+  know nothing of it: the number they print may be that of the release. `/dashboard/tickets/changes/<n>` finds both.
+
 ## What a pull request says
 
 - `Fixes HUB-<n>` closes that ticket once the change is live. `Refs HUB-<n>` only comments on it: use
@@ -61,7 +72,7 @@ the Roll back button is there. Failed checks on an open pull request show on the
 
 CI/CD page (or the change request that is live) → Roll back → choose the version → confirm.
 
-- The rollback gets its own change request. Vercel switches in seconds to the version before the
+- The rollback is recorded in the day's change request. Vercel switches in seconds to the version before the
   current one. The free plan keeps only that one ready, so an older version is built again first, a few minutes.
 - The portal then checks the live site itself: it opens, and shows the right version. Tickets fixed by what was undone are reopened.
 - The rolled-back change is still on `main`. Fix or revert it; the next release that contains it
