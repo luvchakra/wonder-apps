@@ -37,7 +37,14 @@ type Base = {
   /** One short sentence: how it is counted. Shown in a tooltip and the newsletter footnotes. */
   hint?: string;
   section: SectionId;
-};
+} & Reads;
+
+/** What is counted on this site itself (src/lib/usage/events.ts), as daily totals. */
+export type UsageKind = "view" | "visit" | "file" | "done" | "click";
+export type SiteUsage = { since: string | null; rows: { day: string; kind: UsageKind; name: string; detail: string; n: number }[] };
+
+/** A product's metric is a query on its database; one of this site's own is worked out from its daily totals. Both give the same rows. */
+type Reads = { sql: string; from?: undefined } | { sql?: undefined; from: (usage: SiteUsage, w: Window) => Record<string, unknown>[] };
 
 /**
  * One number. SQL returns exactly one row: `value numeric` and (optionally)
@@ -48,7 +55,6 @@ type Base = {
 export type StatDef = Base & {
   kind: "stat";
   format: Format;
-  sql: string;
   /** Which direction is good news. Defaults to "up". "neutral" suppresses red/green. */
   good?: "up" | "down" | "neutral";
   snapshot?: boolean;
@@ -69,23 +75,22 @@ export type StatDef = Base & {
 export type SeriesDef = Base & {
   kind: "series";
   format: Format;
-  sql: string;
   /** Stack by the `series` column instead of a single line. */
   stacked?: boolean;
   style?: "area" | "bars";
+  /** Draw from the first day that has a row: earlier days weren't recorded, so they are not zeros. */
+  fromFirstPoint?: boolean;
 };
 
 /** Share of a whole. SQL returns `(label text, value numeric)`; the UI keeps the top 8 and folds the rest. */
 export type BreakdownDef = Base & {
   kind: "breakdown";
   format: Format;
-  sql: string;
 };
 
 /** Ordered steps. SQL returns `(step int, label text, value numeric)`; each step is a subset of the previous. */
 export type FunnelDef = Base & {
   kind: "funnel";
-  sql: string;
 };
 
 /**
@@ -95,7 +100,6 @@ export type FunnelDef = Base & {
  */
 export type CohortDef = Base & {
   kind: "cohort";
-  sql: string;
 };
 
 export type MetricDef = StatDef | SeriesDef | BreakdownDef | FunnelDef | CohortDef;
@@ -109,6 +113,10 @@ export type AppDashboard = {
   /** Plain-language note on how "active" is defined for this app. */
   activeDefinition: string;
   metrics: MetricDef[];
+  /** "site": this site's own usage, read from WonderApps' database instead of `envVar`'s. */
+  source?: "site";
+  /** Section headings that differ from SECTION_TITLES. */
+  sections?: Partial<Record<SectionId, { title: string; blurb: string }>>;
 };
 
 /* --- results ----------------------------------------------------------- */
