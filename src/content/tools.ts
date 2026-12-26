@@ -92,10 +92,10 @@ export const tools: ToolPage[] = [
     tool: "compress",
     name: "Compress image to 20 KB",
     blurb: "For signatures and very small upload limits.",
-    title: "Compress image to 20 KB, free and private",
+    title: "Compress or resize image to 20 KB, free",
     description: "Make a JPG smaller than 20 KB for an online form or signature upload. Add the image and download the result. Nothing is uploaded.",
     h1: "Compress an image to 20 KB",
-    intro: "Add your image and get a JPG just under 20 KB, ready for a form with a tight limit.",
+    intro: "Add your image and get a JPG just under 20 KB. It is compressed first, and resized only if it still doesn’t fit.",
     steps: ["Add your image. The limit is already set to 20 KB.", "Compare the new size and dimensions.", "Download the JPG."],
     faq: [
       {
@@ -118,11 +118,11 @@ export const tools: ToolPage[] = [
     tool: "compress",
     name: "Compress image to 50 KB",
     blurb: "A common limit for application photos.",
-    title: "Compress image to 50 KB, free and private",
+    title: "Compress or resize image to 50 KB, free",
     description:
       "Make a JPG smaller than 50 KB for an application form or profile photo. Add the image and download the result. Nothing is uploaded.",
     h1: "Compress an image to 50 KB",
-    intro: "Add your photo and get a JPG just under 50 KB, a common limit for application photos.",
+    intro: "Add your photo and get a JPG just under 50 KB, a common limit for application photos. It is resized only if it needs to be.",
     steps: ["Add your photo. The limit is already set to 50 KB.", "Compare the new size and dimensions.", "Download the JPG."],
     faq: [
       {
@@ -145,7 +145,7 @@ export const tools: ToolPage[] = [
     tool: "compress",
     name: "Compress image to 100 KB",
     blurb: "For document scans and website images.",
-    title: "Compress image to 100 KB, free and private",
+    title: "Compress or resize image to 100 KB, free",
     description:
       "Make a JPG smaller than 100 KB for a document upload, email or website. Add the image and download the result. Nothing is uploaded.",
     h1: "Compress an image to 100 KB",
@@ -187,6 +187,10 @@ export const tools: ToolPage[] = [
       {
         q: "How many pixels is a 35 × 45 mm photo?",
         a: "At 300 dots per inch, which is normal print quality, it is 413 × 531 pixels. A 2 × 2 inch photo is 600 × 600 pixels.",
+      },
+      {
+        q: "What is a passport size photo in cm and inches?",
+        a: "Two sizes are common: 3.5 × 4.5 cm, which is about 1.4 × 1.8 inches, and 2 × 2 inches, which is about 5.1 × 5.1 cm and is what the United States uses. Both are presets here.",
       },
       {
         q: "Does this guarantee my photo is accepted?",
@@ -245,6 +249,7 @@ export const tools: ToolPage[] = [
     faq: [
       privacy,
       { q: "Is there a limit on files or pages?", a: "We set none. Very large files depend on the memory of your phone or computer." },
+      { q: "Can I merge a JPG with a PDF?", a: "Yes, in two steps. Turn the picture into a PDF with JPG to PDF, then add both PDFs here." },
       { q: "Can I merge a password-protected PDF?", a: "Not yet. Save a copy without the password first, then add that copy." },
       { q: "What happens to fillable form fields?", a: "The answers stay visible, but they become part of the page and can no longer be edited." },
     ],

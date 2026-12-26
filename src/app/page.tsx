@@ -13,7 +13,7 @@ import { accentInk } from "@/lib/accent";
 import { getStartups } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
-const title = "Free PDF and image tools, and apps for the bigger jobs";
+const title = "Free PDF and image tools: resize, compress, merge, sign";
 
 export const metadata: Metadata = {
   ...pageMeta({
@@ -28,7 +28,13 @@ export const metadata: Metadata = {
 export default async function Home() {
   const apps = [...(await getStartups()), waysOfWise];
   const appBySlug = (slug: AdId) => apps.find((s) => s.slug === slug)!;
-  const data = { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: site.url };
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", name: site.name, url: site.url },
+      { "@type": "Organization", name: site.name, url: site.url, logo: `${site.url}/apple-icon.png` },
+    ],
+  };
   return (
     <>
       <div data-home hidden />

@@ -17,6 +17,14 @@ isn't a page load, or anything kept in browser storage. `FilePromise` says it be
 Opening a tool, adding a file and saving a result are counted as daily totals with nothing about
 the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, change the privacy page first.
 
+## Being found in search
+
+- One page per real need, with something only that page has. Google treats near-identical pages that differ only in a number as doorway pages, so a new size page needs its own facts.
+- `src/content/asked-sizes.ts`: sizes real forms ask for, each read in the publisher's own document.
+- Titles use the words people type ("compress or resize image to 50 KB"), up to 65 characters.
+- No FAQ or how-to markup for search: Google stopped showing both. No star ratings: we have no reviews.
+- The sitemap follows `tools.ts`. Google Search Console shows which searches find us; let it decide the next tool.
+
 ## Ads
 
 - `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each group of tools is followed by one thin advert for a feature that fits (`toolGroups`), and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
