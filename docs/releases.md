@@ -106,6 +106,13 @@ needs it, so both the old and the new version work with the database at every mo
    there) for GitHub's issuer, limited to that repository and `main`, for `production` (the final check) and the
    environment the test site runs in. The tests send GitHub's identity token as
    `x-vercel-trusted-oidc-idp-token`, to that address only. No key is stored and the login stays on for everyone else.
+   - The rule: issuer `https://token.actions.githubusercontent.com`; claims `aud` = `https://github.com/<owner>`,
+     `repository` = `<owner>/<repository>`, `ref` = `refs/heads/main`; to `production`. First used in CHG-13.
+   - The job needs `id-token: write` and asks GitHub for a token with that audience. Fetch a new one every two
+     minutes and mask it in the log. In Playwright add the header in `context.route()` for the checked
+     origin, never in `extraHTTPHeaders`. An overridden header also follows a redirect, so don't let
+     these checks follow one to another site.
+   - Check in the same run that a request without the token still meets the login.
 4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
    as the team's default. If it is, GitHub never hears about a new version and nothing starts.
 5. Every build of the repository starts `release.yml`, a test site's too. Its job runs only for production
