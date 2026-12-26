@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { CircleSlash, ShieldCheck, Split } from "lucide-react";
 import { Card } from "@/components/dashboard/parts";
 import { ticketNumber } from "@/lib/plans/tickets";
-import { APPS, changeNumber, resultText, rollbackTargets, serving, STATES, undoneBy, versionName, type AppId, type ChangeRow } from "@/lib/releases/model";
-import type { ReleasesState } from "@/lib/releases/store";
-import { KeyForm, RollBack } from "./client";
+import { APPS, appView, beforeSwitches, changeNumber, DEFAULTS, resultText, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, type AppId, type ChangeRow, type Settings } from "@/lib/releases/model";
+import type { ReleasesState, Setting } from "@/lib/releases/store";
+import { KeyForm, RollBack, TestSettings } from "./client";
 import { ChangeLink } from "./Flow";
 import { zoned } from "./time";
 
@@ -53,6 +54,60 @@ export function ChangeTable({ changes, timeZone, showApp = false }: { changes: C
       ))}
     </ul>
   );
+}
+
+const MODE = {
+  off: { word: "Tests are off", Icon: CircleSlash },
+  beside: { word: "Tests run alongside, and don't stop a release", Icon: Split },
+  required: { word: "Tests must pass before going live", Icon: ShieldCheck },
+} as const;
+const SHORT = { off: "Tests off", beside: "Tests alongside", required: "Tests required" } as const;
+/** Every app on one screen: what is live, where its next change is, how its tests stand. Each opens its section. */
+export function AppIndex({ changes, settings }: { changes: ChangeRow[]; settings: Setting[] | null }) {
+  return (
+    <nav aria-label="Apps">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-8">
+        {(Object.keys(APPS) as AppId[]).map((app) => {
+          const v = appView(changes, app);
+          const mode = settings ? testMode(beforeSwitches(changes, app) ? undefined : settingsOf(settings, app)) : null;
+          const Icon = mode ? MODE[mode].Icon : null;
+          const next = v.active[0];
+          return (
+            <li key={app} className="border-t" style={{ borderColor: "var(--d-line)" }}>
+              <a href={`#${app}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <span className="font-medium" style={{ color: "#fff" }}>{APPS[app]}</span>
+                  <span className="block text-xs" style={{ color: "var(--d-ink-2)" }}>{[v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", next ? `${changeNumber(next.id)}: ${STATES[next.state].toLowerCase()}` : ""].filter(Boolean).join(" · ")}</span>
+                </span>
+                {mode && Icon ? <span className="inline-flex shrink-0 items-center gap-1.5 text-xs" style={{ color: "var(--d-ink-2)" }}><Icon className="size-3.5" aria-hidden />{SHORT[mode]}</span> : null}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** How the app's tests stand to its releases now, in words and a mark. */
+export function TestModeLabel({ settings }: { settings?: Settings }) {
+  const mode = testMode(settings);
+  const { word, Icon } = MODE[mode];
+  return <p className="inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-sm" style={{ color: "#fff", borderColor: "rgba(255,255,255,0.3)", borderStyle: mode === "required" ? "solid" : "dashed" }}><Icon className="size-4 shrink-0" aria-hidden />{word}</p>;
+}
+
+const SWITCHES = { tests: "Automatic tests", holds: "Tests can stop a release", live: "Live site check" } as const;
+/** The app's switches, with who changed them and when. `settings` is null when they couldn't be read. */
+export function TestSettingsPanel({ app, changes, settings, timeZone }: { app: AppId; changes: ChangeRow[]; settings: Setting[] | null; timeZone: string }) {
+  if (!settings) return <p className="text-sm" style={{ color: "var(--d-ink-3)" }}>The switches couldn&apos;t be read. Releases follow their last known positions. Reload in a minute.</p>;
+  const mine = settings.filter((s) => s.app === app);
+  const lines = mine.map((s, i) => {
+    const before = mine[i + 1] ?? DEFAULTS;
+    const what = (Object.keys(SWITCHES) as (keyof Settings)[]).filter((k) => s[k] !== before[k]).map((k) => `${SWITCHES[k]} switched ${s[k] ? "on" : "off"}`);
+    return `${what.join(", ") || "Saved without a change"} by ${s.changed_by}, ${zoned(s.changed_at, timeZone)}.`;
+  });
+  const note = beforeSwitches(changes, app) ? <p className="mb-3 text-sm" style={{ color: "var(--d-ink-2)" }}>Its last release still ran its tests first. These switches apply as soon as its pipeline has the new version.</p> : null;
+  return <>{note}<TestSettings app={app} now={settingsOf(settings, app)} shortSet={changes.find((c) => c.app === app && c.shortSet !== undefined)?.shortSet ?? false} changed={lines[0] ?? "Never changed."} history={lines} /></>;
 }
 
 /** The rollback control for one app, or how to set it up. Nothing until the app has two versions to choose between. */

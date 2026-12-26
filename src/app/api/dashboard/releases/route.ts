@@ -5,6 +5,7 @@ import { getSessionWithAge } from "@/lib/dashboard/session";
 import { connect } from "@/lib/releases/hosting";
 import { APPS, type AppId } from "@/lib/releases/model";
 import { answer, rollBack } from "@/lib/releases/service";
+import { saveSettings } from "@/lib/releases/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,11 +18,12 @@ const note = z.string().trim().max(2000).default("");
 const body = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("answer"), id, answer: z.enum(["approved", "rejected"]), note }),
   z.strictObject({ action: z.literal("rollback"), app, to: id, note }),
+  z.strictObject({ action: z.literal("settings"), app, tests: z.boolean(), holds: z.boolean(), live: z.boolean() }),
   z.strictObject({ action: z.literal("key"), app, key: z.string().max(400) }),
 ]);
 const fail = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers: noStore });
 
-/** Admin only: answer a change that waits, put an earlier version back, or save an app's hosting key. */
+/** Admin only: answer a change that waits, put an earlier version back, choose which tests run around an app's releases, or save its hosting key. */
 export async function POST(req: Request) {
   const session = await getSessionWithAge();
   if (!session) return fail(401, "Not signed in.");
@@ -37,6 +39,14 @@ export async function POST(req: Request) {
       return r.ok ? NextResponse.json(r, { headers: noStore }) : fail(400, r.error);
     } catch {
       return fail(502, "The key couldn't be checked or saved. Try again.");
+    }
+  }
+  if (d.action === "settings") {
+    try {
+      await saveSettings(d.app, { tests: d.tests, holds: d.holds, live: d.live }, session.email);
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    } catch {
+      return fail(502, "The database didn't save that, so nothing was changed. Try again.");
     }
   }
   const r = d.action === "answer" ? await answer(d.id, d.answer, d.note, session.email) : await rollBack(d.app, d.to, d.note, session.email);
