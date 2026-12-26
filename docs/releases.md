@@ -79,7 +79,8 @@ built, as before, because the tests need its address.
 ## When a person is asked
 
 Only when a rollback can't undo it (founder's decision, 2026-12-27; `asksFirst()` in `model.ts`): a database
-change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`) waits
+change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`, an `update`
+of a column the same file didn't add) waits
 (`held`). Everything else goes live by itself. Bringing back something that was rolled back is noted in the
 history. A version that was on its way when the site was rolled back is kept off, because it would undo the
 rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. 
@@ -88,7 +89,8 @@ It asks before the merge, because an app's migrations can reach the live databas
 the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.
 **Never merge past it, and never run such a migration on a live database before it is green**, by hand either:
 open the pull request first, and look at that check before running the SQL. A workflow
-that applies migrations after a merge starts with `release.mjs may-migrate` (needs `pull-requests: read` and
+that applies migrations after a merge starts with `release.mjs may-migrate` and every file that still waits to run, so an earlier refused one isn't
+carried in by a later merge (needs the full git history, `pull-requests: read` and
 `checks: read`), which stops it unless that check was green. GitHub holds the merge itself only where main requires
 the check, by name or through a job that needs it; here it doesn't. After a yes `release-approved.yml` runs the check again (or run it
 again by hand), and the release asks nothing more. The answer covers those very files: edited since, it is asked

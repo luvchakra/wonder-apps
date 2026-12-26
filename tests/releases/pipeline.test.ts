@@ -21,6 +21,18 @@ test("a migration that removes or changes stored data is found; comments and fun
   assert.deepEqual(dataChange("create table a (id int);\n-- drop table b\ncreate function f() returns void as $$ begin delete from x; end $$ language plpgsql;"), []);
   assert.equal(dataChange("alter table a drop column b;").length, 1);
   assert.equal(dataChange("ALTER TABLE a ALTER COLUMN b TYPE bigint; truncate c;").length, 2);
+  // Rights and names of functions aren't data; a DO block runs at once.
+  assert.deepEqual(dataChange("revoke insert, delete, truncate on a from anon;\nalter function f() rename to g;\ncreate trigger t after insert or update on a execute function f();\ncomment on table a is 'drop table; b';"), []);
+  assert.equal(dataChange("do $$ begin delete from a; end $$;").length, 1);
+  assert.equal(dataChange("alter table a rename to b;").length, 1);
+});
+
+test("an update that overwrites stored values is found; filling a new column isn't one", () => {
+  assert.deepEqual(dataChange("update a set b = 'x; y' where c = 1;"), ["overwrites stored values"]);
+  assert.deepEqual(dataChange("alter table a add column if not exists b text;\nupdate public.a as t set b = coalesce(c, d) from e where e.id = t.id;"), []);
+  assert.equal(dataChange("alter table a add column b text;\nupdate a set b = 1, c = 2;").length, 1);
+  assert.equal(dataChange("insert into a (b) values ('update a set b = 1');").length, 0);
+  assert.equal(dataChange("do $$ begin update a set b = 1; end $$;").length, 1);
 });
 
 test("reports: JUnit and Playwright are counted the same way, with the first failures", () => {

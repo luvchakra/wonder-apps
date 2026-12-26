@@ -8,8 +8,9 @@
  *                                                      can lose stored data has no yes in the portal
  *   node scripts/release.mjs merge                     from a pull request: waits for the jobs named in JOBS, reports
  *                                                      them, and merges and starts the release when all are green
- *   node scripts/release.mjs may-migrate               first step of a workflow that applies migrations after a
- *                                                      merge: fails unless that check was green
+ *   node scripts/release.mjs may-migrate [file]…       first step of a workflow that applies migrations after a
+ *                                                      merge: fails unless that check was green for the merge
+ *                                                      that brought each waiting file (needs the full history)
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
  *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true,
  *                                                      and TESTS_HOLD=true when its tests must pass first
@@ -82,10 +83,30 @@ const BREAKING = [
   [/\balter\s+column\s+\S+\s+(set\s+data\s+)?type\b/i, "changes the type of stored data"],
   [/\bset\s+not\s+null\b/i, "makes stored data required"],
 ];
-/** What a migration does to data already stored. Function bodies don't run when it is applied, so they don't count. */
+/**
+ * What a migration does to data already stored. A function's body doesn't run when it is applied, so it doesn't
+ * count; a DO block's does. Rights ("revoke truncate") and the name of a function aren't data either. Filling a
+ * column that the same file adds overwrites nothing.
+ */
 export function dataChange(sql) {
-  const plain = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(\$\w*\$)[\s\S]*?\1/g, "''");
-  return unique(BREAKING.filter(([re]) => re.test(plain)).map(([, what]) => what));
+  const quiet = /^(grant|revoke|comment|alter\s+default\s+privileges|(create(\s+or\s+replace)?|alter)\s+(function|procedure|trigger|policy|role|index|constraint)|drop\s+(function|trigger|policy|index))\b/i;
+  const bodies = [];
+  const plain = sql
+    .replace(/--.*$/gm, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(\bdo\s+(?:language\s+\w+\s+)?)?(\$\w*\$)([\s\S]*?)\2/gi, (_, runs, _tag, body) => (runs ? (bodies.push(body), "") : "''"))
+    .replace(/'(?:[^']|'')*'/g, "''");
+  const statements = plain.split(";").map((s) => s.trim()).filter((s) => s && !quiet.test(s));
+  const added = new Set([...plain.matchAll(/\badd\s+column\s+(?:if\s+not\s+exists\s+)?"?(\w+)/gi)].map((m) => m[1].toLowerCase()));
+  const overwrites = statements.some((s) => {
+    const set = /^(?:begin\s+|with\b[\s\S]*?\)\s*)?update\s+(?:only\s+)?[\w."]+(?:\s+(?:as\s+)?(?!set\b)\w+)?\s+set\s+([\s\S]*)/i.exec(s)?.[1];
+    if (!set) return false;
+    let depth = 0;
+    const flat = [...set].map((c) => ((depth += c === "(" ? 1 : c === ")" ? -1 : 0), depth ? " " : c)).join("");
+    const columns = flat.split(/\b(?:from|where|returning)\b/i)[0].split(",").map((x) => /^\s*"?(\w+)"?\s*=/.exec(x)?.[1].toLowerCase());
+    return !columns.every((c) => c && added.has(c));
+  });
+  return unique([...BREAKING.filter(([re]) => statements.some((s) => re.test(s))).map(([, what]) => what), ...(overwrites ? ["overwrites stored values"] : []), ...bodies.flatMap(dataChange)]);
 }
 
 /** A test report as counts and the first failures. Reads Playwright's JSON and any JUnit file (node --test, Vitest, Jest). */
@@ -311,10 +332,15 @@ const commands = {
     await github("actions/workflows/release-start.yml/dispatches", { ref: "main", inputs: { sha: merged.sha } });
   },
 
-  async "may-migrate"() {
-    const sha = env.RELEASE_SHA || env.GITHUB_SHA;
-    const prs = (await github(`commits/${sha}/pulls`)).filter((p) => p.merged_at);
-    if (!prs.length) throw new Error("This commit came from no pull request, so nobody was asked. The migration doesn't run.");
+  async "may-migrate"(...files) {
+    // An earlier migration that was refused may still be waiting, so each file is asked about by the merge that brought it.
+    const commits = files.length ? unique(files.map((f) => git("log", "-1", "--first-parent", "--format=%H", "--", f))) : [env.RELEASE_SHA || env.GITHUB_SHA];
+    const prs = [];
+    for (const sha of commits) {
+      const found = sha ? (await github(`commits/${sha}/pulls`)).filter((p) => p.merged_at) : [];
+      if (!found.length) throw new Error(`${sha || "A file"} came from no pull request, so nobody was asked. The migration doesn't run.`);
+      prs.push(...found);
+    }
     for (const p of prs) {
       const { check_runs: runs } = await github(`commits/${p.head.sha}/check-runs?check_name=${encodeURIComponent("Stored data")}&filter=latest`);
       if (!runs.length || runs.some((r) => r.conclusion !== "success")) throw new Error(`The "Stored data" check of #${p.number} isn't green, so the migration doesn't run. Once it is approved in the portal and green, run this again.`);
