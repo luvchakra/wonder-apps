@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -83,6 +83,11 @@ test.describe("without a session", () => {
 
   test("connections can't be read or changed anonymously", async ({ request }) => {
     const res = await request.post("/api/dashboard/connections/entries", { data: { action: "open" }, maxRedirects: 0 });
+    expect(res.status()).toBe(401);
+  });
+
+  test("marketing can't be changed anonymously", async ({ request }) => {
+    const res = await request.post("/api/dashboard/marketing", { data: { action: "pause", paused: false, version: 0 }, maxRedirects: 0 });
     expect(res.status()).toBe(401);
   });
 
@@ -191,6 +196,22 @@ test.describe("with a session", () => {
     await page.getByRole("link", { name: "Connections" }).click();
     await expect(page).toHaveURL(/\/dashboard\/connections$/);
     await expect(page.getByRole("heading", { name: "Connections isn't available on this deployment" })).toBeVisible();
+  });
+
+  test("the Marketing menu opens its pages and says why there is nothing to show", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Marketing" }).click();
+    for (const [link, path] of [["Marketing overview", ""], ["Marketing plan", "/plan"], ["YouTube", "/youtube"], ["Instagram", "/instagram"], ["Activities", "/activities"], ["Analysis", "/analysis"], ["New members", "/members"], ["Controls", "/controls"]]) {
+      await page.getByRole("link", { name: link, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/marketing${path}$`));
+      await expect(page.getByRole("heading", { name: "Marketing isn't available on this deployment" })).toBeVisible();
+    }
+    expect((await page.request.get("/dashboard/marketing/unknown")).status()).toBe(404);
+  });
+
+  test("a marketing change from another site is refused", async ({ request }) => {
+    const res = await request.post("/api/dashboard/marketing", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("signing in again before passwords are shown is offered to someone already signed in", async ({ page }) => {

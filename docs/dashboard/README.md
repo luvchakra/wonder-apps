@@ -265,6 +265,41 @@ and this repository is public, so none of it is ever committed**, including in t
 - Losing or changing `CONNECTIONS_KEY_SECRET` makes everything stored unreadable.
 - This repo is public: never commit a real sheet, value or outline, in tests or docs either.
 
+## Marketing
+
+`/dashboard/marketing` holds YouTube and Instagram for each app: an overview, the overall plan, a page per
+platform, Activities, Analysis and Controls. **It never posts anything.** Whoever posts (a person or Claude) does it on YouTube or
+Instagram, after checking the controls, and records it here.
+
+- Storage: `private.marketing_*` (migration `0018_marketing.sql`), written only by `src/lib/marketing/store.ts`.
+  Records are told apart by id: `controls`, `plan`, `account-<platform>-<app>`, `activity-<id>`, `key-youtube` (one for all
+  apps) and `key-instagram-<app>`. Every version is kept, without keys. None of it is committed.
+- Controls: one switch that pauses everything, approval before anything goes out, posting hours and days, and per
+  channel on/paused/off with a daily and weekly limit. The careful settings are the defaults. `heldBy()` in
+  `rules.ts` is the one place that decides whether an activity may go out; the pages show its reasons. Course videos
+  and changes to the channel itself don't count towards limits. Rules that can't be read count as paused.
+- Plan: the overall plan (Markdown, edited on the page) and the dates per channel. "Move dates" moves everything of one
+  channel that isn't out yet by whole days, and refuses if anything would land in the past. Approvals stay.
+- Approval is given with the Approve button, for the exact wording. Changing the wording, the type or where it goes
+  sends the activity back to Planned (`settledStatus()`).
+- Numbers (`read.ts`) are public counts only, never who watched, followed or commented. They are read with the
+  dashboard collection (every four hours) unless switched off, and by "Read the numbers now".
+  - YouTube without a key: the public feed, which has the newest 15 videos with views and likes. Videos seen earlier
+    keep their last numbers. With a free API key: subscribers, comments, every video and the whole channel's views.
+  - Instagram needs a key from the profile's own Meta app. It must belong to the saved profile. It lasts 60 days and
+    is renewed after seven. Meta doesn't need to review an app that reads only its owner's account.
+- A failed reading keeps the last numbers and shows the reason on the channel's page.
+- Analysis compares only readings made the same way: when a YouTube key is added, the views trend starts again.
+  Days before the first reading are gaps, never zeros.
+- New members (`members.ts`, `members-store.ts`): how many people joined each app, from which kind of source and through
+  which link. Each app saves it at sign-up and gives totals through the view
+  `wonderapps_dashboard.new_members_by_source` (day, source, medium, campaign, landing, members), read with the app's
+  existing read-only role. Stored whole per app in `private.member_sources` (migration `0020`) by the four-hourly
+  collection and Refresh. A missing view shows "doesn't record it yet"; a failed reading keeps the last list. A link's
+  `utm_campaign` is the activity's id, which joins a member to a post. Tags: `utm_source`, `utm_medium`, `utm_campaign`,
+  lower case, never anything about a person.
+- Keys are encrypted by the Connections vault. If `CONNECTIONS_KEY_SECRET` changes, enter them again.
+
 ## Newsletters
 
 No email from this site loads a picture from the web or hides preview text, because Gmail can answer either with

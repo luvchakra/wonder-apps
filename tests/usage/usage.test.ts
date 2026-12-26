@@ -33,6 +33,8 @@ test("a visitor's origin becomes a kind of website, never an address", () => {
   assert.equal(sourceOf("https://netflix.com/", ""), "Other websites");
   assert.equal(sourceOf("https://home.wonderapps.biz/", ""), "Our own apps");
   assert.equal(sourceOf("", "?utm_source=instagram"), "Instagram");
+  assert.equal(sourceOf("", "?utm_source=ig&utm_medium=social&utm_content=link_in_bio"), "Instagram");
+  assert.equal(sourceOf("", "?utm_source=fb"), "Facebook");
   assert.equal(sourceOf("https://a.example/", ""), "Other websites");
   assert.equal(sourceOf("", ""), "Direct or unknown");
 });
