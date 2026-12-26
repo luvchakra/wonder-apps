@@ -95,6 +95,8 @@ export const change = z.object({
   shortSet: z.boolean().optional(),
   /** When its pull request was merged. Its release must start soon after. */
   mergedAt: z.string().optional(),
+  /** Merged, but hosting builds nothing for it (only documents changed, say). It goes out with the next release. */
+  unbuilt: z.boolean().optional(),
   /** The founder was told that its answer hasn't been carried out yet. */
   told: z.string().optional(),
   /** The automatic tests that run beside the release. */
@@ -132,7 +134,7 @@ export const report = z.discriminatedUnion("action", [
   // From the main branch.
   z.object({ action: z.literal("base") }),
   // Asked again and again just after a merge: did the release of this version start?
-  z.object({ action: z.literal("merged"), sha, prs: z.array(pr).max(60) }),
+  z.object({ action: z.literal("merged"), sha, prs: z.array(pr).max(60), unbuilt: z.boolean().optional() }),
   z.object({ action: z.literal("open"), prs: z.array(pr).max(60), candidate: link.optional(), liveUrl: link.optional(), rollback: link.optional(), run: link.optional(), shortSet: z.boolean().default(false), settings: z.boolean().default(false), ...about }),
   z.object({ action: z.literal("stage"), id, stage: z.enum(STAGES), status: z.enum(["running", "passed", "failed"]), ...evidence }),
   z.object({ action: z.literal("gate"), id }),
@@ -184,10 +186,16 @@ export function resultText(l: Suite[] | undefined): string {
   return [failed && `${failed} failed`, `${passed} passed`, flaky && `${flaky} on a second try`, notRun && `${notRun} not run`].filter(Boolean).join(", ");
 }
 
-/** What a person must answer before it goes live: every reason nobody has approved yet for this app. */
+/**
+ * Only what a rollback can't undo waits for a person: a database change that can lose stored data (founder's
+ * decision, 2026-12-27). Everything else goes live by itself, with a note on the change request.
+ */
+export const asksFirst = (r: Reason) => r.key.startsWith("data/");
+
+/** What a person must answer before it goes live: every such reason nobody has approved yet for this app. */
 export function openReasons(c: ChangeRow, all: ChangeRow[]): Reason[] {
   const approved = new Set(all.filter((x) => x.app === c.app && x.decision?.answer === "approved").flatMap((x) => x.reasons.map((r) => r.key)));
-  return c.reasons.filter((r) => !approved.has(r.key));
+  return c.reasons.filter((r) => asksFirst(r) && !approved.has(r.key));
 }
 
 /** When its release started. */
@@ -242,15 +250,12 @@ export function rollbackTargets(all: ChangeRow[], app: AppId): ChangeRow[] {
 /** What going back to `to` takes off the live site. */
 export const undoneBy = (all: ChangeRow[], to: ChangeRow) => all.filter((c) => c.app === to.app && c.kind === "change" && (c.release ?? 0) > to.release! && ["live", "past", "failed"].includes(c.state));
 
-/** A version that was rolled back needs a person's eye before it goes out again: its tests missed the problem the first time. */
-export const againReasons = (all: ChangeRow[], app: AppId, prs: number[]): Reason[] =>
-  all.filter((c) => c.app === app && c.state === "rolledback" && c.prs.some((p) => prs.includes(p.n))).map((c) => ({ key: `again-${c.id}`, text: `It includes ${[nameOf(c), versionName(c)].filter(Boolean).join(", ")}, again, which was rolled back. Check that its problem is gone.` }));
+/** The rolled-back releases a new one brings back. */
+export const bringsBack = (all: ChangeRow[], app: AppId, prs: number[]) => all.filter((c) => c.app === app && c.state === "rolledback" && c.prs.some((p) => prs.includes(p.n)));
 
-/** A rollback since this version was built. The version may contain what was just taken off the live site, so it mustn't go out by itself. */
-export const overtaken = (all: ChangeRow[], c: ChangeRow): Reason[] =>
-  all
-    .filter((x) => x.app === c.app && x.kind === "rollback" && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.stages.golive?.at ?? c.createdAt))
-    .map((x) => ({ key: `after-${x.id}`, text: `The live site was rolled back with ${nameOf(x)} while this version was on its way, so it may still contain the problem.` }));
+/** The rollback, if there was one since this version was built. It may contain what was just taken off the live site, so putting it out would undo the rollback. */
+export const overtaken = (all: ChangeRow[], c: ChangeRow) =>
+  all.find((x) => x.app === c.app && x.kind === "rollback" && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.stages.golive?.at ?? c.createdAt));
 
 /* ---------------------------------------------------------------- what the pages show */
 

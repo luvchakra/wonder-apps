@@ -1,7 +1,7 @@
 /**
  * The free tools: one page each at /tools/<slug>. Titles aim at specific searches ("compress image to
  * 50 KB"). To add a tool, add an entry here, its screen in src/components/tools/screens.tsx and its
- * script in src/lib/tools/, and list it in `jobs` (src/content/ads.ts) if the home page should show it.
+ * script in src/lib/tools/, and add it to the home page (toolGroups in ads.ts), the drawings (ToolArt.tsx) and the search words (src/lib/tools/search.ts).
  */
 import type { AdId } from "./ads";
 
@@ -163,7 +163,7 @@ export const tools: ToolPage[] = [
       { q: "What if my image is already under 100 KB?", a: "A JPG that already fits is returned unchanged, so it loses no quality." },
       privacy,
     ],
-    app: "wondercreator",
+    app: "waysofwise",
     related: ["compress-image", "compress-image-to-50kb", "jpg-to-pdf"],
     targetKb: 100,
   },

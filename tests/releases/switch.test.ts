@@ -80,3 +80,31 @@ test("the portal's check says what is wrong with the live site", async () => {
   answers = true;
   assert.deepEqual((await probe("hub", sha("a"), 1)).problems, [{ title: "The live site shows the right version", error: "It shows bbbbbbbbbbbb." }]);
 });
+
+test("a live check overtaken by a newer version tells nobody it failed", async () => {
+  const { handleReport: report } = await import("../../src/lib/releases/service");
+  releases[1].data.stages.live = { status: "running", at };
+  const failed = { action: "stage" as const, id: 2, stage: "live" as const, status: "failed" as const, suites: [{ name: "Checks", passed: 1, failed: 1, flaky: 0, notRun: 0, problems: [] }] };
+  releases.push(change("c", undefined, "running"));
+  live = "c";
+  const r = await report("hub", failed);
+  assert.equal((r.body as { overtaken?: boolean }).overtaken, true);
+  assert.equal(of(2).stages.live, undefined);
+  // The same failure while the site still shows its own version is a real one.
+  live = "b";
+  assert.equal(((await report("hub", failed)).body as { overtaken?: boolean }).overtaken, undefined);
+  assert.equal(of(2).stages.live?.status, "failed");
+  // So is a version nobody released.
+  live = "d";
+  assert.equal(((await report("hub", failed)).body as { overtaken?: boolean }).overtaken, undefined);
+});
+
+test("a merge that hosting builds nothing for never counts as a release that didn't start", async () => {
+  const { handleReport: report, watchAll } = await import("../../src/lib/releases/service");
+  for (const [n, unbuilt] of [[3, true], [4, undefined]] as const) {
+    releases.push(change("c", undefined, "proposed", { prs: [{ n, title: "x" }] }));
+    await report("hub", { action: "merged", sha: sha("c"), prs: [{ n, title: "x" }], unbuilt });
+  }
+  await watchAll(new Date(Date.now() + 40 * 60_000));
+  assert.deepEqual([of(3).state, of(4).state], ["proposed", "failed"]);
+});

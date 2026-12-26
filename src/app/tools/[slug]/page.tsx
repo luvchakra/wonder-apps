@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppAd } from "@/components/AppAd";
+import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolLinks } from "@/components/tools/ToolLinks";
 import { ToolMount } from "@/components/tools/ToolMount";
 import { ToolScreen } from "@/components/tools/screens";
 import { site } from "@/content/site";
 import { toolPath, tools } from "@/content/tools";
+import { waysOfWise } from "@/content/ways-of-wise";
 import { getStartup } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 export default async function Tool({ params }: { params: Promise<Params> }) {
   const t = await find(params);
   if (!t) notFound();
-  const app = await getStartup(t.app);
+  const app = t.app === waysOfWise.slug ? waysOfWise : await getStartup(t.app);
   const data = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
@@ -44,14 +46,14 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
       <div className="container pt-[calc(var(--nav-h)+2.5rem)] pb-24 sm:pt-[calc(var(--nav-h)+3.5rem)]">
         <h1 className="headline balance text-[clamp(2.1rem,5.5vw,3.5rem)]">{t.h1}</h1>
-        <p className="lede mt-4 mb-8 max-w-2xl text-lg text-fg-muted">{t.intro}</p>
+        <p className="lede mt-4 max-w-2xl text-lg text-fg-muted">{t.intro}</p>
+        <FilePromise className="mt-4 mb-6" />
         <ToolMount key={t.slug} tool={t.tool} kind={t.preset}>
           <ToolScreen page={t} />
         </ToolMount>
         <noscript>
           <p className="font-medium">This tool needs JavaScript, because your files are processed in your browser.</p>
         </noscript>
-        <p className="text-[15px] text-fg-muted">Your files stay on your device. Nothing is uploaded.</p>
 
         {app ? <AppAd app={app} page={t.slug} className="app-ad-wide mt-12" /> : null}
 
