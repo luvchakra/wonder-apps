@@ -30,9 +30,9 @@ stored data (drop, truncate, delete, rename, change of type, `not null`), or whe
 something that was rolled back. The founder gets an email and an alert on every portal page, with the
 steps, links, ticket numbers and the Approve and Reject buttons. What was approved once is not asked again.
 
-With a hosting key (below) an approval goes live in seconds and is checked by the next run of
-`release-approved.yml`. Without one, that run also lets it through: every 10 minutes, though GitHub
-can start it 10 to 20 minutes late.
+With a hosting key (below) an approval goes live in seconds, and the switch itself starts
+`release-approved.yml`, which runs the live check. Without a key only that workflow's schedule lets it
+through, and GitHub can start scheduled runs hours late, so add a key.
 
 A failure is emailed too. It asks the founder for nothing unless the live check failed; then the first
 step is the Roll back button. Failed checks on an open pull request show on the CI/CD page only.

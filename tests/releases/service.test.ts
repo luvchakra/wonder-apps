@@ -151,3 +151,13 @@ test("a version whose live check failed can be rolled back to the one before", a
   assert.deepEqual(rollbackTargets(l, "home").map((c) => c.id), [one.id]);
   assert.match(alertWords(l[0]).what, /went live/);
 });
+
+test("an approved version built again keeps its answer and goes live once its tests pass again", async () => {
+  const reasons = [{ key: "pr-1", text: "Look at the price." }];
+  const { id } = await open({ reasons });
+  await tested(id);
+  Object.assign(releases[0].data, { state: "approved", decision: { answer: "approved", by: "x", at, note: "" } });
+  const again = await open({ reasons });
+  assert.deepEqual([again.id, again.skip], [id, false]);
+  assert.equal((await tested(id)).go, true);
+});

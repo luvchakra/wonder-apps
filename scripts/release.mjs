@@ -273,7 +273,12 @@ const commands = {
   },
 
   async next() {
-    const { approved } = await portal({ action: "next" });
+    let { approved, busy } = await portal({ action: "next" });
+    // The live version has just been switched and the portal is still writing that down.
+    for (let i = 0; busy && !approved.length && i < 30; i++) {
+      await wait(10);
+      ({ approved, busy } = await portal({ action: "next" }));
+    }
     output("APPROVED", JSON.stringify(approved));
   },
 };

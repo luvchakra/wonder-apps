@@ -5,7 +5,7 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { subjectStamp } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
-import { hostingFor, promote, switchTo } from "./hosting";
+import { hostingFor, promote, rebuild, switchTo } from "./hosting";
 import { againReasons, changeNumber, existing, isMoving, isStale, logged, nextRelease, openReasons, replacedBy, resultText, rollbackTargets, serving, STAGE, undoneBy, versionName, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
 import { addChange, readChange, readReleases, updateChange } from "./store";
 
@@ -170,7 +170,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
         if (saved) await stopped(saved);
       }
       // A rollback is checked once the site has switched; an approval may still need the pipeline to let it through.
-      return ok({ approved: mine.filter((c) => c.state === "approved" && (c.kind === "change" || c.stages.golive?.status === "passed")).map((c) => ({ id: c.id, sha: c.sha })) });
+      return ok({ approved: mine.filter((c) => c.state === "approved" && (c.kind === "change" || c.stages.golive?.status === "passed")).map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)) });
     }
   }
 }
@@ -192,11 +192,14 @@ export async function answer(id: number, choice: "approved" | "rejected", note: 
       return choice === "approved" ? withStage(next, "golive", { status: "running" }, now) : withStage(next, "golive", { status: "failed", note: "Rejected by the founder." }, now);
     });
     if (!saved) return { ok: false, status: 409, error: "This change isn't waiting for an answer any more. Reload the page." };
-    // With a hosting key it goes live now. Without one, the pipeline lets it through on its next look.
+    // With a hosting key it goes live now, or is built again, which sends it through the pipeline with this
+    // answer. Without one, the pipeline lets it through on its next look.
     if (choice === "approved")
       after(async () => {
         const hosting = await hostingFor(saved.app).catch(() => null);
-        if (hosting && !(await promote(hosting, saved.sha).catch(() => false))) console.error(`[releases] ${changeNumber(id)} not switched at once; the pipeline will do it`);
+        if (!hosting || (await promote(hosting, saved.sha).catch(() => false))) return;
+        const again = await rebuild(hosting, saved.sha).catch(() => null);
+        console.error(`[releases] ${changeNumber(id)} not switched at once; ${again ? "it is being built again" : "the pipeline will do it on its next look"}`);
       });
     await tellTickets(saved.tickets, `${changeNumber(id)} was ${choice} by the founder${note ? `: ${note}` : "."}`);
     return { ok: true };
