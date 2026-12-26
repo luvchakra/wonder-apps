@@ -99,6 +99,15 @@ export async function promote(h: Hosting, sha: string): Promise<boolean> {
   return status < 300 && becomes(h, d.uid, 45);
 }
 
+/** Builds a version again from the same code, for production. Null when that couldn't be started. */
+export async function rebuild(h: Hosting, sha: string): Promise<string | null> {
+  const [d] = await built(h, sha);
+  if (!d) return null;
+  const { json: info } = await api(h, `/v9/projects/${h.project}`);
+  const { status, json } = await api(h, "/v13/deployments?forceNew=1", { name: info.name, project: h.project, target: "production", deploymentId: d.uid });
+  return status < 300 && typeof json.id === "string" ? json.id : null;
+}
+
 /**
  * Goes back to a version that was live before. The one before the current switches in seconds. The free
  * plan keeps only that one ready, so an older one is built again from the same code first (a few minutes).
@@ -114,10 +123,8 @@ export async function switchTo(h: Hosting, sha: string): Promise<{ ok: true; ins
     if (status === 409) return { ok: false, why: "Vercel is still busy with another switch. Try again in three minutes." };
   }
   if (!list.length) return { ok: false, why: "Vercel no longer has that version." };
-  const info = await api(h, `/v9/projects/${h.project}`);
-  const again = await api(h, "/v13/deployments?forceNew=1", { name: info.json.name, project: h.project, target: "production", deploymentId: list[0].uid });
-  const uid = again.json.id;
-  if (again.status >= 300 || typeof uid !== "string") return { ok: false, why: `Vercel couldn't build that version again (it answered ${again.status}).` };
+  const uid = await rebuild(h, sha);
+  if (!uid) return { ok: false, why: "Vercel couldn't build that version again." };
   for (const end = Date.now() + 200_000; Date.now() < end; await wait(4000)) {
     const state = (await api(h, `/v13/deployments/${uid}`)).json.readyState;
     if (state === "ERROR" || state === "CANCELED") return { ok: false, why: "Building that version again failed." };

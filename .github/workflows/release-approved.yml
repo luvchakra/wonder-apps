@@ -3,8 +3,10 @@
 name: Release approved
 
 on:
+  repository_dispatch:
+    types: [vercel.deployment.promoted] # the portal switched the live version: an approval or a rollback
   schedule:
-    - cron: "*/10 * * * *" # GitHub may start it late, by 10 to 20 minutes when it is busy
+    - cron: "*/10 * * * *" # a backstop only: GitHub can start scheduled runs hours late
   workflow_dispatch:
 
 permissions:
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
