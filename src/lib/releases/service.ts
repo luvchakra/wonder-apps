@@ -117,7 +117,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const live = r.stage === "live" && r.status === "passed";
       const saved = await updateChange(r.id, (c) => {
         if (c.app !== app || !isMoving(c)) return null;
-        const words = r.status === "running" ? "started" : r.status;
+        const words = r.status === "running" ? "started" : r.stage === "golive" && r.status === "passed" ? "done" : r.status;
         const next = logged(withStage(c, r.stage, { status: r.status, suites: r.suites, note: r.note, run: r.run, site: r.site }, now), now, `${STAGE[r.stage].label} ${words}. ${[resultText(r.suites), r.note].filter(Boolean).join(". ")}`.trim());
         const reached = r.stage === "golive" && r.status === "passed" && !c.release;
         return { ...next, state: r.status === "failed" ? "failed" : live ? "live" : c.state, ...(reached && { release: nextRelease(changes, app) }), ...(live && { liveAt: now.toISOString() }) };
