@@ -4,6 +4,8 @@
  * needs nothing installed, and reports to the portal, which decides what happens next.
  *
  *   node scripts/release.mjs checks   <running|finished>   from a pull request; NEEDS is the jobs' results
+ *   node scripts/release.mjs data                      from a pull request: may it be merged? Fails while a change that
+ *                                                      can lose stored data has no yes in the portal
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
  *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true,
  *                                                      and TESTS_HOLD=true when its tests must pass first
@@ -19,6 +21,7 @@
  * Nothing private goes in: ticket numbers and test names only. This log is public.
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -168,7 +171,7 @@ async function github(path, body) {
     ...(body && { body: JSON.stringify(body) }),
   });
   if (!res.ok) throw new Error(`GitHub answered ${res.status} to ${path.split("?")[0]}`);
-  return res.json();
+  return res.json().catch(() => ({})); // starting something again answers with nothing
 }
 
 /** The mark the hosting service waits for before a version may reach the live address. */
@@ -176,14 +179,15 @@ const gate = (sha, state, description) => github(`statuses/${sha}`, { state, con
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20 }).trim();
 
-/** What a range of commits does to stored data, and the reasons a person must see it first. */
+/** What a range of commits does to stored data, and the reasons a person must see it first. The key names the file and its content, so an answer never covers a later edit. */
 function dataOf(base, sha) {
   const dir = env.MIGRATIONS_DIR || "supabase/migrations";
   const files = git("diff", "--name-only", "--diff-filter=AM", base, sha, "--", dir).split("\n").filter((f) => f.endsWith(".sql"));
   const reasons = files.flatMap((f) => {
-    const what = dataChange(git("show", `${sha}:${f}`));
+    const sql = git("show", `${sha}:${f}`);
+    const what = dataChange(sql);
     const name = f.split("/").pop();
-    return what.length ? [{ key: `data/${name}`.slice(0, 160).replace(/[^\w./-]/g, "-"), text: `The database change ${name} ${what.join(", and ")}. A rollback can't undo that.` }] : [];
+    return what.length ? [{ key: `data/${name.slice(0, 120)}-${createHash("sha256").update(sql).digest("hex").slice(0, 12)}`.replace(/[^\w./-]/g, "-"), text: `The database change ${name} ${what.join(", and ")}. A rollback can't undo that.` }] : [];
   });
   return { data: reasons.length ? "breaking" : files.length ? "additive" : "none", reasons };
 }
@@ -223,6 +227,17 @@ const commands = {
     const status = phase !== "finished" ? "running" : suites[0].failed ? "failed" : "passed";
     const { id } = await portal({ action: "checks", pr: pr.number, status, title: pr.title.slice(0, 300), sha: pr.head.sha, ...facts, data: d.data, reasons: [...asked, ...d.reasons], suites, run: run() });
     console.log(`CHG-${id}: checks ${status}`);
+  },
+
+  async data() {
+    const { pull_request: pr } = event();
+    const { tickets, fixes, check } = about([pr]);
+    const d = dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha);
+    if (!d.reasons.length) return console.log("Nothing here can lose stored data.");
+    const { id, approved } = await portal({ action: "data", pr: pr.number, title: pr.title.slice(0, 300), sha: pr.head.sha, tickets, fixes, check, data: d.data, reasons: d.reasons });
+    if (approved) return;
+    for (const r of d.reasons) console.log(`- ${r.text}`);
+    throw new Error(`This can lose stored data, so don't merge it or run it on a live database before the founder has approved it: ${new URL(`/dashboard/tickets/changes/${id}`, PORTAL)}. After a yes this check runs again by itself.`);
   },
 
   async dropped() {
@@ -349,7 +364,13 @@ const commands = {
   },
 
   async next() {
-    let { approved, busy } = await portal({ action: "next" });
+    let { approved, busy, recheck = [] } = await portal({ action: "next" });
+    // A pull request the founder has said yes to: its red check runs again, and the portal then takes it off this list.
+    for (const n of recheck) {
+      const { head } = await github(`pulls/${n}`);
+      const { workflow_runs: runs } = await github(`actions/runs?head_sha=${head.sha}&event=pull_request&status=failure&per_page=20`);
+      for (const r of runs) await github(`actions/runs/${r.id}/rerun-failed-jobs`, {}).catch((e) => console.log(`#${n}: ${e.message}`));
+    }
     // The live version has just been switched and the portal is still writing that down.
     for (let i = 0; busy && !approved.length && i < 30; i++) {
       await wait(10);

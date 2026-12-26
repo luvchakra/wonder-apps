@@ -86,7 +86,7 @@ Full guide: `docs/releases.md`.
 - Tests around a release are the founder's switches per app on `/dashboard/cicd`: run automatic tests (off by default), tests can stop a release (off), check the live site (on). Only a failed build and a database change that can lose stored data hold a release; nothing else may wait for the founder (founder's decision, 2026-12-27).
 - Nothing may wait only for a signal from hosting or GitHub: give each wait a second way, a time limit, an alert and a test in which the signal never comes (`docs/releases.md`, Signals that don't come).
 - In a PR: `Fixes HUB-n` closes the ticket once live, `Refs HUB-n` only comments, `Founder check:` plus steps is shown as a note and holds nothing. Ticket numbers only, never ticket text.
-- Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging.
+- Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging; one that can lose stored data only once the "Stored data" check is green (the founder has approved it in the portal).
 - `/api/releases` accepts only GitHub's signed token from the repositories in `src/lib/releases/oidc.ts`. Hosting keys are encrypted like Connections; never log or return one.
 
 ## Plans (/dashboard/plans): private

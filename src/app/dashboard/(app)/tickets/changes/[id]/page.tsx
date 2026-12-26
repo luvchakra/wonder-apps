@@ -8,7 +8,7 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
 import { ticketNumber } from "@/lib/plans/tickets";
 import { alertWords, besideWords } from "@/lib/releases/alert-email";
-import { APPS, besideFailed, besideOpen, groups, isMoving, nameOf, resultText, STAGE, STAGES, serving, STATES, testMode, testsHold, versionName, type ChangeRow, type Stage } from "@/lib/releases/model";
+import { APPS, besideFailed, besideOpen, groups, isMoving, nameOf, resultText, STAGE, STAGES, serving, STATES, testMode, testsHold, versionName, waits, type ChangeRow, type Stage } from "@/lib/releases/model";
 import { keyStates } from "@/lib/releases/hosting";
 import { readChange, readReleasesOnce } from "@/lib/releases/store";
 
@@ -31,7 +31,7 @@ function LateTodo({ c }: { c: ChangeRow }) {
 
 function Todo({ c }: { c: ChangeRow }) {
   const { what, steps } = alertWords(c);
-  const held = c.state === "held";
+  const held = waits(c);
   return (
     <Card title={held ? "Your answer is needed" : "What happened"}>
       <p className="text-sm" style={ink2}>{what}</p>
@@ -102,7 +102,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   const keys = await keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>);
   const mates = groups(changes).find((g) => [...g.releases, ...g.carried].some((x) => x.id === c.id));
   const several = !!mates && mates.releases.length > 1;
-  const asks = c.state === "held" || c.state === "failed";
+  const asks = waits(c) || c.state === "failed";
   // The newest few, and always the one being looked at.
   const shown = mates?.releases.filter((x, i) => i < 4 || x.id === c.id) ?? [];
   const rest = mates?.releases.filter((x) => !shown.includes(x)) ?? [];
@@ -110,7 +110,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   const DATA = { none: "Not changed", additive: "Only added to, so the version before still works", breaking: "Changed in a way the version before may not understand" } as const;
   const facts: [string, React.ReactNode][] = [
     ["App", APPS[c.app]],
-    ...(c.check && c.state !== "held" ? [["Worth a look", <span key="w" className="whitespace-pre-line">{c.check}</span>] as [string, React.ReactNode]] : []),
+    ...(c.check && !waits(c) ? [["Worth a look", <span key="w" className="whitespace-pre-line">{c.check}</span>] as [string, React.ReactNode]] : []),
     ["Status", STATES[c.state]],
     ["Tickets", <Tickets key="t" ids={c.tickets} />],
     ["Closes when live", c.fixes.length ? <Tickets key="f" ids={c.fixes} /> : "No ticket"],

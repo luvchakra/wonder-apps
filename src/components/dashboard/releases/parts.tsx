@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CircleSlash, ShieldCheck, Split } from "lucide-react";
 import { Card } from "@/components/dashboard/parts";
 import { ticketNumber } from "@/lib/plans/tickets";
-import { APPS, beforeSwitches, changeNumber, changePath, DEFAULTS, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
+import { APPS, beforeSwitches, changeNumber, changePath, DEFAULTS, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, waits, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
 import type { ReleasesState, Setting } from "@/lib/releases/store";
 import { KeyForm, RollBack, TestSettings } from "./client";
 import { ChangeLink } from "./Flow";
@@ -91,7 +91,7 @@ export function ComingNext({ changes, showApp = false }: { changes: ChangeRow[];
           return (
             <li key={c.id}>
               <ChangeLink c={c} />
-              <span className="block text-xs">{showApp ? `${APPS[c.app]} · ` : ""}{c.unbuilt ? "Merged, goes out with the next release" : c.mergedAt ? "About to be released" : s === "failed" ? "A check failed, Claude is on it" : s === "running" ? "Being checked" : "Checked"}{c.tickets.length ? <> · <Tickets ids={c.tickets} /></> : null}</span>
+              <span className="block text-xs">{showApp ? `${APPS[c.app]} · ` : ""}{waits(c) ? "Needs your answer" : c.decision?.answer === "rejected" ? "You said no" : c.unbuilt ? "Merged, goes out with the next release" : c.mergedAt ? "About to be released" : s === "failed" ? "A check failed, Claude is on it" : s === "running" ? "Being checked" : "Checked"}{c.tickets.length ? <> · <Tickets ids={c.tickets} /></> : null}</span>
             </li>
           );
         })}

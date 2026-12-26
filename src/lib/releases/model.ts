@@ -101,7 +101,12 @@ export const change = z.object({
   told: z.string().optional(),
   /** The automatic tests that run beside the release. */
   late: stage.optional(),
-  decision: z.object({ answer: z.enum(["approved", "rejected"]), by: text(200), at: z.string(), note: text(2000) }).optional(),
+  /** `keys` are the reasons it answered. */
+  decision: z.object({ answer: z.enum(["approved", "rejected"]), by: text(200), at: z.string(), note: text(2000), keys: z.array(z.string()).max(40).optional() }).optional(),
+  /** Still a pull request, and it can't be merged before a person has answered. */
+  asks: z.boolean().optional(),
+  /** Answered with yes, and its red check hasn't been run again yet. */
+  recheck: z.boolean().optional(),
   liveAt: z.string().optional(),
   replacedBy: z.number().int().optional(),
   /** The change request it belongs to: the number of the app's first release that day. One that needs an answer has its own. */
@@ -130,6 +135,8 @@ const id = z.number().int().min(1);
 export const report = z.discriminatedUnion("action", [
   // From a pull request.
   z.object({ action: z.literal("checks"), pr: z.number().int().min(1), status: z.enum(["running", "passed", "failed"]), ...about, ...evidence }),
+  // May this pull request be merged? Only one that can lose stored data asks.
+  z.object({ action: z.literal("data"), pr: z.number().int().min(1), ...about }),
   z.object({ action: z.literal("dropped"), pr: z.number().int().min(1) }),
   // From the main branch.
   z.object({ action: z.literal("base") }),
@@ -146,7 +153,7 @@ export const report = z.discriminatedUnion("action", [
   z.object({ action: z.literal("late"), id, status: z.enum(["passed", "failed"]), ...evidence }),
 ]);
 export type Report = z.infer<typeof report>;
-export const PR_ACTIONS: readonly Report["action"][] = ["checks", "dropped"];
+export const PR_ACTIONS: readonly Report["action"][] = ["checks", "data", "dropped"];
 
 /* ---------------------------------------------------------------- the rules */
 
@@ -162,6 +169,8 @@ export const START_MS = 10 * 60_000;
 export const MERGED_MS = 25 * 60_000;
 
 export const isMoving = (c: Pick<Change, "state">) => c.state === "running" || c.state === "approved";
+/** Waits for the founder's answer: before its merge, or (merged anyway) before it goes live. */
+export const waits = (c: Pick<Change, "state" | "asks">) => c.state === "held" || (c.state === "proposed" && !!c.asks);
 export const isStale = (c: Pick<ChangeRow, "state" | "updatedAt">, now: Date) => isMoving(c) && now.getTime() - Date.parse(c.updatedAt) > STALE_MS;
 
 export function logged(c: Change, now: Date, line: string, by = PIPELINE): Change {
@@ -194,7 +203,7 @@ export const asksFirst = (r: Reason) => r.key.startsWith("data/");
 
 /** What a person must answer before it goes live: every such reason nobody has approved yet for this app. */
 export function openReasons(c: ChangeRow, all: ChangeRow[]): Reason[] {
-  const approved = new Set(all.filter((x) => x.app === c.app && x.decision?.answer === "approved").flatMap((x) => x.reasons.map((r) => r.key)));
+  const approved = new Set(all.filter((x) => x.app === c.app && x.decision?.answer === "approved").flatMap((x) => x.decision!.keys ?? x.reasons.map((r) => r.key)));
   return c.reasons.filter((r) => asksFirst(r) && !approved.has(r.key));
 }
 
@@ -281,7 +290,7 @@ export const beforeSwitches = (all: ChangeRow[], app: AppId) => {
   const last = all.find((c) => c.app === app && c.kind === "change" && c.state !== "proposed" && c.state !== "closed" && c.state !== "superseded");
   return !!last && !last.settings;
 };
-export const needAnswer = (all: ChangeRow[]) => all.filter((c) => c.state === "held");
+export const needAnswer = (all: ChangeRow[]) => all.filter(waits);
 export const broke = (c: Change): StageId | undefined => STAGES.find((s) => c.stages[s]?.status === "failed");
 /** For one app: the changes on their way (furthest along first), and what is live now. */
 export function appView(all: ChangeRow[], app: AppId) {

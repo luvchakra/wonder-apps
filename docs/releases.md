@@ -59,7 +59,14 @@ Only when a rollback can't undo it (founder's decision, 2026-12-27; `asksFirst()
 change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`) waits
 (`held`). Everything else goes live by itself. Bringing back something that was rolled back is noted in the
 history. A version that was on its way when the site was rolled back is kept off, because it would undo the
-rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. For a held one the founder gets an email and an alert on every portal page, with the
+rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. 
+
+It asks before the merge, because an app's migrations can reach the live database at the merge or even before it:
+the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.
+**Never merge past it, and never run such a migration on a live database before it is green.** GitHub doesn't
+enforce that; the main branch has no protection. After a yes `release-approved.yml` runs the check again (or run it
+again by hand), and the release asks nothing more. The answer covers those very files: edited since, it is asked
+again. If one is merged anyway, its release still waits. For any of these the founder gets an email and an alert on every portal page, with the
 steps, links, ticket numbers and the Approve and Reject buttons. What was approved once is not asked again.
 
 With a hosting key (below) the portal puts an approved version live in seconds and checks the live site itself.

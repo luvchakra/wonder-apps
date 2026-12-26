@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, Hand } from "lucide-react";
-import { APPS, besideFailed, changePath, nameOf, needAnswer, problems } from "@/lib/releases/model";
+import { APPS, besideFailed, changePath, nameOf, needAnswer, problems, waits } from "@/lib/releases/model";
 import { readReleasesOnce } from "@/lib/releases/store";
 
 /** On every dashboard page while a change waits for an answer, the pipeline has stopped one, or something that ran beside a release failed. */
@@ -12,7 +12,7 @@ export async function ReleaseAlerts() {
   return (
     <section aria-label="Release alerts" className="mb-6 grid grid-cols-1 gap-3">
       {l.map(({ c, late }) => {
-        const held = c.state === "held" && !late;
+        const held = waits(c) && !late;
         const Icon = held ? Hand : AlertTriangle;
         return (
           <p key={`${c.id}${late}`} className="flex items-start gap-3 rounded-2xl px-4 py-3 text-sm" style={{ background: held ? "rgba(250,178,25,0.1)" : "rgba(230,103,103,0.1)", color: "var(--d-ink-2)" }}>
