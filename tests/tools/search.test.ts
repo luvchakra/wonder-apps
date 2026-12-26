@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { searchTools } from "../../src/lib/tools/search";
+
+const first = (q: string) => searchTools(q).found[0].slug;
+
+test("everyday words find the right tool", () => {
+  for (const [typed, slug] of [
+    ["reduce photo size", "compress-image"],
+    ["make picture smaller", "compress-image"],
+    ["join pdf", "merge-pdf"],
+    ["combine files into one", "merge-pdf"],
+    ["remove pages", "split-pdf"],
+    ["passport photo", "photo-resizer"],
+    ["clean signature", "signature-resizer"],
+    ["esign contract", "sign-pdf"],
+    ["photos to pdf", "jpg-to-pdf"],
+    ["image 20kb", "compress-image-to-20kb"],
+    ["compress to 50 KB", "compress-image-to-50kb"],
+    ["marge pdf", "merge-pdf"],
+    ["comprss", "compress-image"],
+  ])
+    assert.deepEqual([typed, first(typed), searchTools(typed).exact], [typed, slug, true]);
+});
+
+test("a half-typed word already finds something", () => {
+  assert.equal(first("mer"), "merge-pdf");
+  assert.equal(first("sig"), "signature-resizer");
+});
+
+test("what no tool does shows the closest tools and says so", () => {
+  for (const typed of ["pdf to word", "excel", "compress to 200 kb", "🙂", "the"]) {
+    const { found, exact } = searchTools(typed);
+    assert.ok(found.length > 0, typed);
+    if (typed !== "the") assert.equal(exact, false, typed);
+  }
+  assert.equal(first("compress to 200 kb"), "compress-image");
+});

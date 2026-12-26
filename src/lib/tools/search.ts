@@ -1,0 +1,59 @@
+import { tools, type ToolPage } from "@/content/tools";
+
+/** Words people use for a job that aren't in the tool's name. */
+const SAME_JOB: Record<ToolPage["tool"], string> = {
+  compress: "compress resize reduce shrink smaller small less lower size file weight photo picture image jpg jpeg png heic webp",
+  resize: "resize size crop cut dimensions pixels cm mm form application exam photo picture image",
+  "images-to-pdf": "convert turn create change photo photos picture pictures image images scan scans jpg jpeg png document pdf",
+  merge: "merge join combine add attach together into one single files documents pages pdf",
+  split: "split separate extract remove delete take out cut divide pages page part pdf",
+  sign: "sign signature esign signing autograph draw initials agreement contract lease document pdf",
+};
+const ONLY_HERE: Record<string, string> = {
+  "photo-resizer": "passport visa id portrait",
+  "signature-resizer": "signature sign background clean white ink crop",
+};
+/** Skipped, "kb" among them: the number before it is what tells the sizes apart. */
+const FILLER = new Set("a an and the my me i to in for of on or is it how do can want need with please make tool free online from under below than kb".split(" "));
+
+const wordsIn = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/(\d)([a-z])/g, "$1 $2")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !FILLER.has(w));
+
+const index = tools.map((tool) => ({ tool, name: wordsIn(tool.name), words: wordsIn(`${SAME_JOB[tool.tool]} ${ONLY_HERE[tool.slug] ?? ""}`) }));
+
+/** True when the words differ by one letter added, dropped or changed, or two neighbours swapped. */
+function typo(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x === y.slice(1) || x.slice(1) === y || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+function closeness(typed: string, word: string) {
+  if (typed === word) return 4;
+  if (/\d/.test(typed)) return 0;
+  if (word.startsWith(typed) || (word.length > 3 && typed.startsWith(word))) return 3;
+  return typo(typed, word) ? 2 : 0;
+}
+
+/**
+ * The tools that fit what someone typed, best first. `exact` is false when part of it matched nothing, so
+ * the page can say these are only the closest. Runs in the browser; what is typed goes nowhere.
+ */
+export function searchTools(query: string): { found: ToolPage[]; exact: boolean } {
+  const typed = wordsIn(query);
+  const ranked = index
+    .map(({ tool, name, words }) => {
+      const each = typed.map((t) => Math.max(0, ...name.map((w) => closeness(t, w) * 1.5), ...words.map((w) => closeness(t, w))));
+      return { tool, score: each.reduce((a, b) => a + b, 0), all: each.every(Boolean) };
+    })
+    .sort((a, b) => b.score - a.score);
+  const best = ranked[0].score;
+  if (!best) return { found: ["compress-image", "photo-resizer", "sign-pdf", "merge-pdf"].map((slug) => tools.find((t) => t.slug === slug)!), exact: false };
+  const exact = ranked.some((r) => r.all);
+  return { found: ranked.filter((r) => (exact ? r.all : r.score >= best * 0.6)).slice(0, 5).map((r) => r.tool), exact };
+}

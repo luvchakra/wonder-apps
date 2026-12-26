@@ -93,7 +93,7 @@ export function FileCounter() {
           }}
         />
         <span className="drop-button">Choose a photo or PDF</span>
-        <span>or drop it here, then pick what it needs</span>
+        <span>Not sure which tool? Start with your file.</span>
         {problem ? (
           <span role="alert" className="font-semibold">
             {problem}

@@ -3,7 +3,7 @@
  * Every line says only what the product does today (its `startup` document is the reference): no user
  * counts, ratings, reviews or prices. `shot` names one of the product's own screenshots. WonderID has no ad while its marketing is on hold.
  */
-export type AdId = "wonderhome" | "wonderworks" | "wondercreator" | "wonderark";
+export type AdId = "wonderhome" | "wonderworks" | "wondercreator" | "wonderark" | "waysofwise";
 
 export const ads: Record<AdId, { headline: string; body: string; cta: string; shot: string }> = {
   wonderworks: {
@@ -30,19 +30,39 @@ export const ads: Record<AdId, { headline: string; body: string; cta: string; sh
     cta: "See WonderHome",
     shot: "home-desktop",
   },
+  waysofwise: {
+    headline: "Homework sent. Time for a story.",
+    body: "The Ways of the Wise makes short animated stories for ages 2 to 16: old wisdom, superstitions put to the test, and school subjects told as stories. No ads, and free to join.",
+    cta: "Visit The Ways of the Wise",
+    shot: "home-desktop",
+  },
 };
 
-/** The home page: each everyday job, the tools that do it, and the app behind it. */
-export const jobs: { id: string; title: string; tools: string[]; app: AdId }[] = [
-  { id: "forms", title: "Filling in an application form", tools: ["photo-resizer", "signature-resizer", "compress-image-to-50kb", "compress-image-to-20kb"], app: "wonderworks" },
-  { id: "paperwork", title: "Sorting out office paperwork", tools: ["merge-pdf", "split-pdf", "sign-pdf"], app: "wonderark" },
-  { id: "pictures", title: "Getting pictures ready to share", tools: ["compress-image", "compress-image-to-100kb"], app: "wondercreator" },
-  { id: "household", title: "Dealing with papers at home", tools: ["jpg-to-pdf", "sign-pdf"], app: "wonderhome" },
+/**
+ * The home page's tools in groups, each followed by a thin advert for one feature that fits them. A new
+ * tool joins a group here. At most one advert between two groups.
+ */
+export const toolGroups: { id: string; tools: string[]; app: AdId; feature: string }[] = [
+  {
+    id: "forms",
+    tools: ["photo-resizer", "signature-resizer", "compress-image-to-50kb", "compress-image-to-20kb"],
+    app: "wonderworks",
+    feature: "Résumé next? Pick from eight ATS-friendly templates, in PDF or Word.",
+  },
+  { id: "pictures", tools: ["compress-image", "compress-image-to-100kb"], app: "wondercreator", feature: "Turn your pictures into a carousel, with every version kept." },
+  { id: "paperwork", tools: ["sign-pdf", "merge-pdf"], app: "wonderark", feature: "GST return figures that come straight from your sales." },
+  { id: "household", tools: ["split-pdf", "jpg-to-pdf"], app: "wonderhome", feature: "Forward a school circular and every date and fee is tracked." },
 ];
+/** The thin advert under the file box, on its own. */
+export const lastStrip = { id: "stories", app: "waysofwise", feature: "Short animated stories for ages 2 to 16, with no ads." } as const;
 
-/** Adds tags so each app can see which page sent the visitor. They name the page, never the person. */
+/**
+ * Adds tags so each app can see which page sent the visitor. They name the page, never the person.
+ * The Ways of the Wise promises families no tracking, so its links carry none.
+ */
 export function adLink(url: string, page: string) {
   const link = new URL(url);
+  if (link.hostname === "waysofwise.com") return link.href;
   link.searchParams.set("utm_source", "wonderapps");
   link.searchParams.set("utm_medium", "ad");
   link.searchParams.set("utm_campaign", page);
