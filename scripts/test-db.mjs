@@ -212,7 +212,7 @@ export async function startTestDb() {
     await until("The REST layer", () => rpc("import_content_documents", { write_key: writeKey, docs }));
     const slugs = docs.filter((d) => d.kind === "tracker").map((d) => d.slug);
     for (const payload of sampleSnapshots(slugs)) await rpc("record_progress_snapshot", { write_key: writeKey, payload });
-    return { url, writeKey, stop };
+    return { url, dbUrl: `postgres://postgres@127.0.0.1:${dbPort}/postgres`, writeKey, stop };
   } catch (e) {
     await stop();
     throw e;

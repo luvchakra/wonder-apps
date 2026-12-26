@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Briefcase, CalendarDays, Camera, ChartLine, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Map, Megaphone, Plug, Presentation, SlidersHorizontal, SquarePlay, Ticket, Workflow } from "lucide-react";
+import { BarChart3, Briefcase, CalendarDays, Camera, ChartLine, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Map, Megaphone, Plug, Presentation, SlidersHorizontal, SquarePlay, Ticket, UserPlus, Workflow } from "lucide-react";
 
 export type NavApp = { slug: string; name: string; color: string };
 
@@ -65,6 +65,7 @@ const MARKETING = [
   ["/dashboard/marketing/instagram", "Instagram", Camera],
   ["/dashboard/marketing/activities", "Activities", CalendarDays],
   ["/dashboard/marketing/analysis", "Analysis", ChartLine],
+  ["/dashboard/marketing/members", "New members", UserPlus],
   ["/dashboard/marketing/controls", "Controls", SlidersHorizontal],
 ] as const;
 

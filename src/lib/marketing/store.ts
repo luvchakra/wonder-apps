@@ -4,6 +4,8 @@ import { restRpc } from "@/lib/content/supabase";
 import { seal, unseal, vaultReady } from "@/lib/connections/vault";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { addDays, zonedDate } from "@/lib/dashboard/window";
+import type { AppMembers } from "./members";
+import { readMembers } from "./members-store";
 import { findChannelId, instagramName, readChannel, ReadProblem, renewInstagram, tryYoutubeKey, type Post, type Reading, type Totals } from "./read";
 import { account as accountShape, activity as activityShape, APPS, controls as controlsShape, defaultAccount, defaultControls, parseChannel, plan as planShape, PLATFORMS, settledStatus, UNLIMITED, type Account, type Activity, type AppId, type Change, type Controls, type Platform } from "./schema";
 
@@ -26,6 +28,7 @@ export type Marketing = {
   days: Day[];
   posts: StoredPost[];
   readings: LastReading[];
+  members: AppMembers[];
   unreadable: number;
 };
 type Row = { id: string; data: Record<string, unknown>; version: number; updated_at: string };
@@ -64,7 +67,7 @@ export function shape(raw: Raw): Omit<Marketing, "state"> {
   }
   if (unreadable) console.error(`[marketing] ${unreadable} records don't fit their shape`);
   const posts = raw.posts.map((p) => ({ ...p.data, id: p.post_id, app: p.app, platform: p.platform, readAt: p.at }));
-  return { controls, plan, accounts, activities, days: raw.days.map(({ app, platform, day, data }) => ({ app, platform, day, data })), posts, readings: raw.readings, unreadable };
+  return { controls, plan, accounts, activities, days: raw.days.map(({ app, platform, day, data }) => ({ app, platform, day, data })), posts, readings: raw.readings, members: [], unreadable };
 }
 
 /** Never throws: a problem comes back as a state. */
@@ -72,7 +75,8 @@ export async function readMarketing(): Promise<Marketing> {
   const none = (state: Marketing["state"]): Marketing => ({ state, ...shape({ records: [], days: [], posts: [], readings: [] }) });
   if (!writeKey()) return none("no_key");
   try {
-    return { state: "ok", ...shape(await readRaw()) };
+    const [raw, members] = await Promise.all([readRaw(), readMembers()]);
+    return { state: "ok", ...shape(raw), members };
   } catch (e) {
     if (missing(e)) return none("not_set_up");
     console.error("[marketing] read failed");

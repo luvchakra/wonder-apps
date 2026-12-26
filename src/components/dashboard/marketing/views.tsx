@@ -4,6 +4,7 @@ import { TimeChart } from "@/components/dashboard/charts";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
 import { best, byKind, byWeekday, growth, kept, overdue, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
+import { fromActivity } from "@/lib/marketing/members";
 import { heldBy } from "@/lib/marketing/rules";
 import { APPS, KINDS, MODES, PLATFORMS, STATUSES, type AppId, type Platform } from "@/lib/marketing/schema";
 import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost } from "@/lib/marketing/store";
@@ -70,6 +71,7 @@ export function ActivityList({ list, m, today, empty }: { list: StoredActivity[]
         const waiting = a.status === "planned" || a.status === "approved";
         const late = waiting && a.day && a.day < today;
         const post = postOf(a, m.posts);
+        const joined = a.status === "done" ? fromActivity(m.members, a) : null;
         return (
           <li key={a.id} className="border-t py-4 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
             <p className="text-sm font-medium" style={{ color: "#fff" }}>{a.title}</p>
@@ -79,6 +81,7 @@ export function ActivityList({ list, m, today, empty }: { list: StoredActivity[]
             {late ? <p className="mt-1.5 text-sm" style={{ color: "#ffd479" }}>The date has passed and it isn&apos;t marked done.</p> : null}
             {waiting ? <p className="mt-1.5 text-sm" style={ink2}>{held.length ? `On hold: ${held.join(". ")}.` : "Ready to go out."}</p> : null}
             {post ? <p className="mt-1.5 text-sm" style={ink2}>Views {count(post.views)} · Likes {count(post.likes)} · Comments {count(post.comments)}</p> : null}
+            {joined ? <p className="mt-1.5 text-sm" style={ink2}>New members through its link: {count(joined)}</p> : null}
             {a.result ? <p className="mt-1.5 whitespace-pre-line text-sm" style={ink2}>{a.result}</p> : null}
             {a.link || a.where ? (
               <p className="mt-1.5 flex flex-wrap gap-x-4 text-sm" style={ink2}>

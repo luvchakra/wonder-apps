@@ -291,6 +291,13 @@ Instagram, after checking the controls, and records it here.
 - A failed reading keeps the last numbers and shows the reason on the channel's page.
 - Analysis compares only readings made the same way: when a YouTube key is added, the views trend starts again.
   Days before the first reading are gaps, never zeros.
+- New members (`members.ts`, `members-store.ts`): how many people joined each app, from which kind of source and through
+  which link. Each app saves it at sign-up and gives totals through the view
+  `wonderapps_dashboard.new_members_by_source` (day, source, medium, campaign, landing, members), read with the app's
+  existing read-only role. Stored whole per app in `private.member_sources` (migration `0020`) by the four-hourly
+  collection and Refresh. A missing view shows "doesn't record it yet"; a failed reading keeps the last list. A link's
+  `utm_campaign` is the activity's id, which joins a member to a post. Tags: `utm_source`, `utm_medium`, `utm_campaign`,
+  lower case, never anything about a person.
 - Keys are encrypted by the Connections vault. If `CONNECTIONS_KEY_SECRET` changes, enter them again.
 
 ## Newsletters
