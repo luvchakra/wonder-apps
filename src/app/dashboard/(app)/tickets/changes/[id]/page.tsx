@@ -2,10 +2,11 @@ import { Card, Empty } from "@/components/dashboard/parts";
 import { PlanTabs } from "@/components/dashboard/plans/client";
 import { AnswerForm, KeepFresh } from "@/components/dashboard/releases/client";
 import { Flow } from "@/components/dashboard/releases/Flow";
-import { ReleaseList, RollbackPanel, Tickets } from "@/components/dashboard/releases/parts";
+import { Fold, ReleaseList, RollbackPanel, Tickets } from "@/components/dashboard/releases/parts";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
+import { ticketNumber } from "@/lib/plans/tickets";
 import { alertWords, besideWords } from "@/lib/releases/alert-email";
 import { APPS, besideFailed, besideOpen, groups, isMoving, nameOf, resultText, STAGE, STAGES, serving, STATES, testMode, testsHold, versionName, type ChangeRow, type Stage } from "@/lib/releases/model";
 import { keyStates } from "@/lib/releases/hosting";
@@ -101,10 +102,15 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   const keys = await keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>);
   const mates = groups(changes).find((g) => [...g.releases, ...g.carried].some((x) => x.id === c.id));
   const several = !!mates && mates.releases.length > 1;
+  const asks = c.state === "held" || c.state === "failed";
+  // The newest few, and always the one being looked at.
+  const shown = mates?.releases.filter((x, i) => i < 4 || x.id === c.id) ?? [];
+  const rest = mates?.releases.filter((x) => !shown.includes(x)) ?? [];
   const onSite = serving(changes, c.app)?.id === c.id;
   const DATA = { none: "Not changed", additive: "Only added to, so the version before still works", breaking: "Changed in a way the version before may not understand" } as const;
   const facts: [string, React.ReactNode][] = [
     ["App", APPS[c.app]],
+    ...(c.check && c.state !== "held" ? [["Worth a look", <span key="w" className="whitespace-pre-line">{c.check}</span>] as [string, React.ReactNode]] : []),
     ["Status", STATES[c.state]],
     ["Tickets", <Tickets key="t" ids={c.tickets} />],
     ["Closes when live", c.fixes.length ? <Tickets key="f" ids={c.fixes} /> : "No ticket"],
@@ -121,41 +127,34 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
       <header className="dash-rise">
         <p className="dash-eyebrow">{nameOf(c) ? `Change request · ${APPS[c.app]}` : APPS[c.app]}</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{nameOf(c) || "Coming next"}</h1>
-        <p className="mt-2 max-w-2xl text-[15px]" style={ink2}>{several ? `${mates.releases.length} releases on the same day. Pick one to see its tests and history.` : c.title}</p>
+        <p className="mt-2 max-w-2xl text-[15px]" style={ink2}>{several ? `${mates.releases.length} releases that day` : c.title}</p>
       </header>
       <PlanTabs section="Tickets" />
+      {asks ? <Todo c={c} /> : null}
+      {besideFailed(c) ? <LateTodo c={c} /> : null}
       {mates && (several || mates.carried.length) ? (
-        <Card title="Releases">
-          <ReleaseList releases={mates.releases} open={c.id} timeZone={timeZone} />
-          {mates.carried.length ? (
-            <details className="border-t pt-3 text-sm" style={{ borderColor: "var(--d-line)", ...ink2 }}>
-              <summary className="cursor-pointer">{mates.carried.length} replaced by a newer version before going live</summary>
-              <ReleaseList releases={mates.carried} open={c.id} timeZone={timeZone} />
-            </details>
-          ) : null}
-        </Card>
+        <section aria-label="Releases" className="dash-card px-5 py-2 sm:px-6">
+          <ReleaseList releases={shown} open={c.id} timeZone={timeZone} />
+          {rest.length ? <Fold title="Earlier that day" value={rest.length}><ReleaseList releases={rest} open={c.id} timeZone={timeZone} /></Fold> : null}
+          {mates.carried.length ? <Fold title="Replaced before going live" value={mates.carried.length}><ReleaseList releases={mates.carried} open={c.id} timeZone={timeZone} /></Fold> : null}
+        </section>
       ) : null}
-      <Card title={several ? `Progress: ${versionName(c) ? `${versionName(c)}, ` : ""}${c.title}` : "Progress"}><Flow change={c} timeZone={timeZone} /></Card>
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
-        <div className="grid grid-cols-1 gap-6">
-          {c.state === "held" || c.state === "failed" ? <Todo c={c} /> : null}
-          {besideFailed(c) ? <LateTodo c={c} /> : null}
-          {onSite ? <Card title="Rollback" hint="If something is wrong on the live site, put an earlier version back."><RollbackPanel app={c.app} changes={changes} last4={keys[c.app]?.last4} timeZone={timeZone} /></Card> : null}
-          <Card title="Test evidence"><Evidence c={c} timeZone={timeZone} /></Card>
-        </div>
-        <div className="grid grid-cols-1 gap-6">
-          <Card title="Details">
-            <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm" style={ink2}>
-              {facts.map(([k, v]) => <div key={k} className="contents"><dt style={ink3}>{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>)}
-            </dl>
-          </Card>
-          <Card title="History">
-            <ol className="grid grid-cols-1 gap-2.5 text-sm" style={ink2}>
-              {[...c.log].reverse().map((l, i) => <li key={i}>{l.text}<span className="block text-xs" style={ink3}>{zoned(l.at, timeZone)} · {l.by}</span></li>)}
-            </ol>
-          </Card>
-        </div>
-      </div>
+      <section aria-label="This release" className="dash-card px-5 py-3 sm:px-6">
+        {several ? <h2 className="py-2.5 text-[15px] font-semibold" style={{ color: "#fff" }}>{versionName(c) ? `${versionName(c)}: ` : ""}{c.title}</h2> : null}
+        {onSite ? <div className="py-2.5 empty:hidden"><RollbackPanel app={c.app} changes={changes} last4={keys[c.app]?.last4} timeZone={timeZone} /></div> : null}
+        <Fold key={`s${c.id}`} title="Stages" value={STATES[c.state]} open={isMoving(c) && !asks}><Flow change={c} timeZone={timeZone} /></Fold>
+        <Fold title="Test results" value={resultText([...STAGES.map((id) => c.stages[id]), c.late].flatMap((s) => s?.suites ?? [])) || "None"}><Evidence c={c} timeZone={timeZone} /></Fold>
+        <Fold title="Details" value={c.tickets.map(ticketNumber).join(", ")}>
+          <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm" style={ink2}>
+            {facts.map(([k, v]) => <div key={k} className="contents"><dt style={ink3}>{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>)}
+          </dl>
+        </Fold>
+        <Fold title="History" value={c.log.length}>
+          <ol className="grid grid-cols-1 gap-2.5 text-sm" style={ink2}>
+            {[...c.log].reverse().map((l, i) => <li key={i}>{l.text}<span className="block text-xs" style={ink3}>{zoned(l.at, timeZone)} · {l.by}</span></li>)}
+          </ol>
+        </Fold>
+      </section>
     </div>
   );
 }

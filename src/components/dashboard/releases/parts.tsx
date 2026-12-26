@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CircleSlash, ShieldCheck, Split } from "lucide-react";
 import { Card } from "@/components/dashboard/parts";
 import { ticketNumber } from "@/lib/plans/tickets";
-import { APPS, appView, beforeSwitches, changeNumber, changePath, DEFAULTS, nameOf, resultText, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
+import { APPS, beforeSwitches, changeNumber, changePath, DEFAULTS, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
 import type { ReleasesState, Setting } from "@/lib/releases/store";
 import { KeyForm, RollBack, TestSettings } from "./client";
 import { ChangeLink } from "./Flow";
@@ -36,8 +36,6 @@ export function Tickets({ ids }: { ids: string[] }) {
   ));
 }
 
-const lastResult = (c: ChangeRow) => resultText((["live", "candidate", "test", "checks"] as const).flatMap((s) => c.stages[s]?.suites ?? []));
-
 /** "v3 to v7", "v3", or nothing when no version went live. */
 const versionsOf = (l: ChangeRow[]) => {
   const n = [...new Set(l.filter((c) => c.kind === "change").flatMap((c) => c.release ?? []))].sort((a, b) => a - b);
@@ -52,13 +50,11 @@ export function GroupList({ groups, timeZone, showApp = false }: { groups: Group
         const l = g.releases.length ? g.releases : g.carried;
         const back = g.releases.filter((c) => c.kind === "rollback").length;
         return (
-          <li key={g.id} className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t py-3 text-sm first:border-t-0 md:grid-cols-[minmax(0,1fr)_150px_170px]" style={{ borderColor: "var(--d-line)", color: "var(--d-ink-2)" }}>
+          <li key={g.id} className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t py-3 text-sm first:border-t-0 " style={{ borderColor: "var(--d-line)", color: "var(--d-ink-2)" }}>
             <div className="min-w-0">
               <Link href={`/dashboard/tickets/changes/${g.id}`} style={{ color: "#fff" }}><span className="font-medium tabular-nums underline underline-offset-2">{changeNumber(g.id)}</span> {l[0].title}{l.length > 1 ? ` and ${l.length - 1} more` : ""}</Link>
-              <p className="text-xs" style={{ color: "var(--d-ink-3)" }}>{showApp ? `${APPS[g.app]} · ` : ""}<Tickets ids={[...new Set(l.flatMap((c) => c.tickets))]} /></p>
+              <p className="text-xs" style={{ color: "var(--d-ink-2)" }}>{[showApp && APPS[g.app], g.state, versionsOf(g.releases), back && `${back} rolled back`, zoned(g.at, timeZone)].filter(Boolean).join(" · ")}</p>
             </div>
-            <p>{g.state}</p>
-            <p>{zoned(g.at, timeZone)}<span className="block text-xs" style={{ color: "var(--d-ink-3)" }}>{[g.releases.length ? `${g.releases.length} ${g.releases.length === 1 ? "release" : "releases"}` : "Not released", versionsOf(g.releases), back && `${back} rolled back`].filter(Boolean).join(", ")}</span></p>
           </li>
         );
       })}
@@ -76,7 +72,7 @@ export function ReleaseList({ releases, open, timeZone }: { releases: ChangeRow[
             <span className="font-medium tabular-nums" style={{ color: "#fff" }}>{versionName(c) || "–"}</span>
             <span className="min-w-0">
               <span className={c.id === open ? "" : "underline underline-offset-2"} style={{ color: "#fff" }}>{c.title}</span>
-              <span className="block text-xs">{STATES[c.state]}, {zoned(c.liveAt ?? c.updatedAt, timeZone)}{c.tickets.length ? ` · ${c.tickets.map(ticketNumber).join(", ")}` : ""}{lastResult(c) ? ` · ${lastResult(c)}` : ""}{c.id === open ? " · Shown below" : ""}</span>
+              <span className="block text-xs">{STATES[c.state]}, {zoned(c.liveAt ?? c.updatedAt, timeZone)}{c.id === open ? " · Shown below" : ""}</span>
             </span>
           </Link>
         </li>
@@ -86,65 +82,46 @@ export function ReleaseList({ releases, open, timeZone }: { releases: ChangeRow[
 }
 
 /** Open pull requests. They join the day's change request once they are accepted. */
-export function ComingNext({ changes, timeZone, showApp = false }: { changes: ChangeRow[]; timeZone: string; showApp?: boolean }) {
+export function ComingNext({ changes, showApp = false }: { changes: ChangeRow[]; showApp?: boolean }) {
   if (!changes.length) return null;
   return (
-    <section className="border-t pt-4 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
-      <h3 className="mb-2 text-sm font-semibold" style={{ color: "#fff" }}>Coming next</h3>
-      <ul className="grid grid-cols-1 gap-2 text-sm" style={{ color: "var(--d-ink-2)" }}>
+      <ul className="grid grid-cols-1 gap-3 text-sm" style={{ color: "var(--d-ink-2)" }}>
         {changes.map((c) => {
           const s = c.stages.checks?.status;
           return (
             <li key={c.id}>
               <ChangeLink c={c} />
-              <span className="block text-xs">{showApp ? `${APPS[c.app]} · ` : ""}{c.mergedAt ? "Accepted, its release is about to start" : s === "failed" ? "A check failed. Claude fixes it; nothing is needed from you" : s === "running" ? "Being checked" : "Checked, not accepted yet"} · <Tickets ids={c.tickets} /> · {zoned(c.updatedAt, timeZone)}</span>
+              <span className="block text-xs">{showApp ? `${APPS[c.app]} · ` : ""}{c.unbuilt ? "Merged, goes out with the next release" : c.mergedAt ? "About to be released" : s === "failed" ? "A check failed, Claude is on it" : s === "running" ? "Being checked" : "Checked"}{c.tickets.length ? <> · <Tickets ids={c.tickets} /></> : null}</span>
             </li>
           );
         })}
       </ul>
-    </section>
   );
 }
 
 const MODE = {
-  off: { word: "Tests are off", Icon: CircleSlash },
-  beside: { word: "Tests run alongside, and don't stop a release", Icon: Split },
-  required: { word: "Tests must pass before going live", Icon: ShieldCheck },
+  off: { word: "Tests off", Icon: CircleSlash },
+  beside: { word: "Tests alongside", Icon: Split },
+  required: { word: "Tests required", Icon: ShieldCheck },
 } as const;
-const SHORT = { off: "Tests off", beside: "Tests alongside", required: "Tests required" } as const;
-/** Every app on one screen: what is live, where its next change is, how its tests stand. Each opens its section. */
-export function AppIndex({ changes, settings }: { changes: ChangeRow[]; settings: Setting[] | null }) {
-  return (
-    <nav aria-label="Apps">
-      <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-8">
-        {(Object.keys(APPS) as AppId[]).map((app) => {
-          const v = appView(changes, app);
-          const mode = settings ? testMode(beforeSwitches(changes, app) ? undefined : settingsOf(settings, app)) : null;
-          const Icon = mode ? MODE[mode].Icon : null;
-          const next = v.active.find((c) => c.state !== "proposed");
-          const coming = v.active.filter((c) => c.state === "proposed").length;
-          return (
-            <li key={app} className="border-t" style={{ borderColor: "var(--d-line)" }}>
-              <a href={`#${app}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm">
-                <span className="min-w-0">
-                  <span className="font-medium" style={{ color: "#fff" }}>{APPS[app]}</span>
-                  <span className="block text-xs" style={{ color: "var(--d-ink-2)" }}>{[v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", next ? `${nameOf(next)}: ${STATES[next.state].toLowerCase()}` : "", coming ? `${coming} coming next` : ""].filter(Boolean).join(" · ")}</span>
-                </span>
-                {mode && Icon ? <span className="inline-flex shrink-0 items-center gap-1.5 text-xs" style={{ color: "var(--d-ink-2)" }}><Icon className="size-3.5" aria-hidden />{SHORT[mode]}</span> : null}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
+/** How an app's tests stand to its releases, as a mark and two words. */
+export function TestMark({ settings }: { settings?: Settings }) {
+  const mode = testMode(settings);
+  const Icon = MODE[mode].Icon;
+  return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs" style={{ color: "var(--d-ink-2)" }}><Icon className="size-3.5" aria-hidden />{MODE[mode].word}</span>;
 }
 
-/** How the app's tests stand to its releases now, in words and a mark. */
-export function TestModeLabel({ settings }: { settings?: Settings }) {
-  const mode = testMode(settings);
-  const { word, Icon } = MODE[mode];
-  return <p className="inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-sm" style={{ color: "#fff", borderColor: "rgba(255,255,255,0.3)", borderStyle: mode === "required" ? "solid" : "dashed" }}><Icon className="size-4 shrink-0" aria-hidden />{word}</p>;
+/** One line that opens. `value` says in a few words what is inside. */
+export function Fold({ title, value, open, children }: { title: string; value?: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="fold border-t" style={{ borderColor: "var(--d-line)" }}>
+      <summary className="text-sm">
+        <span className="shrink-0 font-medium" style={{ color: "#fff" }}>{title}</span>
+        <span className="min-w-0 flex-1 text-right text-xs" style={{ color: "var(--d-ink-3)" }}>{value}</span>
+      </summary>
+      <div className="pb-4 pt-1">{children}</div>
+    </details>
+  );
 }
 
 const SWITCHES = { tests: "Automatic tests", holds: "Tests can stop a release", live: "Live site check" } as const;
@@ -157,11 +134,11 @@ export function TestSettingsPanel({ app, changes, settings, timeZone }: { app: A
     const what = (Object.keys(SWITCHES) as (keyof Settings)[]).filter((k) => s[k] !== before[k]).map((k) => `${SWITCHES[k]} switched ${s[k] ? "on" : "off"}`);
     return `${what.join(", ") || "Saved without a change"} by ${s.changed_by}, ${zoned(s.changed_at, timeZone)}.`;
   });
-  const note = beforeSwitches(changes, app) ? <p className="mb-3 text-sm" style={{ color: "var(--d-ink-2)" }}>Its last release still ran its tests first. These switches apply as soon as its pipeline has the new version.</p> : null;
+  const note = beforeSwitches(changes, app) ? <p className="mb-3 text-sm" style={{ color: "var(--d-ink-2)" }}>These apply once this app has the new pipeline files. Until then its releases run their tests first.</p> : null;
   return <>{note}<TestSettings app={app} now={settingsOf(settings, app)} shortSet={changes.find((c) => c.app === app && c.shortSet !== undefined)?.shortSet ?? false} changed={lines[0] ?? "Never changed."} history={lines} /></>;
 }
 
-/** The rollback control for one app, or how to set it up. Nothing until the app has two versions to choose between. */
+/** The Roll back button for one app. Nothing until it has a key and an earlier version. */
 export function RollbackPanel({ app, changes, last4, timeZone }: { app: AppId; changes: ChangeRow[]; last4?: string; timeZone: string }) {
   const now = serving(changes, app);
   if (!now) return null;
@@ -172,10 +149,11 @@ export function RollbackPanel({ app, changes, last4, timeZone }: { app: AppId; c
     when: zoned(t.liveAt ?? t.updatedAt, timeZone),
     risky: undoneBy(changes, t).filter((c) => c.data === "breaking").map(versionName).filter(Boolean),
   }));
-  return (
-    <div className="flex flex-col items-start gap-3">
-      {!targets.length ? <p className="text-sm" style={{ color: "var(--d-ink-3)" }}>There is no earlier version to roll back to yet.</p> : last4 ? <RollBack key={now.id} app={app} appName={APPS[app]} now={versionName(now)} targets={targets} /> : null}
-      <KeyForm app={app} appName={APPS[app]} last4={last4} />
-    </div>
-  );
+  if (!targets.length || !last4) return null;
+  return <RollBack key={now.id} app={app} appName={APPS[app]} now={versionName(now)} targets={targets} />;
+}
+
+/** The hosting key behind the Roll back button. */
+export function RollbackKey({ app, last4 }: { app: AppId; last4?: string }) {
+  return <Fold title="Rollback key" value={last4 ? `Saved, ends in ${last4}` : "Not set up"}><KeyForm app={app} appName={APPS[app]} last4={last4} /></Fold>;
 }

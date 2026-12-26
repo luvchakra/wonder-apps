@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AlertTriangle, Hand } from "lucide-react";
-import { alertWords, besideWords } from "@/lib/releases/alert-email";
 import { APPS, besideFailed, changePath, nameOf, needAnswer, problems } from "@/lib/releases/model";
 import { readReleasesOnce } from "@/lib/releases/store";
 
@@ -23,7 +22,6 @@ export async function ReleaseAlerts() {
                 {APPS[c.app]}: {nameOf(c) || "A change"} {late ? "is live, but a test failed" : held ? "needs your answer" : "stopped"}
               </Link>
               <span className="block">{c.title}</span>
-              <span className="block" style={{ color: "var(--d-ink-3)" }}>{(late ? besideWords(c) : alertWords(c)).what}</span>
             </span>
           </p>
         );
