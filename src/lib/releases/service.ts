@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { sendMail } from "@/lib/dashboard/mail";
 import { dashboardConfig } from "@/lib/dashboard/config";
+import { subjectStamp } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, promote, switchTo } from "./hosting";
@@ -21,7 +22,8 @@ async function alert(c: ChangeRow) {
   const kind = alertKind(c);
   const to = dashboardConfig.ticketRecipients().length ? dashboardConfig.ticketRecipients() : dashboardConfig.allowedEmails();
   if (!kind || !to.length) return;
-  const sent = await sendMail({ to, ...buildAlert(c, kind, dashboardConfig.origin()), messageKey: `change-${c.id}-${kind}-${c.sha.slice(0, 7)}-${c.version}` });
+  const mail = buildAlert(c, kind, dashboardConfig.origin());
+  const sent = await sendMail({ to, ...mail, subject: `${mail.subject}, ${subjectStamp(new Date(), dashboardConfig.timeZone())}`, messageKey: `change-${c.id}-${kind}-${c.sha.slice(0, 7)}-${c.version}` });
   if (!sent.ok) console.error("[releases] alert not sent:", sent.reason);
 }
 

@@ -1,6 +1,13 @@
 import type { Window } from "./types";
 
 /** Calendar date (YYYY-MM-DD) of an instant in a time zone. */
+/**
+ * "26 Dec, 12:31:05", for the subject of an email that can be sent more than once. Gmail groups emails with the
+ * same subject and hides what it has shown before, so a repeat opened as an empty "•••" with its button hidden.
+ */
+export const subjectStamp = (d: Date, tz: string) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(d);
+
 export function zonedDate(d: Date, tz: string): string {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   return p; // en-CA is ISO-shaped

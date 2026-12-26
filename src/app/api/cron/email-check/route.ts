@@ -32,10 +32,12 @@ export async function POST(req: Request) {
 
   const to = [address];
   const origin = dashboardConfig.origin();
+  const now = new Date();
+  const timeZone = dashboardConfig.timeZone();
   const send = async (m: { subject: string; html: string; text: string; amp?: string }) => (await sendMail({ to, ...m, subject: `[Test] ${m.subject}` })).ok;
   const { state, plans, unreadable } = await readPlans();
   const tickets = (edition: "morning" | "evening") => () =>
-    state === "ok" ? send(buildTicketEmail(plans, { edition, now: new Date(), timeZone: dashboardConfig.timeZone(), origin, unreadable, token: (t) => ticketToken(t, address) })) : Promise.resolve(false);
+    state === "ok" ? send(buildTicketEmail(plans, { edition, now, timeZone, origin, unreadable, token: (t) => ticketToken(t, address) })) : Promise.resolve(false);
   const sample = { name: "Test Sender", email: address, organisation: "Test & Sons", role: "partner", message: "This is a test of the contact form.\nIt has a second line." };
 
   const emails: Record<string, () => Promise<boolean>> = {
@@ -43,7 +45,7 @@ export async function POST(req: Request) {
     contact: () => send(contactEmail(sample, ["WonderArk", "WonderID"])),
     ticketsMorning: tickets("morning"),
     ticketsEvening: tickets("evening"),
-    ticketsUnread: () => send(ticketsUnreadEmail(origin)),
+    ticketsUnread: () => send(ticketsUnreadEmail(origin, now, timeZone)),
     newsletterWeekly: async () => (await deliver("weekly", to, { test: true })).result.ok,
     newsletterMonthly: async () => (await deliver("monthly", to, { test: true })).result.ok,
     collectionAlert: () => alertOnProblems({ ok: false, stored: 0, ms: 0, periods: {}, products: [{ slug: "sample", status: "unreachable", note: "this is only a test" }] }, { sample: "Sample product" }, to),

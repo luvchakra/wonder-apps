@@ -1,6 +1,7 @@
 import "server-only";
 import { sendMail } from "@/lib/mailer";
 import { dashboardConfig } from "./config";
+import { subjectStamp } from "./window";
 import type { CollectResult } from "./store";
 
 /**
@@ -53,7 +54,7 @@ async function emailProblems(m: { problems: string[]; testTo?: string[]; subject
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
   const sent = await sendMail({
     to,
-    subject: `${m.testTo ? "[Test] " : ""}${m.subject} had ${problems.length} problem${problems.length > 1 ? "s" : ""}`,
+    subject: `${m.testTo ? "[Test] " : ""}${m.subject} had ${problems.length} problem${problems.length > 1 ? "s" : ""}, ${subjectStamp(new Date(), dashboardConfig.timeZone())}`,
     text: `${m.heading}:\n\n${problems.map((p) => `- ${p}`).join("\n")}\n\n${m.advice} Press Refresh on ${origin}${m.retry} to try again.`,
     html: `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px 24px;color:#111">
 <p style="font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#6e6e73;margin:0 0 14px">WonderApps dashboard</p>
