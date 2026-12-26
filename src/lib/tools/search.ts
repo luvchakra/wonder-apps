@@ -1,4 +1,4 @@
-import { tools, type ToolPage } from "@/content/tools";
+import { isFixedSize, tools, type ToolPage } from "@/content/tools";
 
 /** Words people use for a job that aren't in the tool's name. */
 const SAME_JOB: Record<ToolPage["tool"], string> = {
@@ -47,6 +47,8 @@ function closeness(typed: string, word: string) {
 export function searchTools(query: string): { found: ToolPage[]; exact: boolean } {
   const typed = wordsIn(query);
   const ranked = index
+    // A fixed size shows only to someone who typed that size.
+    .filter(({ tool }) => !isFixedSize(tool) || typed.includes(String(tool.targetKb)))
     .map(({ tool, name, words }) => {
       const each = typed.map((t) => Math.max(0, ...name.map((w) => closeness(t, w) * 1.5), ...words.map((w) => closeness(t, w))));
       return { tool, score: each.reduce((a, b) => a + b, 0), all: each.every(Boolean) };

@@ -8,7 +8,7 @@ import { ToolMount } from "@/components/tools/ToolMount";
 import { ToolScreen } from "@/components/tools/screens";
 import { askedSizes } from "@/content/asked-sizes";
 import { site } from "@/content/site";
-import { toolPath, tools } from "@/content/tools";
+import { isFixedSize, toolPath, tools } from "@/content/tools";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { getStartup } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
@@ -47,7 +47,7 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
   return (
     <div className="theme-light bg-bg pt-[var(--nav-h)] text-fg">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
-      <CategoryRibbon tool={t.slug} />
+      <CategoryRibbon tool={isFixedSize(t) ? "compress-image" : t.slug} />
       <div className="container pt-7 pb-24 sm:pt-12">
         <h1 className="headline balance text-[clamp(2.1rem,5.5vw,3.5rem)]">{t.h1}</h1>
         <p className="lede mt-4 max-w-2xl text-lg text-fg-muted">{t.intro}</p>

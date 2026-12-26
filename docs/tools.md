@@ -20,6 +20,7 @@ the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, c
 
 ## Being found in search
 
+- Fixed-size pages ("Compress image to 50 KB") are for search only: the home page, ribbon and footer leave them out (`isFixedSize`), and "Compress image to a set size" links to them.
 - One page per real need, with something only that page has. Google treats near-identical pages that differ only in a number as doorway pages, so a new size page needs its own facts.
 - `src/content/asked-sizes.ts`: sizes real forms ask for, each read in the publisher's own document.
 - Titles use the words people type ("compress or resize image to 50 KB"), up to 65 characters.
@@ -28,7 +29,7 @@ the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, c
 
 ## Ads
 
-- `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each category of tools is followed by one thin advert for a feature that fits (`categories`), and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
+- `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each row of up to three tools is followed by one thin advert for a live feature that fits those tools (`categories`), never the same one twice, and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
 - Tools are yellow (`--tool`), ads take the app's colour and always say whose app it is, so an ad never looks like a tool's button. On a tool page the ad comes after the tool and its result.
 - The Ways of the Wise has no `startup` document (no deck or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`. Its links carry no tags, because its site promises families no tracking.
 - WonderID has no ad while its marketing is on hold; the home page's card shows only its name and tagline.

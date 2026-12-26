@@ -64,7 +64,7 @@ export const tools: ToolPage[] = [
     slug: "compress-image",
     tool: "compress",
     name: "Compress image to a set size",
-    blurb: "Get a photo under the exact KB limit a form asks for.",
+    blurb: "Get a photo under any limit, such as 20, 50 or 100 KB.",
     title: "Compress image to an exact size in KB, free",
     description:
       "Type the size limit in KB and get a JPG that fits under it, at the best quality that will fit. Free, works on several images at once, nothing uploaded.",
@@ -309,6 +309,9 @@ export const tools: ToolPage[] = [
     related: ["merge-pdf", "signature-resizer", "split-pdf"],
   },
 ];
+
+/** True for the "Compress image to 50 KB" kind: pages for people who search for that size. Lists leave them out, because "Compress image to a set size" does the same and links to them. */
+export const isFixedSize = (t: ToolPage) => t.tool === "compress" && t.slug !== "compress-image";
 
 export const toolPath = (slug: string) => `/tools/${slug}`;
 

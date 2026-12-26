@@ -35,4 +35,5 @@ test("what no tool does shows the closest tools and says so", () => {
     if (typed !== "the") assert.equal(exact, false, typed);
   }
   assert.equal(first("compress to 200 kb"), "compress-image");
+  assert.deepEqual(searchTools("compress image").found.map((t) => t.slug), ["compress-image"]);
 });

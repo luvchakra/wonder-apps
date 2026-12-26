@@ -7,7 +7,7 @@ import { FileCounter } from "@/components/tools/FileCounter";
 import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolFinder } from "@/components/tools/ToolFinder";
 import { ToolLinks } from "@/components/tools/ToolLinks";
-import { adLink, categories, closingAds, type AdId } from "@/content/ads";
+import { adLink, categories, lastStrip, type AdId } from "@/content/ads";
 import { site } from "@/content/site";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { accentInk } from "@/lib/accent";
@@ -54,16 +54,20 @@ export default async function Home() {
                 <h2 id={`${c.id}-title`} className="title mb-3 text-2xl">
                   {c.title}
                 </h2>
-                <ToolLinks slugs={c.tools} className="tool-links-cols" />
-                <AdStrip app={appBySlug(c.app)} feature={c.feature} page={`home-${c.id}`} />
+                <div className="grid gap-3">
+                  {c.rows.map((r, i) => (
+                    <div key={r.feature}>
+                      <ToolLinks slugs={r.tools} className="tool-links-cols" />
+                      <AdStrip app={appBySlug(r.app)} feature={r.feature} page={`home-${c.id}-${i + 1}`} />
+                    </div>
+                  ))}
+                </div>
               </section>
             ))}
           </ToolFinder>
           <FileCounter />
-          <div className="mt-4 grid gap-3 lg:grid-cols-2">
-            {closingAds.map((a) => (
-              <AdStrip key={a.id} app={appBySlug(a.app)} feature={a.feature} page={`home-${a.id}`} />
-            ))}
+          <div className="mt-4">
+            <AdStrip app={appBySlug(lastStrip.app)} feature={lastStrip.feature} page="home-last" />
           </div>
         </div>
       </section>

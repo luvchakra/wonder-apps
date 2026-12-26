@@ -38,40 +38,35 @@ export const ads: Record<AdId, { headline: string; body: string; cta: string; sh
   },
 };
 
-type Feature = { app: AdId; feature: string };
+type Strip = { app: AdId; feature: string };
 
 /**
- * The home page's tools by category, each followed by a thin advert for one feature that fits it. A new
- * tool joins a category, or a new entry here makes one: its title and its place in the ribbon appear by themselves.
+ * The home page's tools by category, in rows of up to three. After each row comes a thin advert: one
+ * catchy line about one live feature that fits the tools just above it, never the same line twice. A new
+ * tool joins a row, or a new entry here makes a category: its title and its place in the ribbon follow.
  */
-export const categories: ({ id: string; title: string; tools: string[] } & Feature)[] = [
+export const categories: { id: string; title: string; rows: ({ tools: string[] } & Strip)[] }[] = [
   {
     id: "photos",
     title: "Photos and images",
-    tools: ["compress-image", "compress-image-to-50kb", "compress-image-to-20kb", "compress-image-to-100kb"],
-    app: "wondercreator",
-    feature: "Turn your pictures into a carousel, with every version kept.",
+    rows: [{ tools: ["compress-image", "photo-resizer"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel." }],
   },
   {
     id: "pdf",
     title: "PDF",
-    tools: ["merge-pdf", "split-pdf", "jpg-to-pdf", "sign-pdf"],
-    app: "wonderark",
-    feature: "GST return figures that come straight from your sales.",
+    rows: [
+      { tools: ["merge-pdf", "split-pdf"], app: "wonderark", feature: "Sorting invoices by hand? Let every sale post itself to your books." },
+      { tools: ["jpg-to-pdf"], app: "wonderhome", feature: "Scanned a school circular? Forward it and every date and fee is tracked." },
+    ],
   },
   {
     id: "forms",
     title: "Forms and signatures",
-    tools: ["photo-resizer", "signature-resizer"],
-    app: "wonderworks",
-    feature: "Résumé next? Pick from eight ATS-friendly templates, in PDF or Word.",
+    rows: [{ tools: ["signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word." }],
   },
 ];
-/** Apps whose advert has no fitting category yet. They follow the file box. */
-export const closingAds: ({ id: string } & Feature)[] = [
-  { id: "household", app: "wonderhome", feature: "Forward a school circular and every date and fee is tracked." },
-  { id: "stories", app: "waysofwise", feature: "Short animated stories for ages 2 to 16, with no ads." },
-];
+/** The last thin advert, under the file box: no category fits it yet. */
+export const lastStrip: Strip = { app: "waysofwise", feature: "Paperwork done? Short animated stories for ages 2 to 16, with no ads." };
 
 /**
  * Adds tags so each app can see which page sent the visitor. They name the page, never the person.
