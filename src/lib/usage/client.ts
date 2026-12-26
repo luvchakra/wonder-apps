@@ -28,9 +28,13 @@ const SITES: [RegExp, string][] = [
   [/(^|\.)wonderapps\.biz$/, "Our own apps"],
 ];
 
+/** Short names Instagram and Facebook put in the tags they add themselves. */
+const SHORT: Record<string, string> = { ig: "instagram", fb: "facebook" };
+
 /** The kind of website a visitor came from. The address itself stays in the browser. */
 export function sourceOf(referrer: string, search: string): string {
-  const tag = (new URLSearchParams(search).get("utm_source") ?? "").toLowerCase();
+  const raw = (new URLSearchParams(search).get("utm_source") ?? "").toLowerCase();
+  const tag = SHORT[raw] ?? raw;
   let host = "";
   try {
     host = new URL(referrer).host.toLowerCase();

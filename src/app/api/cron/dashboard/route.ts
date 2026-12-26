@@ -4,6 +4,8 @@ import { noStore } from "@/lib/dashboard/request-guards";
 import { alertOnProblems } from "@/lib/dashboard/alerts";
 import { dashProducts, namesOf } from "@/lib/dashboard/products";
 import { collectAndStore } from "@/lib/dashboard/store";
+import { collectMembers } from "@/lib/marketing/members-store";
+import { collectIfOn } from "@/lib/marketing/store";
 import { watchAll } from "@/lib/releases/service";
 
 export const runtime = "nodejs";
@@ -17,6 +19,7 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
  * `Authorization: Bearer $CRON_SECRET`. It collects every dashboard period for every product
  * and stores them as today's numbers; pages and newsletters read only what is stored. If the
  * store fails or a connected product can't be read, the people who can sign in get one email.
+ * YouTube and Instagram numbers and new members per source, for the Marketing pages, are read in the same run.
  * Only the morning run (no `run` in the address) emails, so a long outage is one email a day.
  */
 export async function GET(req: Request) {
@@ -30,7 +33,10 @@ export async function GET(req: Request) {
 
   // A second clock for the releases, in case their own (/api/cron/releases) isn't called.
   after(() => watchAll().catch(() => console.error("[releases] the look-over didn't finish")));
-  const r = await collectAndStore();
+  // Marketing numbers come along; a problem there shows on its own pages and never fails this run.
+  const [r, marketing, members] = await Promise.all([collectAndStore(), collectIfOn(), collectMembers()]);
+  if (marketing) console.log(`[marketing] read ${marketing.read} channels, ${marketing.problems.length} problems`);
+  console.log(`[marketing] members of ${members.read} apps read, ${members.failed} failed`);
   console.log(`[dashboard] collection: stored ${r.stored} rows in ${r.ms} ms; ${r.products.map((p) => `${p.slug}=${p.status}`).join(", ")}`);
   const names = await dashProducts().then(namesOf).catch(() => ({}) as Record<string, string>);
   const alerted = new URL(req.url).searchParams.has("run") ? false : await alertOnProblems(r, names);
