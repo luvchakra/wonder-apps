@@ -39,7 +39,7 @@ test.describe("without a session", () => {
   });
 
   test("dashboard and cron endpoints refuse anonymous calls", async ({ request }) => {
-    for (const path of ["/api/dashboard/newsletter/preview", "/api/dashboard/tickets/file/00000000-0000-4000-8000-000000000000", "/api/dashboard/pitch/any/deck.pptx", "/api/dashboard/pitch/image/any", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning"]) {
+    for (const path of ["/api/dashboard/newsletter/preview", "/api/dashboard/tickets/file/00000000-0000-4000-8000-000000000000", "/api/dashboard/pitch/any/deck.pptx", "/api/dashboard/pitch/image/any", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning", "/api/cron/email-check"]) {
       const res = await request.get(path, { maxRedirects: 0 });
       expect([401, 403, 405, 503, 307], `${path} → ${res.status()}`).toContain(res.status());
     }

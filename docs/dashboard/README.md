@@ -280,6 +280,13 @@ real movements, then anything that needs a look), and one block per product with
 KPIs, deltas and a daily signups bar chart. From `/dashboard/newsletter` you can preview any
 period, download the HTML, send yourself a test, or send to the list now.
 
+## Email check
+
+`POST /api/cron/email-check` with `Authorization: Bearer $EMAIL_CHECK_KEY` sends one "[Test]" copy of every
+email this site sends to `EMAIL_CHECK_TO`, through the real mailbox and with the real templates. It never
+writes to anyone else, and is off unless both variables are set. A ticket link in a copy opens nothing
+unless that address is also in `TICKET_EMAIL_TO`; the sign-in copy links to the sign-in page.
+
 ## Ticket email
 
 Every day at **08:00 and 18:00 India time**, `/api/cron/tickets` emails the top open tickets, by priority
