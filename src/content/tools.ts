@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -434,6 +434,65 @@ export const tools: ToolPage[] = [
     ],
     app: "wonderhome",
     related: ["jpg-to-pdf", "email-to-pdf", "merge-pdf"],
+  },
+  {
+    slug: "meesho-flipkart-label-crop",
+    tool: "labels",
+    name: "Meesho and Flipkart label crop",
+    blurb: "Cut the invoice off your shipping labels and sort them by SKU.",
+    title: "Meesho and Flipkart label crop, sorted by SKU, free",
+    description: "Crop Meesho and Flipkart shipping labels for a 4 x 6 thermal printer or four on A4. Sort by SKU or courier. Free, no limit, nothing uploaded.",
+    h1: "Meesho and Flipkart label crop",
+    intro: "Add the label PDFs from your seller panel. Each label is cut from its invoice, sorted the way you pack and placed on the paper you print on.",
+    steps: [
+      "Download the labels from your seller panel and add the PDF files here.",
+      "Check the first label. If the cut is too high or too low, move the bottom edge.",
+      "Choose the paper and the order, then select Create PDF. Print one and scan its barcode first.",
+    ],
+    faq: [
+      {
+        q: "Are my customers’ addresses safe?",
+        a: "Yes. The labels are read and cut inside your browser. Names, addresses and orders are never sent to us or anyone else.",
+      },
+      { q: "Is there a daily limit?", a: "No. There is no limit on labels, no account and no charge." },
+      { q: "Which paper sizes can I choose?", a: "A 4 x 6 inch label for a thermal printer, four labels on an A4 sheet, or a page as big as the label itself. A wide label is turned so that it prints as large as it can." },
+      {
+        q: "What does the packing list show?",
+        a: "How many of each SKU the labels ask for, read from the product table on each label. If a label can’t be read, the page tells you how many, so check the list against your orders.",
+      },
+      {
+        q: "What about the invoice?",
+        a: "It is left out of this PDF. If the marketplace wants the invoice in the parcel, print it from the file you downloaded. The new PDF is made for printing: the part that was cut off is hidden, not erased.",
+      },
+      {
+        q: "The cut is in the wrong place. What can I do?",
+        a: "Marketplaces change their layouts from time to time. Move the bottom edge until the first label looks right; the same change is made to all of them. Labels with different layouts are better done as separate files.",
+      },
+      { q: "Is this made by Meesho or Flipkart?", a: "No. We are not connected with either of them." },
+    ],
+    app: "wonderark",
+    related: ["split-pdf", "merge-pdf", "email-to-pdf"],
+  },
+  {
+    slug: "picture-to-svg",
+    tool: "svg",
+    name: "Picture to SVG",
+    blurb: "Turn a logo or drawing into shapes that stay sharp at any size.",
+    title: "Picture to SVG converter: PNG or JPG to vector, free",
+    description: "Turn a PNG or JPG logo, drawing or sticker into a real SVG with clean shapes. Choose the colours, remove the background. Free, not uploaded.",
+    h1: "Picture to SVG",
+    intro: "Turn a logo, drawing or sticker into real shapes that stay sharp at any size, for print, the web or a cutting machine.",
+    steps: ["Choose a PNG, JPG or WebP picture.", "Pick how many colours to keep, and see the result at once.", "Select Download SVG."],
+    faq: [
+      privacy,
+      { q: "Is it a real vector?", a: "Yes. The file holds shapes and curves, not your picture wrapped in an SVG. Each colour is one shape, so you can change or remove it in a drawing program." },
+      { q: "What kind of picture works best?", a: "Logos, icons, drawings, signatures and lettering with clear edges and few colours. Photos turn into a poster-like picture and a large file." },
+      { q: "Can I use it with a cutting machine?", a: "Yes. Choose Black only for one cut layer, or few colours for one layer each. Cutting programs such as Cricut Design Space open SVG files." },
+      { q: "How do I get rid of the white background?", a: "Tick Remove the background. It clears the colour around the drawing and keeps the same colour inside it." },
+      { q: "Why do the edges look rough?", a: "The picture is probably small or a heavily compressed JPG. Start from the largest copy you have, and set Small details to Clean up." },
+    ],
+    app: "wondercreator",
+    related: ["photo-resizer", "compress-image", "sign-pdf"],
   },
   {
     slug: "email-to-pdf",

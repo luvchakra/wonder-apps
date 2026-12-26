@@ -13,6 +13,8 @@ const mounts: Record<ToolPage["tool"], () => Promise<(root: HTMLElement) => void
   unlock: async () => (await import("@/lib/tools/unlock")).mountUnlock,
   chat: async () => (await import("@/lib/tools/chat")).mountChat,
   email: async () => (await import("@/lib/tools/email")).mountEmail,
+  labels: async () => (await import("@/lib/tools/labels")).mountLabels,
+  svg: async () => (await import("@/lib/tools/svg")).mountSvg,
   grow: async () => (await import("@/lib/tools/grow")).mountGrow,
 };
 

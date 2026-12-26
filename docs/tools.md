@@ -7,7 +7,7 @@ and advertise our own apps. There is no outside ad network.
 
 - `src/content/tools.ts`: one entry per page (title, description, steps, questions, related tools, which app is advertised). The sitemap and footer follow it.
 - `src/components/tools/screens.tsx`: the controls, rendered on the server, found by their `data-*` hooks.
-- `src/lib/tools/<tool>.ts`: the work, loaded by `ToolMount`. `image.ts`, `pdf.ts`, `writer.ts` (text and pictures onto PDF pages, any script) and `ui.ts` are shared.
+- `src/lib/tools/<tool>.ts`: the work, loaded by `ToolMount`. `image.ts`, `pdf.ts`, `writer.ts` (text and pictures onto PDF pages, any script) `reader.ts` (a PDF's words and their places) and `ui.ts` are shared.
 - `ToolFinder` is the home page: a search box (`src/lib/tools/search.ts`, which knows everyday words for each job) over every tool. A new tool needs its slug in `categories` (`src/content/ads.ts`), its picture in `ToolArt.tsx` and its words in `search.ts`.
 - `CategoryRibbon` lists the categories under the header, on the home page and every tool page.
 - `FileCounter` below it takes a file and passes it to the chosen tool in memory (`handoff.ts`).
@@ -17,6 +17,10 @@ Files never leave the browser. The privacy page says so and `e2e/tools.spec.ts` 
 isn't a page load, or anything kept in browser storage. `FilePromise` says it beside every file picker.
 Opening a tool, adding a file and saving a result are counted as daily totals with nothing about
 the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, change the privacy page first.
+
+Marketplace labels change without notice. The cut is found by the words "Tax Invoice", not by fixed
+measures, and the visitor can move it. Real labels and statements hold people's details: never commit
+one; tests make up their own.
 
 ## Being found in search
 

@@ -299,6 +299,92 @@ function Chat() {
   );
 }
 
+function Labels() {
+  return (
+    <>
+      <Drop label="Choose label PDFs" hint="or drop the files from your seller panel here" accept={PDFS} multiple />
+      <div data-work hidden>
+        <p className="loaded" data-loaded />
+        <div className="label-check">
+          <div>
+            <canvas data-page aria-label="First label after the cut" role="img" />
+            <label>
+              Move the bottom edge
+              <input type="range" data-lower min="-40" max="40" step="1" defaultValue="0" />
+            </label>
+          </div>
+          <section className="totals" data-pick>
+            <h2>Packing list</h2>
+            <ul data-totals />
+          </section>
+        </div>
+        <div className="options">
+          <label>
+            Paper
+            <select data-paper>
+              <option value="4x6">4 x 6 inch label</option>
+              <option value="a4">A4, four on a sheet</option>
+              <option value="own">Same size as the label</option>
+            </select>
+          </label>
+          <label>
+            Order
+            <select data-sort>
+              <option value="sku">By SKU</option>
+              <option value="courier">By courier, then SKU</option>
+              <option value="file">As in the file</option>
+            </select>
+          </label>
+          <button className="go" type="button" data-go>
+            Create PDF
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+function PictureToSvg() {
+  return (
+    <>
+      <Drop label="Choose a picture" hint="or drop a PNG, JPG or WebP file here" accept={IMAGES} />
+      <div data-work hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element -- made in the browser from the visitor's own file */}
+        <img className="vector" data-result alt="Your picture as an SVG" />
+        <div className="options">
+          <label>
+            Colours
+            <select data-colours defaultValue="8">
+              <option value="1">Black only</option>
+              <option value="2">Up to 2</option>
+              <option value="4">Up to 4</option>
+              <option value="8">Up to 8</option>
+              <option value="16">Up to 16</option>
+              <option value="32">Up to 32</option>
+            </select>
+          </label>
+          <label>
+            Small details
+            <select data-tidy defaultValue="8">
+              <option value="0">Keep all</option>
+              <option value="8">Drop specks</option>
+              <option value="40">Clean up</option>
+            </select>
+          </label>
+          <label className="check">
+            <input type="checkbox" data-clear /> Remove the background
+          </label>
+          <button className="go" type="button" data-go>
+            Download SVG
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
 function EmailToPdf() {
   return (
     <>
@@ -407,6 +493,10 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <Unlock />;
     case "chat":
       return <Chat />;
+    case "labels":
+      return <Labels />;
+    case "svg":
+      return <PictureToSvg />;
     case "email":
       return <EmailToPdf />;
     case "grow":

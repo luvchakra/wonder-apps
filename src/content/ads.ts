@@ -49,7 +49,10 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
   {
     id: "photos",
     title: "Photos and images",
-    rows: [{ tools: ["compress-image", "photo-resizer", "increase-image-size-in-kb"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel." }],
+    rows: [
+      { tools: ["compress-image", "photo-resizer"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel." },
+      { tools: ["increase-image-size-in-kb", "picture-to-svg"], app: "wondercreator", feature: "Making the next version? Every one is kept, so you can go back." },
+    ],
   },
   {
     id: "pdf",
@@ -71,6 +74,11 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     id: "chats",
     title: "Chats and emails",
     rows: [{ tools: ["whatsapp-chat-to-pdf", "email-to-pdf"], app: "wonderhome", feature: "Family plans buried in the chat? Tell one assistant, by text or voice." }],
+  },
+  {
+    id: "business",
+    title: "Money and business",
+    rows: [{ tools: ["meesho-flipkart-label-crop"], app: "wonderark", feature: "Orders going out? See the stock of every warehouse in one place." }],
   },
 ];
 /** The last thin advert, under the file box: no category fits it yet. */
