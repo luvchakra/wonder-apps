@@ -185,5 +185,5 @@ jobs:
           persist-credentials: false
       - env:
           NEEDS: ${{ toJSON(needs) }}
-        run: node scripts/release.mjs checks done
+        run: node scripts/release.mjs checks finished
         continue-on-error: true

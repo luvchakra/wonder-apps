@@ -3,7 +3,7 @@
  * The release pipeline's side of a change request (docs/releases.md). Runs in an app's GitHub workflow,
  * needs nothing installed, and reports to the portal, which decides what happens next.
  *
- *   node scripts/release.mjs checks   <running|done>   from a pull request; NEEDS is the jobs' results
+ *   node scripts/release.mjs checks   <running|finished>   from a pull request; NEEDS is the jobs' results
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
  *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true
  *   node scripts/release.mjs stage <stage> <outcome> [--suite "Name=report file"]… [--site URL] [--note text]
@@ -181,8 +181,8 @@ const commands = {
     const { pull_request: pr } = event();
     const { asked, ...facts } = about([pr]);
     const d = dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha);
-    const suites = phase === "done" ? [jobSuite(JSON.parse(env.NEEDS))] : [];
-    const status = phase !== "done" ? "running" : suites[0].failed ? "failed" : "passed";
+    const suites = phase === "finished" ? [jobSuite(JSON.parse(env.NEEDS))] : [];
+    const status = phase !== "finished" ? "running" : suites[0].failed ? "failed" : "passed";
     const { id } = await portal({ action: "checks", pr: pr.number, status, title: pr.title.slice(0, 300), sha: pr.head.sha, ...facts, data: d.data, reasons: [...asked, ...d.reasons], suites, run: run() });
     console.log(`CHG-${id}: checks ${status}`);
   },
