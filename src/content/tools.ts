@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "bank" | "resume";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -472,6 +472,66 @@ export const tools: ToolPage[] = [
     ],
     app: "wonderark",
     related: ["split-pdf", "merge-pdf", "email-to-pdf"],
+  },
+  {
+    slug: "bank-statement-to-excel",
+    tool: "bank",
+    name: "Bank statement to Excel and Tally",
+    blurb: "Turn a PDF statement into Excel, CSV or a Tally file, with every balance checked.",
+    title: "Bank statement PDF to Excel, CSV and Tally, free",
+    description: "Convert a bank statement PDF to Excel, CSV or Tally XML. Every running balance is checked, and a file that doesn’t add up is refused. Not uploaded.",
+    h1: "Bank statement to Excel and Tally",
+    intro: "Add a statement PDF from your bank and get its transactions as a clean table. Every balance is checked first, so a missing or misread row can’t slip through unseen.",
+    steps: [
+      "Download the statement as a PDF from your bank’s website or app, and add it here. Type its password if it has one.",
+      "Compare the opening balance, closing balance, money in and money out with your statement.",
+      "Choose Excel, CSV or Tally, then select Save file.",
+    ],
+    faq: [
+      {
+        q: "Is my statement uploaded?",
+        a: "No. It is opened and read inside your browser. Your transactions, account number and password are never sent to us or anyone else. You can turn off your internet once the page has loaded and it still works.",
+      },
+      {
+        q: "Which banks does it work with?",
+        a: "Any bank whose PDF has real text and shows the balance after each transaction. Layouts differ, so the check decides: if the balances don’t add up from the first row to the last, you get a message and no file.",
+      },
+      { q: "Can it read a scan or a photo?", a: "No. Reading numbers from a picture makes mistakes, and one wrong figure spoils the accounts. Download the PDF from your bank instead." },
+      {
+        q: "How do I bring the file into Tally?",
+        a: "Type your bank ledger’s name and a second ledger, such as Suspense, exactly as they are in Tally. In Tally, import the XML file as vouchers. Payments and receipts are booked against the second ledger, ready for you to move. Try it on a copy of your company first.",
+      },
+      { q: "What should I still check?", a: "The four totals, and the descriptions. Amounts and balances are proved by the check, but a long description may pick up a word from the line next to it." },
+      { q: "Is there a page limit?", a: "No. There is no limit on pages, no account and no charge." },
+    ],
+    app: "wonderark",
+    related: ["remove-pdf-password", "meesho-flipkart-label-crop", "merge-pdf"],
+  },
+  {
+    slug: "resume-checker",
+    tool: "resume",
+    name: "Resume checker",
+    blurb: "See which words of a job advert your resume is missing.",
+    title: "Free resume checker against a job description",
+    description: "Compare your resume with a job description. See the missing keywords and what hiring software can’t read. Free, no sign-up, never uploaded.",
+    h1: "Resume checker for a job description",
+    intro: "Add your resume, paste the job advert, and see which of its words you left out and what software may not be able to read.",
+    steps: ["Choose your resume as PDF, DOCX or TXT.", "Paste the job advert.", "Select Check my resume, then add the missing words that are true for you."],
+    faq: [
+      {
+        q: "Is my resume uploaded or kept?",
+        a: "No. Your resume and the advert are compared inside your browser. Nothing is sent to us, to an employer or to anyone else.",
+      },
+      {
+        q: "Will my resume pass an employer’s system?",
+        a: "Nobody outside that employer can promise this. Each one sets its own rules, and most applications are read by people. This page shows two things you can act on: words you left out, and text that software can’t read.",
+      },
+      { q: "Should I add every missing word?", a: "No. Add only what is true, and put it where you show how you used it. A list of copied words helps nobody in the interview." },
+      { q: "Why is there no score out of 100?", a: "Because it would be made up. You see how many of the advert’s words were found, and which ones, so you can judge for yourself." },
+      { q: "Does it work in other languages?", a: "The comparison is made for English. The checks of your email, phone and length work for any language that uses the Latin alphabet." },
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "merge-pdf", "sign-pdf"],
   },
   {
     slug: "picture-to-svg",

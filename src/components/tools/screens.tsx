@@ -345,6 +345,102 @@ function Labels() {
   );
 }
 
+function Bank() {
+  return (
+    <>
+      <Drop label="Choose a statement" hint="or drop the PDF from your bank here" accept={PDFS} />
+      <div className="options" data-locked hidden>
+        <label>
+          Password of the PDF
+          <input type="password" data-password autoComplete="off" />
+        </label>
+        <button className="go" type="button" data-open>
+          Open
+        </button>
+      </div>
+      <div data-work hidden>
+        <p className="loaded" data-loaded />
+        <ul className="facts" data-totals />
+        <div className="first-rows">
+          <table>
+            <caption>The first rows</caption>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Withdrawal</th>
+                <th>Deposit</th>
+                <th>Balance</th>
+              </tr>
+            </thead>
+            <tbody data-rows />
+          </table>
+        </div>
+        <div className="options">
+          <label>
+            Save as
+            <select data-as>
+              <option value="xlsx">Excel</option>
+              <option value="csv">CSV</option>
+              <option value="tally">Tally (XML)</option>
+            </select>
+          </label>
+          <span className="pair" data-tally hidden>
+            <label>
+              Bank ledger in Tally
+              <input type="text" data-bank autoComplete="off" />
+            </label>
+            <label>
+              Other ledger
+              <input type="text" data-other defaultValue="Suspense" autoComplete="off" />
+            </label>
+          </span>
+          <button className="go" type="button" data-go>
+            Save file
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+function ResumeChecker() {
+  return (
+    <>
+      <Drop label="Choose your resume" hint="or drop a PDF, DOCX or TXT file here" accept=".pdf,.docx,.txt,application/pdf" />
+      <div data-work hidden>
+        <p className="loaded" data-loaded />
+      </div>
+      <label className="advert">
+        Job advert
+        <textarea data-advert rows={8} placeholder="Paste the job description here" />
+      </label>
+      <div className="options">
+        <button className="go" type="button" data-go>
+          Check my resume
+        </button>
+      </div>
+      <Status />
+      <div data-result hidden>
+        <p className="loaded" data-score />
+        <section data-missing-box>
+          <h2>Not in your resume</h2>
+          <ul className="words missing" data-missing />
+        </section>
+        <section data-found-box>
+          <h2>Already there</h2>
+          <ul className="words" data-found />
+        </section>
+        <section>
+          <h2>Can software read it?</h2>
+          <ul className="checks" data-facts />
+        </section>
+      </div>
+    </>
+  );
+}
+
 function PictureToSvg() {
   return (
     <>
@@ -495,6 +591,10 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <Chat />;
     case "labels":
       return <Labels />;
+    case "bank":
+      return <Bank />;
+    case "resume":
+      return <ResumeChecker />;
     case "svg":
       return <PictureToSvg />;
     case "email":

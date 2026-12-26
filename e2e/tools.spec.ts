@@ -405,6 +405,94 @@ test("cuts marketplace labels from their invoices and sorts them by SKU", async 
   await status(page).filter({ hasText: "1 page holds only an invoice" }).waitFor();
 });
 
+/** A made-up statement: 120 transactions over three pages, amounts set right as banks do. */
+async function statementPdf(name: string, wrongAt = 0) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont("Helvetica");
+  let balance = 10_000;
+  for (let p = 0; p < 3; p++) {
+    const page = doc.addPage([595, 842]);
+    const put = (text: string, x: number, y: number) => page.drawText(text, { x, y: 842 - y, size: 7, font });
+    const right = (n: number, x: number, y: number) => {
+      const text = n.toLocaleString("en-IN", { minimumFractionDigits: 2 });
+      put(text, x - font.widthOfTextAtSize(text, 7), y);
+    };
+    put("Sample Bank, account 000000000000", 30, 40);
+    [["Date", 40], ["Narration", 120], ["Chq./Ref.No.", 290], ["Withdrawal Amt.", 370], ["Deposit Amt.", 450], ["Closing Balance", 515]].forEach(([t, x]) => put(t as string, x as number, 90));
+    for (let i = 0; i < 40; i++) {
+      const n = p * 40 + i + 1;
+      const y = 105 + i * 16;
+      const change = n % 5 ? -(n * 10 + 0.25) : 5000.5;
+      balance = Math.round((balance + change) * 100) / 100;
+      put(`${String((n % 28) + 1).padStart(2, "0")}/${String(4 + p).padStart(2, "0")}/24`, 30, y);
+      put(`UPI-PAYMENT ${n}`, 75, y);
+      put(String(400000 + n), 290, y);
+      right(Math.abs(change), change < 0 ? 425 : 495, y);
+      right(balance + (n === wrongAt ? 1 : 0), 570, y);
+      if (n % 3 === 0) put("SAMPLE SHOP", 75, y + 8);
+    }
+    put(`Page ${p + 1} of 3`, 280, 800);
+  }
+  return { path: save(name, await doc.save()), closing: balance };
+}
+
+test("turns a bank statement into Excel, CSV and Tally, and refuses one that doesn’t add up", async ({ context }) => {
+  const page = await open(context, "/tools/bank-statement-to-excel");
+  const { path, closing } = await statementPdf("statement.pdf");
+  await give(page, path);
+  await status(page).filter({ hasText: "Every balance adds up" }).waitFor();
+  await expect(page.locator("[data-loaded]")).toContainText("120 transactions");
+  const shown = closing.toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  await expect(page.locator("[data-totals] b")).toHaveText(["10,000.00", "1,20,012.00", /./, shown]);
+  const xlsx = await saved(page, () => page.click("[data-go]"));
+  expect(xlsx.name).toBe("statement.xlsx");
+  const sheet = new TextDecoder().decode(unzipSync(xlsx.bytes)["xl/worksheets/sheet1.xml"]);
+  expect(sheet.match(/<row /g)).toHaveLength(121);
+  expect(sheet).toContain("UPI-PAYMENT 3 SAMPLE SHOP");
+  await page.selectOption("[data-as]", "csv");
+  const csv = (await saved(page, () => page.click("[data-go]"))).bytes.toString().trim().split("\r\n");
+  expect(csv[1]).toBe('2024-04-02,"UPI-PAYMENT 1","400001",10.25,,9989.75');
+  expect(csv).toHaveLength(121);
+  await page.selectOption("[data-as]", "tally");
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "Type both ledger names" }).waitFor();
+  await page.fill("[data-bank]", "Sample Bank");
+  const xml = await saved(page, () => page.click("[data-go]"));
+  expect(xml.bytes.toString().match(/<VOUCHER /g)).toHaveLength(120);
+
+  await give(page, (await statementPdf("wrong.pdf", 77)).path);
+  await status(page).filter({ hasText: "so nothing was saved" }).waitFor();
+  await expect(page.locator("[data-work]")).toBeHidden();
+  await give(page, await pdf("other.pdf", 1));
+  await status(page).filter({ hasText: /No table|scan/ }).waitFor();
+});
+
+test("compares a resume with a job advert", async ({ context }) => {
+  const doc = await PDFDocument.create();
+  const sheet = doc.addPage([595, 842]);
+  ["Asha Rao", "asha@example.invalid  +91 98765 43210", "Work Experience", "Prepared GST returns and bank reconciliation in Tally Prime.", ...Array(14).fill("Kept daily books and paid suppliers on time for a small shop in Pune."), "Education", "B.Com", "Skills", "Excel, vendor management"].forEach((t, i) =>
+    sheet.drawText(t, { x: 50, y: 780 - i * 18, size: 11 }),
+  );
+  const page = await open(context, "/tools/resume-checker");
+  await give(page, save("asha.pdf", await doc.save()));
+  await expect(page.locator("[data-loaded]").first()).toHaveText("asha.pdf");
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "Paste the job advert" }).waitFor();
+  await page.fill("[data-advert]", "Accounts Executive. You will file GST and TDS returns, do bank reconciliation, and use Excel, Tally Prime and SAP every day.");
+  await page.click("[data-go]");
+  await expect(page.locator("[data-missing] li")).toHaveText(["TDS", "SAP"]);
+  await expect(page.locator("[data-found]")).toContainText("bank reconciliation");
+  await expect(page.locator('[data-facts] li[data-state="fix"]')).toHaveCount(0);
+
+  const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const part = (body: string) => utf8(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`);
+  const docx = zipSync({ "word/document.xml": part(["Ravi", "Experience", "Used SAP daily and filed TDS returns for a trading company.", "Skills", "Excel"].map(p).join("")), "word/header1.xml": part(p("ravi@example.invalid")) });
+  await give(page, save("ravi.docx", docx));
+  await expect(page.locator("[data-found]")).toContainText("SAP");
+  await expect(page.locator("[data-facts]")).toContainText("only in the page header or footer");
+  await expect(page.locator("[data-facts]")).toContainText("No plain heading was found for education");
+});
+
 test("turns a picture into a real SVG with clean colours", async ({ context }) => {
   const maker = await context.newPage();
   const png = await maker.evaluate(() => {
@@ -605,7 +693,7 @@ test("the home page has every tool but the fixed sizes, and a card for each app"
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of listed) expect(xml).toContain(`${path}</loc>`);
   expect(await hosts(page.locator(".app-cards a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["creator", "creator", "ark", "home", "works", "works", "home", "ark"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["creator", "creator", "ark", "home", "works", "works", "home", "ark", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
   const lines = await page.locator(".ad-strip a").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
 });

@@ -78,7 +78,12 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
   {
     id: "business",
     title: "Money and business",
-    rows: [{ tools: ["meesho-flipkart-label-crop"], app: "wonderark", feature: "Orders going out? See the stock of every warehouse in one place." }],
+    rows: [{ tools: ["bank-statement-to-excel", "meesho-flipkart-label-crop"], app: "wonderark", feature: "Orders going out? See the stock of every warehouse in one place." }],
+  },
+  {
+    id: "jobs",
+    title: "Jobs and resume",
+    rows: [{ tools: ["resume-checker"], app: "wonderworks", feature: "Found the gaps? Get a résumé version made for that one job." }],
   },
 ];
 /** The last thin advert, under the file box: no category fits it yet. */

@@ -22,6 +22,10 @@ Marketplace labels change without notice. The cut is found by the words "Tax Inv
 measures, and the visitor can move it. Real labels and statements hold people's details: never commit
 one; tests make up their own.
 
+`bank-parse.ts` works for any bank because it trusts nothing it reads: every balance must follow from the
+one before, or the visitor gets a message and no file. Keep it that way; never add a "save anyway".
+`resume-check.ts` shows which words were found. It gives no score and promises nothing about an employer.
+
 ## Being found in search
 
 - Fixed-size pages ("Compress image to 50 KB") are for search only: the home page, ribbon and footer leave them out (`isFixedSize`), and "Compress image to a set size" links to them.
