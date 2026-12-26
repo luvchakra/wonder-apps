@@ -12,7 +12,7 @@ import { readPlansOnce } from "@/lib/plans/store";
 import { sortTickets, ticketNumber } from "@/lib/plans/tickets";
 import { alertWords } from "@/lib/releases/alert-email";
 import { keyStates } from "@/lib/releases/hosting";
-import { nameOf, groups, APPS, appView, beforeSwitches, besideOpen, broke, changePath, isMoving, isStale, settingsOf, STATES, versionName, type AppId, type ChangeRow, type Settings } from "@/lib/releases/model";
+import { nameOf, groups, APPS, appView, beforeSwitches, besideOpen, broke, changePath, isMoving, isStale, settingsOf, STATES, versionName, waits, type AppId, type ChangeRow, type Settings } from "@/lib/releases/model";
 import { watchAll } from "@/lib/releases/service";
 import { readReleasesOnce, readSettings } from "@/lib/releases/store";
 import { zonedDate } from "@/lib/dashboard/window";
@@ -27,12 +27,13 @@ function Active({ c, settings, timeZone, now }: { c: ChangeRow; settings: Settin
   const at = broke(c);
   const failed = at ? c.stages[at] : undefined;
   const failures = (failed?.suites ?? []).flatMap((s) => s.problems);
-  const asks = c.state === "held" || c.state === "failed";
+  const held = waits(c);
+  const asks = held || c.state === "failed";
   return (
     <article aria-label={c.title} className="border-t pt-5 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
         <h3 className="min-w-0"><ChangeLink c={c}> {c.title}</ChangeLink></h3>
-        <p style={ink2}>{STATES[c.state]} · <Tickets ids={c.tickets} /></p>
+        <p style={ink2}>{held ? STATES.held : STATES[c.state]} · <Tickets ids={c.tickets} /></p>
       </div>
       {asks ? null : <Flow change={c} settings={settings} timeZone={timeZone} />}
       {isStale(c, now) ? <p className="mt-4 text-sm" style={ink2}>Nothing has been heard about this change since {zoned(c.updatedAt, timeZone)}.</p> : null}
@@ -41,8 +42,8 @@ function Active({ c, settings, timeZone, now }: { c: ChangeRow; settings: Settin
           <p>{alertWords(c).what}</p>
           {failed?.note ? <p className="mt-1.5">{failed.note}</p> : null}
           {failures.length ? <ul className="mt-1.5 list-disc pl-5">{failures.slice(0, 4).map((p, i) => <li key={i}>{p.title}</li>)}</ul> : null}
-          {c.state === "held" ? <ul className="mt-1.5 list-disc pl-5">{c.reasons.map((r) => <li key={r.key}>{r.text}</li>)}</ul> : null}
-          <Link href={changePath(c)} className="mt-2.5 inline-block font-medium underline underline-offset-2" style={{ color: "#fff" }}>{c.state === "held" ? "See what to test, and answer" : "Open the details"}</Link>
+          {held ? <ul className="mt-1.5 list-disc pl-5">{c.reasons.map((r) => <li key={r.key}>{r.text}</li>)}</ul> : null}
+          <Link href={changePath(c)} className="mt-2.5 inline-block font-medium underline underline-offset-2" style={{ color: "#fff" }}>{held ? "Read it and answer" : "Open the details"}</Link>
         </div>
       ) : null}
       {asks ? <div className="mt-4"><Fold title="Stages" value={STATES[c.state]}><Flow change={c} settings={settings} timeZone={timeZone} /></Fold></div> : null}
@@ -72,15 +73,15 @@ export default async function CicdPage() {
           {(Object.keys(APPS) as AppId[]).map((app) => {
             const v = appView(all, app);
             const mode = settingsOf(settings ?? [], app);
-            const moving = v.active.filter((c) => c.state !== "proposed");
-            const coming = v.active.filter((c) => c.state === "proposed");
-            const asks = moving.some((c) => c.state === "held");
+            const moving = v.active.filter((c) => c.state !== "proposed" || waits(c));
+            const coming = v.active.filter((c) => c.state === "proposed" && !waits(c));
+            const asks = moving.some(waits);
             const earlier = groups(all.filter((c) => c.app === app)).slice(0, 5);
             const plan = plans.businesses.find((b) => b.id === app)?.golive;
             const dates = [["Safe for real users", plan?.safe], ["Starts charging", plan?.charge]].filter((d): d is [string, string] => !!d[1] && d[1] >= today);
             const working = sortTickets(plans.issues.filter((t) => t.app === app && t.status === "doing" && !t.parked && !v.active.some((c) => c.tickets.includes(t.id))));
             const current = beforeSwitches(all, app) ? undefined : mode;
-            const state = [v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", ...moving.map((c) => `${nameOf(c)}: ${STATES[c.state].toLowerCase()}`)].join(" · ");
+            const state = [v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", ...moving.map((c) => `${nameOf(c) || "A change"}: ${STATES[waits(c) ? "held" : c.state].toLowerCase()}`)].join(" · ");
             return (
               <details key={app} id={app} open={asks} className="fold scroll-mt-20 border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
                 <summary className="text-sm">

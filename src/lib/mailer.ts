@@ -2,14 +2,17 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { site } from "@/content/site";
 
-export type MailResult = { ok: true } | { ok: false; reason: string };
+/** `refused`: the mailbox's password wasn't accepted. `notSent`: the email certainly didn't leave. */
+export type MailResult = { ok: true } | { ok: false; reason: string; refused?: boolean; notSent?: boolean };
+export type Mailbox = { host: string; port: number; user: string; pass: string };
 
 /**
- * The one place that sends email: the contact form, dashboard sign-in links and newsletters.
+ * The one place that sends email: the contact form, dashboard sign-in links and newsletters, and,
+ * through its own mailbox (`via`), promotional email (src/lib/promotions/).
  * GoDaddy Workspace Email over SMTP, signed in as the WonderApps mailbox (connect@wonderapps.biz).
  * GoDaddy only relays mail whose From is the signed-in mailbox, so the sender defaults to it.
  */
-const smtp = () => ({
+const smtp = (): Mailbox => ({
   host: process.env.SMTP_HOST || "smtpout.secureserver.net",
   port: Number.parseInt(process.env.SMTP_PORT || "465", 10),
   user: process.env.SMTP_USER || site.contactEmail,
@@ -28,6 +31,38 @@ function neverConnected(e: unknown): boolean {
   return timeoutType === "CONNECT_TIMEOUT" || timeoutType === "GREETING_TIMEOUT" || code === "EDNS";
 }
 
+const transportFor = ({ host, port, user, pass }: Mailbox) =>
+  nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+    // Fail fast inside a serverless function rather than hang until the platform kills it.
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 20_000,
+  });
+
+const failure = (e: unknown): MailResult => {
+  const code = (e as { code?: string } | null)?.code;
+  return {
+    ok: false,
+    reason: e instanceof Error ? e.message : "send failed",
+    refused: code === "EAUTH",
+    notSent: neverConnected(e) || code === "EAUTH" || code === "EENVELOPE" || code === "EMESSAGE",
+  };
+};
+
+/** Signs in and out without sending anything. */
+export async function checkMailbox(box: Mailbox): Promise<MailResult> {
+  try {
+    await transportFor(box).verify();
+    return { ok: true };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
 export async function sendMail(opts: {
   to: string[];
   subject: string;
@@ -35,24 +70,20 @@ export async function sendMail(opts: {
   html: string;
   /** The AMP for Email version, for mail apps that can show forms. Others show `html`. */
   amp?: string;
-  from?: string;
+  from?: string | { name: string; address: string };
   replyTo?: string;
   /** A stable id for the message (e.g. one newsletter per period), so a repeat shows as the same email. */
   messageKey?: string;
+  attachments?: { filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" }[];
+  headers?: Record<string, string>;
+  /** Another mailbox than the site's own. */
+  via?: Mailbox;
 }): Promise<MailResult> {
-  const { host, port, user, pass } = smtp();
+  const box = opts.via ?? smtp();
+  const { user, pass } = box;
   if (!pass) return { ok: false, reason: "SMTP_PASS is not set" };
   try {
-    const transport = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
-      // Fail fast inside a serverless function rather than hang until the platform kills it.
-      connectionTimeout: 8_000,
-      greetingTimeout: 8_000,
-      socketTimeout: 20_000,
-    });
+    const transport = transportFor(box);
     const message = {
       from: opts.from || defaultFrom(),
       to: opts.to,
@@ -61,6 +92,8 @@ export async function sendMail(opts: {
       text: opts.text,
       html: opts.html,
       amp: opts.amp,
+      attachments: opts.attachments,
+      headers: opts.headers,
       messageId: opts.messageKey ? `<${opts.messageKey.replace(/[^\w.-]/g, "-")}@${user.split("@")[1] ?? "wonderapps.biz"}>` : undefined,
     };
     try {
@@ -72,6 +105,6 @@ export async function sendMail(opts: {
     }
     return { ok: true };
   } catch (e) {
-    return { ok: false, reason: e instanceof Error ? e.message : "send failed" };
+    return failure(e);
   }
 }

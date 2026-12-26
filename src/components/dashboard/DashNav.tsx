@@ -63,6 +63,7 @@ const MARKETING = [
   ["/dashboard/marketing/plan", "Marketing plan", Map],
   ["/dashboard/marketing/youtube", "YouTube", SquarePlay],
   ["/dashboard/marketing/instagram", "Instagram", Camera],
+  ["/dashboard/promotions", "Promotions", Mail],
   ["/dashboard/marketing/activities", "Activities", CalendarDays],
   ["/dashboard/marketing/analysis", "Analysis", ChartLine],
   ["/dashboard/marketing/members", "New members", UserPlus],
@@ -80,12 +81,13 @@ export function DashNav({ apps }: { apps: NavApp[] }) {
   const app = params.get("app");
   const q = range && ["7d", "30d", "90d"].includes(range) ? `?range=${range}` : "";
   const inMarketing = path.startsWith("/dashboard/marketing");
+  const marketingOpen = inMarketing || path === "/dashboard/promotions";
   const a = inMarketing && app && /^[a-z]{2,20}$/.test(app) ? `?app=${app}` : "";
   const overview: NavLink = { href: `/dashboard${q}`, label: "Overview", icon: <BarChart3 className="size-4" />, active: path === "/dashboard" };
   const products = useSection({
     name: "Dashboards",
     icon: <LayoutDashboard className="size-4" aria-hidden />,
-    startsOpen: !inMarketing,
+    startsOpen: !marketingOpen,
     links: apps.map((p) => ({
       href: `/dashboard/${p.slug}${q}`,
       label: p.name,
@@ -96,7 +98,7 @@ export function DashNav({ apps }: { apps: NavApp[] }) {
   const marketing = useSection({
     name: "Marketing",
     icon: <Megaphone className="size-4" aria-hidden />,
-    startsOpen: inMarketing,
+    startsOpen: marketingOpen,
     links: MARKETING.map(([href, label, Icon]) => ({ href: `${href}${a}`, label, icon: <Icon className="size-4" />, active: path === href })),
   });
   const links: NavLink[] = [

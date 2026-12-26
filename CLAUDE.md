@@ -86,7 +86,7 @@ Full guide: `docs/releases.md`.
 - Tests around a release are the founder's switches per app on `/dashboard/cicd`: run automatic tests (off by default), tests can stop a release (off), check the live site (on). Only a failed build and a database change that can lose stored data hold a release; nothing else may wait for the founder (founder's decision, 2026-12-27).
 - Nothing may wait only for a signal from hosting or GitHub: give each wait a second way, a time limit, an alert and a test in which the signal never comes (`docs/releases.md`, Signals that don't come).
 - In a PR: `Fixes HUB-n` closes the ticket once live, `Refs HUB-n` only comments, `Founder check:` plus steps is shown as a note and holds nothing. Ticket numbers only, never ticket text.
-- Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging.
+- Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging; one that can lose stored data only once the "Stored data" check is green (the founder has approved it in the portal).
 - `/api/releases` accepts only GitHub's signed token from the repositories in `src/lib/releases/oidc.ts`. Hosting keys are encrypted like Connections; never log or return one.
 
 ## Plans (/dashboard/plans): private
@@ -103,6 +103,11 @@ Full guide: `docs/releases.md`.
 ## Connections (/dashboard/connections): private
 
 - Credentials are encrypted by `src/lib/connections/vault.ts` (key: `CONNECTIONS_KEY_SECRET`, hosting settings only) before they reach `private.connection_secrets` (migrations `0008`, `0012`, `0014`). Showing one needs a sign-in from the last 30 minutes and is always logged; keep both. Never log, commit or return a stored value; never add a fallback key. Guide: `docs/dashboard/README.md`, Connections.
+
+## Promotions (/dashboard/promotions): private
+
+- Promotional email for every app goes out from one shared Gmail mailbox, with the sender name, logo and colour saved per app (founder's decision, 2026-12-26). Code: `src/lib/promotions/`, tables `private.promo_*` (migration `0016`). Never commit wording, recipients or the mailbox's address.
+- A recipient's address is never stored or logged, only a keyed hash. Each send is reserved in the database before it leaves; keep that order. Nothing sends without a person pressing Send. Guide: `docs/dashboard/README.md`, Promotions.
 
 ## Marketing (/dashboard/marketing): private
 
@@ -129,7 +134,7 @@ Mechanics: `docs/careers.md`.
 ## Environment
 
 - Variables: `.env.example`. Defaults and key rotation: `docs/operations.md`.
-- All email (contact form, dashboard sign-in, newsletters) goes through `src/lib/mailer.ts`: GoDaddy Workspace SMTP as `connect@wonderapps.biz`. Never Resend or another email API. `CONTACT_FROM` and `NEWSLETTER_FROM` must stay on that mailbox; GoDaddy relays only from it.
+- All email (contact form, dashboard sign-in, newsletters; promotional email uses its own mailbox) goes through `src/lib/mailer.ts`: GoDaddy Workspace SMTP as `connect@wonderapps.biz`. Never Resend or another email API. `CONTACT_FROM` and `NEWSLETTER_FROM` must stay on that mailbox; GoDaddy relays only from it.
 - The contact form needs `SMTP_PASS` and `CONTACT_RECIPIENTS` (comma-separated); without them it returns 503 and logs why.
 - The progress recorder needs `PROGRESS_WRITE_KEY` and `CRON_SECRET`; without them it returns 503 and the site keeps the last day.
 

@@ -59,7 +59,17 @@ Only when a rollback can't undo it (founder's decision, 2026-12-27; `asksFirst()
 change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`) waits
 (`held`). Everything else goes live by itself. Bringing back something that was rolled back is noted in the
 history. A version that was on its way when the site was rolled back is kept off, because it would undo the
-rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. For a held one the founder gets an email and an alert on every portal page, with the
+rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. 
+
+It asks before the merge, because an app's migrations can reach the live database at the merge or even before it:
+the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.
+**Never merge past it, and never run such a migration on a live database before it is green**, by hand either:
+open the pull request first, and look at that check before running the SQL. A workflow
+that applies migrations after a merge starts with `release.mjs may-migrate` (needs `pull-requests: read` and
+`checks: read`), which stops it unless that check was green. GitHub holds the merge itself only where main requires
+the check, by name or through a job that needs it; here it doesn't. After a yes `release-approved.yml` runs the check again (or run it
+again by hand), and the release asks nothing more. The answer covers those very files: edited since, it is asked
+again. If one is merged anyway, its release still waits. For any of these the founder gets an email and an alert on every portal page, with the
 steps, links, ticket numbers and the Approve and Reject buttons. What was approved once is not asked again.
 
 With a hosting key (below) the portal puts an approved version live in seconds and checks the live site itself.
@@ -106,9 +116,10 @@ somewhere else.** Each wait has a second way to go on, a time limit and an alert
 | The live check | After a release `release.yml`; after a rollback or an approval the portal itself | The portal's clock does the check itself after 10 minutes | A failed check alerts |
 | Tests beside a release | `release.yml`; after an approval Vercel's "promoted" signal | None | Counted as failed after 10 to 30 minutes, with an alert |
 
-`release-start.yml` finds the build in GitHub's deployments. A project can have those switched off
-(`gitProviderOptions.createDeployments`); it then goes by Vercel's status on the commit and starts the release
-without the build's own address. That is enough unless tests can stop a release, because the final check opens that address.
+`release-start.yml` finds the build in GitHub's deployments, or else in Vercel's status on the commit. A held
+version has only the status ("Waiting for checks to complete") until its gate opens, and so does a project with
+GitHub deployments switched off (`gitProviderOptions.createDeployments`). The status has no address of the build.
+That is enough unless tests can stop a release: the final check opens that address, so it then fails and alerts.
 
 A live check that finds another version because a newer one has just gone live isn't a failure: the portal
 drops its result, and the newer version has its own check.

@@ -153,6 +153,23 @@ jobs:
           BASE: ${{ needs.changes.outputs.base }}
         run: ./gitleaks git --no-banner --redact --log-opts="$BASE..HEAD" .
 
+  # Red while the pull request has a database change that can lose stored data and the founder hasn't approved it
+  # in the portal. Never merge past it: a migration may reach the live database before the release asks.
+  stored-data:
+    name: Stored data
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node scripts/release.mjs data
+
   # Stage 1 of the release pipeline: the pull request's change request shows these checks
   # (docs/releases.md). Reporting never blocks a merge. Forks get no identity token, so they don't report.
   report-start:

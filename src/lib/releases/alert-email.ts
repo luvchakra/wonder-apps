@@ -1,5 +1,5 @@
 import { ticketNumber } from "@/lib/plans/tickets";
-import { APPS, broke, changePath, nameOf, resultText, STAGE, testsHold, type ChangeRow } from "./model";
+import { APPS, broke, changePath, nameOf, resultText, STAGE, testsHold, waits, type ChangeRow } from "./model";
 
 /** The email sent when a change needs the founder's answer, the pipeline stopped, or something that ran beside a release failed. Nothing else is emailed. */
 export type AlertKind = "held" | "stopped" | "live" | "beside" | "slow";
@@ -8,7 +8,7 @@ export type AlertEmail = { subject: string; html: string; text: string };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
 export function alertKind(c: ChangeRow): AlertKind | null {
-  if (c.state === "held") return "held";
+  if (waits(c)) return "held";
   if (c.state !== "failed") return null;
   return broke(c) === "live" ? "live" : "stopped";
 }
@@ -25,9 +25,9 @@ const SLOW = { what: "You approved it, but the version hasn't reached the live s
 /** What happened and what to do, in the same words on the page and in the email. */
 export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
   const stage = broke(c);
-  if (c.state === "held") {
+  if (waits(c)) {
     const steps = c.check.split("\n").map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
-    return { what: `${testsHold(c) ? "Its tests passed. " : ""}It is waiting because it changes stored data in a way a rollback can't undo.`, steps: [...(steps.length ? steps : ["Read the reasons below, and open the new version to look at it."]), "Press Approve or Reject on the change request."] };
+    return { what: c.state === "proposed" ? "It would remove or change stored data, and a rollback can't undo that. Nothing has been changed yet." : `${testsHold(c) ? "Its tests passed. " : ""}It is waiting because it changes stored data in a way a rollback can't undo.`, steps: [...(steps.length ? steps : ["Read why it needs you, and decide if that data can go."]), "Press Approve or Reject on the change request."] };
   }
   if (stage === "live")
     return {
@@ -40,7 +40,7 @@ export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
 
 export function buildAlert(c: ChangeRow, kind: AlertKind, origin: string): AlertEmail {
   const app = APPS[c.app];
-  const n = nameOf(c) || "A merged change";
+  const n = nameOf(c) || (c.state === "proposed" ? "A change" : "A merged change");
   const { what, steps } = kind === "beside" ? besideWords(c) : kind === "slow" ? SLOW : alertWords(c);
   const heading = { held: `${n} needs your answer`, stopped: `${n} stopped`, live: `${n}: the live site may have a problem`, beside: `${n} is live, but a test failed`, slow: `${n} is approved, but not live yet` }[kind];
   const stage = broke(c);
