@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "bank" | "resume";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -434,6 +434,125 @@ export const tools: ToolPage[] = [
     ],
     app: "wonderhome",
     related: ["jpg-to-pdf", "email-to-pdf", "merge-pdf"],
+  },
+  {
+    slug: "meesho-flipkart-label-crop",
+    tool: "labels",
+    name: "Meesho and Flipkart label crop",
+    blurb: "Cut the invoice off your shipping labels and sort them by SKU.",
+    title: "Meesho and Flipkart label crop, sorted by SKU, free",
+    description: "Crop Meesho and Flipkart shipping labels for a 4 x 6 thermal printer or four on A4. Sort by SKU or courier. Free, no limit, nothing uploaded.",
+    h1: "Meesho and Flipkart label crop",
+    intro: "Add the label PDFs from your seller panel. Each label is cut from its invoice, sorted the way you pack and placed on the paper you print on.",
+    steps: [
+      "Download the labels from your seller panel and add the PDF files here.",
+      "Check the first label. If the cut is too high or too low, move the bottom edge.",
+      "Choose the paper and the order, then select Create PDF. Print one and scan its barcode first.",
+    ],
+    faq: [
+      {
+        q: "Are my customers’ addresses safe?",
+        a: "Yes. The labels are read and cut inside your browser. Names, addresses and orders are never sent to us or anyone else.",
+      },
+      { q: "Is there a daily limit?", a: "No. There is no limit on labels, no account and no charge." },
+      { q: "Which paper sizes can I choose?", a: "A 4 x 6 inch label for a thermal printer, four labels on an A4 sheet, or a page as big as the label itself. A wide label is turned so that it prints as large as it can." },
+      {
+        q: "What does the packing list show?",
+        a: "How many of each SKU the labels ask for, read from the product table on each label. If a label can’t be read, the page tells you how many, so check the list against your orders.",
+      },
+      {
+        q: "What about the invoice?",
+        a: "It is left out of this PDF. If the marketplace wants the invoice in the parcel, print it from the file you downloaded. The new PDF is made for printing: the part that was cut off is hidden, not erased.",
+      },
+      {
+        q: "The cut is in the wrong place. What can I do?",
+        a: "Marketplaces change their layouts from time to time. Move the bottom edge until the first label looks right; the same change is made to all of them. Labels with different layouts are better done as separate files.",
+      },
+      { q: "Is this made by Meesho or Flipkart?", a: "No. We are not connected with either of them." },
+    ],
+    app: "wonderark",
+    related: ["split-pdf", "merge-pdf", "email-to-pdf"],
+  },
+  {
+    slug: "bank-statement-to-excel",
+    tool: "bank",
+    name: "Bank statement to Excel and Tally",
+    blurb: "Turn a PDF statement into Excel, CSV or a Tally file, with every balance checked.",
+    title: "Bank statement PDF to Excel, CSV and Tally, free",
+    description: "Convert a bank statement PDF to Excel, CSV or Tally XML. Every running balance is checked, and a file that doesn’t add up is refused. Not uploaded.",
+    h1: "Bank statement to Excel and Tally",
+    intro: "Add a statement PDF from your bank and get its transactions as a clean table. Every balance is checked first, so a missing or misread row can’t slip through unseen.",
+    steps: [
+      "Download the statement as a PDF from your bank’s website or app, and add it here. Type its password if it has one.",
+      "Compare the opening balance, closing balance, money in and money out with your statement.",
+      "Choose Excel, CSV or Tally, then select Save file.",
+    ],
+    faq: [
+      {
+        q: "Is my statement uploaded?",
+        a: "No. It is opened and read inside your browser. Your transactions, account number and password are never sent to us or anyone else. You can turn off your internet once the page has loaded and it still works.",
+      },
+      {
+        q: "Which banks does it work with?",
+        a: "Any bank whose PDF has real text and shows the balance after each transaction. Layouts differ, so the check decides: if the balances don’t add up from the first row to the last, you get a message and no file.",
+      },
+      { q: "Can it read a scan or a photo?", a: "No. Reading numbers from a picture makes mistakes, and one wrong figure spoils the accounts. Download the PDF from your bank instead." },
+      {
+        q: "How do I bring the file into Tally?",
+        a: "Type your bank ledger’s name and a second ledger, such as Suspense, exactly as they are in Tally. In Tally, import the XML file as vouchers. Payments and receipts are booked against the second ledger, ready for you to move. Try it on a copy of your company first.",
+      },
+      { q: "What should I still check?", a: "The four totals, and the descriptions. Amounts and balances are proved by the check, but a long description may pick up a word from the line next to it." },
+      { q: "Is there a page limit?", a: "No. There is no limit on pages, no account and no charge." },
+    ],
+    app: "wonderark",
+    related: ["remove-pdf-password", "meesho-flipkart-label-crop", "merge-pdf"],
+  },
+  {
+    slug: "resume-checker",
+    tool: "resume",
+    name: "Resume checker",
+    blurb: "See which words of a job advert your resume is missing.",
+    title: "Free resume checker against a job description",
+    description: "Compare your resume with a job description. See the missing keywords and what hiring software can’t read. Free, no sign-up, never uploaded.",
+    h1: "Resume checker for a job description",
+    intro: "Add your resume, paste the job advert, and see which of its words you left out and what software may not be able to read.",
+    steps: ["Choose your resume as PDF, DOCX or TXT.", "Paste the job advert.", "Select Check my resume, then add the missing words that are true for you."],
+    faq: [
+      {
+        q: "Is my resume uploaded or kept?",
+        a: "No. Your resume and the advert are compared inside your browser. Nothing is sent to us, to an employer or to anyone else.",
+      },
+      {
+        q: "Will my resume pass an employer’s system?",
+        a: "Nobody outside that employer can promise this. Each one sets its own rules, and most applications are read by people. This page shows two things you can act on: words you left out, and text that software can’t read.",
+      },
+      { q: "Should I add every missing word?", a: "No. Add only what is true, and put it where you show how you used it. A list of copied words helps nobody in the interview." },
+      { q: "Why is there no score out of 100?", a: "Because it would be made up. You see how many of the advert’s words were found, and which ones, so you can judge for yourself." },
+      { q: "Does it work in other languages?", a: "The comparison is made for English. The checks of your email, phone and length work for any language that uses the Latin alphabet." },
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "merge-pdf", "sign-pdf"],
+  },
+  {
+    slug: "picture-to-svg",
+    tool: "svg",
+    name: "Picture to SVG",
+    blurb: "Turn a logo or drawing into shapes that stay sharp at any size.",
+    title: "Picture to SVG converter: PNG or JPG to vector, free",
+    description: "Turn a PNG or JPG logo, drawing or sticker into a real SVG with clean shapes. Choose the colours, remove the background. Free, not uploaded.",
+    h1: "Picture to SVG",
+    intro: "Turn a logo, drawing or sticker into real shapes that stay sharp at any size, for print, the web or a cutting machine.",
+    steps: ["Choose a PNG, JPG or WebP picture.", "Pick how many colours to keep, and see the result at once.", "Select Download SVG."],
+    faq: [
+      privacy,
+      { q: "Is it a real vector?", a: "Yes. The file holds shapes and curves, not your picture wrapped in an SVG. Each colour is one shape, so you can change or remove it in a drawing program." },
+      { q: "What kind of picture works best?", a: "Logos, icons, drawings, signatures and lettering with clear edges and few colours. Photos turn into a poster-like picture and a large file." },
+      { q: "Can I use it with a cutting machine?", a: "Yes. Choose Black only for one cut layer, or few colours for one layer each. Cutting programs such as Cricut Design Space open SVG files." },
+      { q: "How do I get rid of the white background?", a: "Tick Remove the background. It clears the colour around the drawing and keeps the same colour inside it." },
+      { q: "Why do the edges look rough?", a: "The picture is probably small or a heavily compressed JPG. Start from the largest copy you have, and set Small details to Clean up." },
+    ],
+    app: "wondercreator",
+    related: ["photo-resizer", "compress-image", "sign-pdf"],
   },
   {
     slug: "email-to-pdf",

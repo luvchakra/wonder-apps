@@ -143,6 +143,49 @@ const art: Record<string, ReactNode> = {
       <Page x={65} y={12} w={27} h={40} on lines={5} />
     </>
   ),
+  "meesho-flipkart-label-crop": (
+    <>
+      <rect x="6" y="6" width="34" height="52" rx="3" className="art-paper" />
+      <path d="M12 14h22M12 20h14" className="art-line" />
+      <path d="M12 26v7m4-7v7m5-7v7m3-7v7m5-7v7m4-7v7" className="art-line" />
+      <path d="M3 39h42" className="art-line" strokeDasharray="4 3" />
+      <path d="M12 46h22M12 51h14" className="art-line" opacity=".35" />
+      <Arrow x={48} />
+      <rect x="64" y="15" width="29" height="34" rx="3" className="art-on" />
+      <path d="M70 23h17M70 29h11" className="art-line" />
+      <path d="M70 35v8m4-8v8m4-8v8m3-8v8m5-8v8" className="art-line" />
+    </>
+  ),
+  "bank-statement-to-excel": (
+    <>
+      <Page x={5} y={9} w={33} h={46} lines={6} />
+      <Arrow x={43} />
+      <rect x="59" y="14" width="34" height="36" rx="3" className="art-paper" />
+      <path d="M59 17a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v6H59z" className="art-on" />
+      <path d="M59 32h34M59 41h34M70 23v27M82 23v27" className="art-line" />
+    </>
+  ),
+  "resume-checker": (
+    <>
+      <rect x="22" y="6" width="40" height="52" rx="3" className="art-paper" />
+      <circle cx="32" cy="17" r="5" className="art-ink" />
+      <path d="M42 14h14M42 20h9M29 30h26M29 37h18M29 44h14" className="art-line" />
+      <circle cx="65" cy="44" r="12" className="art-on" />
+      <path d="m59.5 44 4 4 7-8" className="art-line" />
+    </>
+  ),
+  "picture-to-svg": (
+    <>
+      <Photo x={4} y={16} w={34} h={30} />
+      <Arrow x={43} />
+      <path d="M64 46C64 22 90 42 90 16" className="art-line" />
+      <rect x="60.5" y="42.5" width="7" height="7" className="art-on" />
+      <rect x="86.5" y="12.5" width="7" height="7" className="art-on" />
+      <path d="M64 46V24M90 16v22" className="art-line" opacity=".4" />
+      <circle cx="64" cy="23" r="3" className="art-paper" />
+      <circle cx="90" cy="39" r="3" className="art-paper" />
+    </>
+  ),
   "email-to-pdf": (
     <>
       <rect x="4" y="9" width="34" height="22" rx="3" className="art-paper" />

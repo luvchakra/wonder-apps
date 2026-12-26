@@ -10,6 +10,10 @@ const SAME_JOB: Record<ToolPage["tool"], string> = {
   unlock: "unlock open remove delete password protected locked secure bank statement payslip salary slip aadhaar pdf",
   chat: "whatsapp whats app chat chats export exported backup save print message messages conversation convert zip txt photos media pdf",
   email: "email emails mail eml msg outlook gmail thunderbird convert save print merge combine many attachment attachments archive pdf",
+  labels: "meesho flipkart shipping label labels crop cut courier thermal printer 4x6 a4 sku sort invoice seller order orders print ecommerce pdf",
+  bank: "bank statement passbook account convert excel xlsx csv tally xml spreadsheet transactions accounting hdfc sbi icici axis kotak pdf",
+  resume: "resume cv ats checker check scan score keywords job description advert match apply application friendly biodata",
+  svg: "svg vector vectorize trace convert png jpg jpeg picture image logo cricut sticker cut file scalable",
   grow: "increase bigger larger raise more add grow size kb photo picture image jpg jpeg png minimum",
   sign: "sign signature esign signing autograph draw initials agreement contract lease document pdf",
 };
