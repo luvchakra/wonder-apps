@@ -90,6 +90,7 @@ const TABS = {
     ["/dashboard/tickets", "List"],
     ["/dashboard/tickets/board", "Kanban board"],
     ["/dashboard/tickets/map", "What blocks what"],
+    ["/dashboard/tickets/changes", "Change requests"],
   ],
 } as const;
 

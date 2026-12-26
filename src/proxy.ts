@@ -24,7 +24,9 @@ export function proxy(req: NextRequest) {
     const ok = sessionFromToken(req.cookies.get(cookieNames().session)?.value);
     if (!ok) {
       if (pathname.startsWith("/api/")) return NextResponse.json({ ok: false, error: "Not signed in." }, { status: 401, headers });
-      return NextResponse.redirect(new URL("/dashboard/login", req.url), { headers });
+      // The link in a change request's email comes back to it after signing in.
+      const change = /^\/dashboard\/tickets\/changes\/(\d{1,9})\/?$/.exec(pathname)?.[1];
+      return NextResponse.redirect(new URL(`/dashboard/login${change ? `?to=change-${change}` : ""}`, req.url), { headers });
     }
   }
   const res = NextResponse.next();

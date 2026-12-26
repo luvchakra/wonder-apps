@@ -1,0 +1,153 @@
+# Every new version of main, from the test environment to the live site. The rules, the stages and what
+# to do when it stops: docs/releases.md.
+#
+# Vercel builds each merge to main but keeps it off wonderapps.biz until the commit status "Release gate"
+# is green (a required deployment check on the project). This workflow tests the version and turns it green.
+name: Release
+
+on:
+  repository_dispatch:
+    types: [vercel.deployment.ready, vercel.deployment.error, vercel.deployment.failed]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit on main to release (full)"
+        required: true
+      url:
+        description: "Address of the version Vercel built for it"
+        required: true
+
+permissions:
+  contents: read
+
+# One at a time. If several versions wait, only the newest runs; it carries the others' changes.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    if: github.event_name == 'workflow_dispatch' || (github.event.client_payload.environment == 'production' && github.event.client_payload.git.ref == 'main')
+    runs-on: ubuntu-24.04 # pinned for Playwright, see e2e-nightly.yml
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write # the gate
+      id-token: write # proves to the portal which repository this is
+    env:
+      RELEASE_SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+      CANDIDATE_URL: ${{ github.event.client_payload.url || inputs.url }}
+      LIVE_URL: https://wonderapps.biz
+      ROLLBACK_URL: https://vercel.com/d?to=%2F%5Bteam%5D%2Fwonder-apps%2Fdeployments
+    steps:
+      - name: What Vercel said
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: echo "$PAYLOAD"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Open the change request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs open
+
+      - name: Vercel couldn't build it
+        if: env.SKIP == 'false' && (github.event.action == 'vercel.deployment.error' || github.event.action == 'vercel.deployment.failed')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs stage candidate failure --note "Vercel couldn't build this version."
+
+      # ---- Stage 2: the test environment. A fresh build on a temporary copy of the site and its database.
+      - if: env.SKIP == 'false'
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Unit tests
+        id: unit
+        if: env.SKIP == 'false'
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --test-reporter=junit --test-reporter-destination=unit.xml
+        run: npm test --silent
+      - name: Browser tests
+        id: e2e
+        if: env.SKIP == 'false'
+        continue-on-error: true
+        run: npx playwright test
+      - name: Report the test stage
+        if: env.SKIP == 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.unit.outcome == 'success' && steps.e2e.outcome == 'success' && 'success' || 'failure' }}
+        run: node scripts/release.mjs stage test "$OUTCOME" --suite "Unit tests=unit.xml" --suite "Browser tests=test-results/results.json"
+
+      # ---- Stage 3: the exact version that will go live, at its own address.
+      - name: Final check starts
+        if: env.SKIP == 'false'
+        run: node scripts/release.mjs stage candidate running --site "$CANDIDATE_URL"
+      - name: Final check
+        id: candidate
+        if: env.SKIP == 'false'
+        continue-on-error: true
+        env:
+          SMOKE_URL: ${{ env.CANDIDATE_URL }}
+          SMOKE_REPORT: test-results/candidate.json
+        run: npx playwright test -c playwright.smoke.config.ts
+      - name: Report the final check
+        if: env.SKIP == 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs stage candidate "${{ steps.candidate.outcome }}" --site "$CANDIDATE_URL" --suite "Checks of the new version=test-results/candidate.json"
+
+      # ---- Stage 4: it goes live by itself, or waits for the founder's answer (release-approved.yml goes on from there).
+      - name: May it go live?
+        if: env.SKIP == 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs gate
+      - name: Wait for the live address to switch
+        if: env.GO == 'true'
+        run: node scripts/release.mjs await-live
+
+      # ---- Stage 5: the live site.
+      - name: Live check starts
+        if: env.GO == 'true'
+        run: node scripts/release.mjs stage golive success && node scripts/release.mjs stage live running
+      - name: Live check
+        id: live
+        if: env.GO == 'true'
+        continue-on-error: true
+        env:
+          SMOKE_URL: ${{ env.LIVE_URL }}
+          SMOKE_REPORT: test-results/live.json
+        run: npx playwright test -c playwright.smoke.config.ts
+      - name: Report the live check
+        if: env.GO == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs stage live "${{ steps.live.outcome }}" --site "$LIVE_URL" --suite "Checks of the live site=test-results/live.json"
+
+      - name: Say so if the run itself died
+        if: (failure() || cancelled()) && env.CHANGE_ID && env.SKIP == 'false' && env.REPORTED != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs abort
+      - name: Keep the reports
+        if: always() && env.SKIP == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-CHG-${{ env.CHANGE_ID }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            unit.xml
+            playwright-report/
+            test-results/
+          retention-days: 90
+          if-no-files-found: ignore

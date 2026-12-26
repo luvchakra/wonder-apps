@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/connections", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -61,6 +61,19 @@ test.describe("without a session", () => {
   test("plans can't be changed or loaded anonymously", async ({ request }) => {
     const res = await request.post("/api/dashboard/plans", { data: { action: "import", file: { records: [] } }, maxRedirects: 0 });
     expect(res.status()).toBe(401);
+  });
+
+  test("releases can't be reported, approved or rolled back anonymously", async ({ request }) => {
+    const report = await request.post("/api/releases", { data: { action: "base" }, headers: { authorization: "Bearer nonsense" }, maxRedirects: 0 });
+    expect(report.status()).toBe(401);
+    const answer = await request.post("/api/dashboard/releases", { data: { action: "answer", id: 1, answer: "approved" }, maxRedirects: 0 });
+    expect(answer.status()).toBe(401);
+  });
+
+  test("the link in a release email comes back to its change request after signing in", async ({ page }) => {
+    await page.goto("/dashboard/tickets/changes/7");
+    await expect(page).toHaveURL(/\/dashboard\/login\?.*to=change-7/);
+    await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/dashboard/auth/google?to=change-7");
   });
 
   test("a credential sheet can't be uploaded anonymously", async ({ request }) => {
@@ -139,6 +152,24 @@ test.describe("with a session", () => {
     await page.goto("/dashboard/tickets/app-1");
     await expect(page.getByRole("heading", { name: "APP-1" })).toBeVisible();
     await expect(page).toHaveTitle("APP-1 · WonderApps portal");
+  });
+
+  test("CI/CD and the change requests open and say why there is nothing to show", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "CI/CD" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/cicd$/);
+    await expect(page.getByRole("heading", { name: "CI/CD.", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /aren.t available on this deployment/ })).toBeVisible();
+    await page.goto("/dashboard/tickets");
+    const tab = page.getByRole("navigation", { name: "Tickets" }).getByRole("link", { name: "Change requests" });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: /aren.t available on this deployment/ })).toBeVisible();
+  });
+
+  test("a release answer from another site is refused", async ({ request }) => {
+    const res = await request.post("/api/dashboard/releases", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("Pitch decks opens and says why there is nothing to show", async ({ page }) => {

@@ -76,6 +76,15 @@ Full guide: `docs/dashboard/README.md`.
 - `/dashboard/development` shows the progress files copied into `private.progress_documents` by the progress cron and Refresh (`DEV_SOURCES`, `src/lib/dashboard/development.ts`). Its numbers come only from the latest recorded snapshot; none → no numbers.
 - The dashboard's database functions require `PROGRESS_WRITE_KEY`; its table is private because the publishable key is public.
 
+## Releases (/dashboard/cicd): private
+
+Full guide: `docs/releases.md`.
+
+- A merge to `main` is built but held off the live site until `release.yml` has tested it; then it goes live by itself with a change request (`CHG-n`) and version number. Never promote by hand to get round the gate.
+- In a PR: `Fixes HUB-n` closes the ticket once live, `Refs HUB-n` only comments, `Founder check:` plus steps holds it for the founder. Ticket numbers only, never ticket text.
+- Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging.
+- `/api/releases` accepts only GitHub's signed token from the repositories in `src/lib/releases/oidc.ts`. Hosting keys are encrypted like Connections; never log or return one.
+
 ## Plans (/dashboard/plans): private
 
 - The founder's plans, drafts, prices and shortlist live only in `private.plan_records` (migration `0007`), through `src/lib/plans/store.ts`. This repo is public: never commit any of the content, in code, tests, docs or seeds.
@@ -125,7 +134,7 @@ Full guide: `docs/testing.md`.
 
 ## Shipping and Vercel budget
 
-- Merge automatically once verified (founder's decision, 2026-10-15). Never push to `main`. When `npm run check` passes (plus `npm run decks` if a deck changed): push once, open the PR, wait for CI, squash-merge it yourself, confirm the production deployment is Ready and the changed pages are live. Don't ask first.
+- Merge automatically once verified (founder's decision, 2026-10-15). Never push to `main`. When `npm run check` passes (plus `npm run decks` if a deck changed): push once, open the PR, wait for CI, squash-merge it yourself, confirm its change request reached Live check and the changed pages are live. Don't ask first.
 - Hold and ask only if the budget says stop, PR CI is red, the last nightly is red (fix it first), or public numbers or legal text would change before the founder has seen them.
 - Verify before pushing; no fix-up pushes.
 - One merge = one production deployment. Never merge half-done work; land ready PRs together. Docs, `docs/progress.md`, decks and CLAUDE.md updates go in the same PR as the code they describe. No docs-only PRs while a code PR is open or about to open.

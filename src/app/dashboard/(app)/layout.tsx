@@ -5,6 +5,7 @@ import { LogOut } from "lucide-react";
 import { AiLimitAlerts } from "@/components/dashboard/AiLimitAlerts";
 import { DashNav } from "@/components/dashboard/DashNav";
 import { RefreshButton } from "@/components/dashboard/RefreshButton";
+import { ReleaseAlerts } from "@/components/dashboard/releases/ReleaseAlerts";
 import { Reminders } from "@/components/dashboard/tickets/Reminders";
 import { Logo, Wordmark } from "@/components/Logo";
 import { appColor } from "@/lib/dashboard/colors";
@@ -44,6 +45,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="mb-6">
           <RefreshButton />
         </div>
+        <Suspense fallback={null}><ReleaseAlerts /></Suspense>
         <Suspense fallback={null}><AiLimitAlerts /></Suspense>
         <Suspense fallback={null}><Reminders /></Suspense>
         {children}

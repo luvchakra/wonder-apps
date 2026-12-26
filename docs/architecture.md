@@ -15,6 +15,7 @@ DATABASE (public.content_documents) — ALL copy lives here, one JSON document p
 DATABASE (public.progress_snapshots + _rows) — one snapshot per product per day
 src/lib/content/    supabase.ts (REST reads, publishable key), schema.ts (zod),
                     load.ts (every read the site makes; cached, tag `content`/`progress`)
+src/lib/releases/   change requests, release rules, rollback (releases.md); scripts/release.mjs is the workflows' side
 src/lib/progress/   record.ts (daily recorder), trends.ts (series for the charts)
 supabase/migrations/  the schema, applied to the project; keep in step with it
 supabase/seed/content.json  backup of the copy (`npm run content:backup`); the

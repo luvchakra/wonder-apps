@@ -56,3 +56,4 @@ next-env.d.ts
 # end-to-end test output
 /playwright-report/
 /test-results/
+/unit.xml

@@ -199,6 +199,12 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   stored in `private.ticket_files` (migration `0009`) and served only to a signed-in admin.
 - **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
 
+## CI/CD and change requests
+
+`/dashboard/cicd` shows each app's changes on their way to its live site, what stopped them, what needs
+the founder, the planned next releases and the Roll back button. `/dashboard/tickets/changes` lists the change requests
+(`CHG-12`). An app that has never reported says it isn't on the pipeline. Everything about it: [../releases.md](../releases.md).
+
 ## Pitch decks
 
 `/dashboard/pitch` holds the investor material: a section per app with the deck, a one-pager, a memo,

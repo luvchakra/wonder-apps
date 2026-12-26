@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { GoogleButton } from "@/components/dashboard/GoogleButton";
 import { LoginForm } from "@/components/dashboard/LoginForm";
 import { Logo, Wordmark } from "@/components/Logo";
-import { isDestination } from "@/lib/dashboard/auth-responses";
+import { destination, isDestination } from "@/lib/dashboard/auth-responses";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { getSession } from "@/lib/dashboard/session";
 
@@ -21,9 +21,10 @@ const ERRORS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ e?: string; to?: string }> }) {
   const { e, to: asked } = await searchParams;
-  // `to` means someone already signed in is asked to do it again, before passwords are shown.
   const to = isDestination(asked) ? asked : undefined;
-  if (!to && (await getSession())) redirect("/dashboard");
+  // Someone already signed in is asked to do it again only before passwords are shown.
+  const again = to === "connections";
+  if (!again && (await getSession())) redirect(destination(to));
   const google = dashboardConfig.google() !== null;
   return (
     <div className="dash grid min-h-dvh place-items-center px-4 py-10" style={{ backgroundImage: "radial-gradient(900px 500px at 50% -10%, rgba(144,133,233,0.16), transparent 60%), radial-gradient(700px 400px at 100% 100%, rgba(25,158,112,0.1), transparent 60%)" }}>
@@ -35,9 +36,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p className="dash-eyebrow" style={{ fontSize: 9 }}>Founder dashboard</p>
           </div>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">{to ? "Sign in again" : "Sign in"}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{again ? "Sign in again" : "Sign in"}</h1>
         <p className="mb-6 mt-2 text-sm leading-relaxed" style={{ color: "var(--d-ink-2)" }}>
-          {to ? "Passwords and keys are only shown within 30 minutes of signing in. " : null}
+          {again ? "Passwords and keys are only shown within 30 minutes of signing in. " : null}
           Access is limited to people the founder has approved. {google ? "Use Google, or we email you a one-time link." : "We email a one-time link; there is no password to guess."}
         </p>
         {e && ERRORS[e] ? (
