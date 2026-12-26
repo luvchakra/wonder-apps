@@ -7,10 +7,14 @@ const SAME_JOB: Record<ToolPage["tool"], string> = {
   "images-to-pdf": "convert turn create change photo photos picture pictures image images scan scans jpg jpeg png document pdf",
   merge: "merge join combine add attach together into one single files documents pages pdf",
   split: "split separate extract remove delete take out cut divide pages page part pdf",
+  unlock: "unlock open remove delete password protected locked secure bank statement payslip salary slip aadhaar pdf",
+  grow: "increase bigger larger raise more add grow size kb photo picture image jpg jpeg png minimum",
   sign: "sign signature esign signing autograph draw initials agreement contract lease document pdf",
 };
 const ONLY_HERE: Record<string, string> = {
   "photo-resizer": "passport visa id portrait",
+  "passport-photo-sheet": "passport visa id print printing sheet 4x6 a4 copies photos paper cut",
+  "photo-with-name-and-date": "add name date dob stamp write text under below exam tnpsc upsc ssc psc",
   "signature-resizer": "signature sign background clean white ink crop",
 };
 /** Skipped, "kb" among them: the number before it is what tells the sizes apart. */

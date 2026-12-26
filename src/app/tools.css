@@ -107,8 +107,7 @@
   font-size: 1rem;
 }
 .tool select,
-.tool input[type="number"],
-.tool input[type="text"] {
+.tool input:is([type="number"], [type="text"], [type="password"], [type="date"]) {
   display: block;
   width: 100%;
   min-height: 3rem;

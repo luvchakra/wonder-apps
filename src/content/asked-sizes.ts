@@ -11,8 +11,8 @@ const IBPS_FORM = "Recruitment form on the IBPS site, April 2026";
 const UPSC_FORM = "UPSC online application";
 
 export const askedSizes: Asked[] = [
-  { form: IBPS_FORM, what: "Photo", size: "200 × 230 pixels, 20 to 50 KB", source: IBPS, tools: ["compress-image-to-50kb", "photo-resizer"] },
+  { form: IBPS_FORM, what: "Photo", size: "200 × 230 pixels, 20 to 50 KB", source: IBPS, tools: ["compress-image-to-50kb", "photo-resizer", "increase-image-size-in-kb"] },
   { form: IBPS_FORM, what: "Signature", size: "140 × 60 pixels, 10 to 20 KB", source: IBPS, tools: ["compress-image-to-20kb", "signature-resizer"] },
-  { form: UPSC_FORM, what: "Photo", size: "JPG, 20 to 200 KB", source: UPSC, tools: ["photo-resizer"] },
+  { form: UPSC_FORM, what: "Photo", size: "JPG, 20 to 200 KB", source: UPSC, tools: ["photo-resizer", "increase-image-size-in-kb"] },
   { form: UPSC_FORM, what: "Signature", size: "JPG, 350 to 500 pixels, 20 to 100 KB", source: UPSC, tools: ["compress-image-to-100kb", "signature-resizer"] },
 ];

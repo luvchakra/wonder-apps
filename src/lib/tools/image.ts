@@ -92,16 +92,7 @@ export async function finishJpeg(blob: Blob, minBytes = 0) {
   if (!isJfif(bytes)) return blob;
   bytes.set([1, 300 >> 8, 300 & 255, 300 >> 8, 300 & 255], 13);
   const cut = 4 + (bytes[4] << 8) + bytes[5];
-  const parts: BlobPart[] = [bytes.slice(0, cut)];
-  for (let missing = minBytes - bytes.length; missing > 0;) {
-    const body = Math.min(Math.max(missing - 4, 0), 65_533);
-    const segment = new Uint8Array(body + 4).fill(0x20);
-    segment.set([0xff, 0xfe, (body + 2) >> 8, (body + 2) & 255]);
-    parts.push(segment);
-    missing -= segment.length;
-  }
-  parts.push(bytes.slice(cut));
-  return new Blob(parts, { type: "image/jpeg" });
+  return new Blob([bytes.slice(0, cut), ...comments(minBytes - bytes.length), bytes.slice(cut)], { type: "image/jpeg" });
 }
 
 /** True when a JPG is stored sideways and relies on an EXIF tag to be shown upright. */
@@ -178,4 +169,45 @@ export function trim(canvas: HTMLCanvasElement) {
   const cut = canvasOf(right - left + 1, bottom - top + 1);
   cut.ctx.drawImage(canvas, -left, -top);
   return cut.canvas;
+}
+
+function crc32(bytes: Uint8Array) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return ~crc >>> 0;
+}
+
+/** Makes a JPG or PNG at least minBytes long by adding a comment that no viewer shows. The picture is untouched. */
+export function padImage(bytes: Uint8Array<ArrayBuffer>, minBytes: number): Blob {
+  const missing = minBytes - bytes.length;
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) {
+    // A text chunk straight after the header chunk, which is always 25 bytes long.
+    const body = Math.max(missing - 12, 8);
+    const chunk = new Uint8Array(body + 12).fill(0x20);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, body);
+    chunk.set(new TextEncoder().encode("tEXtComment\0"), 4);
+    view.setUint32(body + 8, crc32(chunk.subarray(4, body + 8)));
+    return new Blob([bytes.slice(0, 33), chunk, bytes.slice(33)], { type: "image/png" });
+  }
+  // After the JPG's own header segments, which some readers expect to come first.
+  let cut = 2;
+  while (cut + 4 < bytes.length && bytes[cut] === 0xff && (bytes[cut + 1] & 0xf0) === 0xe0) cut += 2 + (bytes[cut + 2] << 8) + bytes[cut + 3];
+  return new Blob([bytes.slice(0, cut), ...comments(missing), bytes.slice(cut)], { type: "image/jpeg" });
+}
+
+/** Comment segments for a JPG, together at least `missing` bytes long. */
+function comments(missing: number) {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  while (missing > 0) {
+    const body = Math.min(Math.max(missing - 4, 0), 65_533);
+    const segment = new Uint8Array(body + 4).fill(0x20);
+    segment.set([0xff, 0xfe, (body + 2) >> 8, (body + 2) & 255]);
+    parts.push(segment);
+    missing -= segment.length;
+  }
+  return parts;
 }

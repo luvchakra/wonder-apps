@@ -49,20 +49,23 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
   {
     id: "photos",
     title: "Photos and images",
-    rows: [{ tools: ["compress-image", "photo-resizer"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel." }],
+    rows: [{ tools: ["compress-image", "photo-resizer", "increase-image-size-in-kb"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel." }],
   },
   {
     id: "pdf",
     title: "PDF",
     rows: [
       { tools: ["merge-pdf", "split-pdf"], app: "wonderark", feature: "Sorting invoices by hand? Let every sale post itself to your books." },
-      { tools: ["jpg-to-pdf"], app: "wonderhome", feature: "Scanned a school circular? Forward it and every date and fee is tracked." },
+      { tools: ["jpg-to-pdf", "remove-pdf-password"], app: "wonderhome", feature: "Scanned a school circular? Forward it and every date and fee is tracked." },
     ],
   },
   {
     id: "forms",
     title: "Forms and signatures",
-    rows: [{ tools: ["signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word." }],
+    rows: [
+      { tools: ["signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word." },
+      { tools: ["photo-with-name-and-date", "passport-photo-sheet"], app: "wonderworks", feature: "Photo ready? Search job boards and employers’ own career sites in one go." },
+    ],
   },
 ];
 /** The last thin advert, under the file box: no category fits it yet. */
