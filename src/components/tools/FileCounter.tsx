@@ -10,12 +10,14 @@ const FOR_IMAGES = [
   ["compress-image", "Make it smaller"],
   ["photo-resizer", "Fit it to a form or passport size"],
   ["signature-resizer", "Clean up a signature"],
+  ["passport-photo-sheet", "Print passport photos of it"],
   ["jpg-to-pdf", "Turn it into a PDF"],
 ] as const;
 const FOR_PDFS = [
   ["sign-pdf", "Sign it"],
   ["merge-pdf", "Join it with other PDFs"],
   ["split-pdf", "Take out some pages"],
+  ["remove-pdf-password", "Take off its password"],
 ] as const;
 
 const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);

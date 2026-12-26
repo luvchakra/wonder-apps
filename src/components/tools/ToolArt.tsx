@@ -91,6 +91,48 @@ const art: Record<string, ReactNode> = {
       </text>
     </>
   ),
+  "remove-pdf-password": (
+    <>
+      <Page x={6} y={12} w={30} h={40} lines={2} />
+      <path d="M15 37v-3a6 6 0 0 1 12 0v3" className="art-line" />
+      <rect x="12" y="36" width="18" height="12" rx="2" className="art-ink" />
+      <Arrow x={43} />
+      <Page x={60} y={12} w={30} h={40} on lines={5} />
+    </>
+  ),
+  "passport-photo-sheet": (
+    <>
+      <rect x="8" y="8" width="80" height="48" rx="3" className="art-paper" />
+      {[14, 32, 50, 68].flatMap((x) =>
+        [13, 34].map((y) => (
+          <g key={`${x}-${y}`}>
+            <rect x={x} y={y} width="14" height="17" rx="1" className="art-on" />
+            <circle cx={x + 7} cy={y + 6.5} r="3" className="art-ink" />
+            <path d={`M${x + 2} ${y + 16.5}c0-4 2-5.5 5-5.5s5 1.5 5 5.5z`} className="art-ink" />
+          </g>
+        )),
+      )}
+    </>
+  ),
+  "photo-with-name-and-date": (
+    <>
+      <rect x="28" y="4" width="40" height="56" rx="3" className="art-paper" />
+      <circle cx="48" cy="17" r="7" className="art-ink" />
+      <path d="M35 41c0-10 5-15 13-15s13 5 13 15z" className="art-ink" />
+      <rect x="28" y="41" width="40" height="19" rx="3" className="art-on" />
+      <path d="M34 47.5h28M39 54h18" className="art-line" />
+    </>
+  ),
+  "increase-image-size-in-kb": (
+    <>
+      <Photo x={6} y={22} w={22} h={20} />
+      <Arrow x={34} />
+      <Photo x={50} y={6} w={40} h={38} on />
+      <text x="70" y="59" textAnchor="middle" className="art-text">
+        + KB
+      </text>
+    </>
+  ),
 };
 
 export function ToolArt({ slug, className = "" }: { slug: string; className?: string }) {

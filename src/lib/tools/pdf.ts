@@ -1,4 +1,4 @@
-import { degrees, EncryptedPDFError, PDFDocument } from "@cantoo/pdf-lib";
+import { degrees, EncryptedPDFError, PDFDict, PDFDocument, PDFName, PDFStream } from "@cantoo/pdf-lib";
 import { decode, flat, needsTurning, toBlob } from "./image";
 import { UserError } from "./ui";
 
@@ -13,6 +13,41 @@ export async function openPdf(file: File) {
       throw new UserError(`${file.name} is password-protected. Save a copy without the password, then add that copy.`);
     throw new UserError(`${file.name} could not be opened as a PDF.`);
   }
+  return doc;
+}
+
+/** A copy that opens without a password. Null when the PDF never asked for one. */
+export async function unlock(file: File, password: string) {
+  const bytes = await file.arrayBuffer();
+  const open = (given?: string) => PDFDocument.load(bytes, { password: given, updateMetadata: false });
+  try {
+    await open();
+    return null;
+  } catch (error) {
+    if (!(error instanceof EncryptedPDFError)) throw new UserError(`${file.name} could not be opened as a PDF.`);
+  }
+  try {
+    const doc = await open(password);
+    // The library leaves the old file's index and lock details behind as spare parts, and some readers would
+    // then still take the copy for a locked one.
+    for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
+      const dict = object instanceof PDFStream ? object.dict : object instanceof PDFDict ? object : null;
+      const isIndex = dict?.get(PDFName.of("Type")) === PDFName.of("XRef");
+      const isLock = dict?.get(PDFName.of("Filter")) === PDFName.of("Standard") && dict.has(PDFName.of("O")) && dict.has(PDFName.of("U"));
+      if (isIndex || isLock) doc.context.delete(ref);
+    }
+    return doc;
+  } catch (error) {
+    if (/password/i.test(String(error))) throw new UserError(`That password doesn’t open ${file.name}. Check capital letters and spaces, then try again.`);
+    throw error;
+  }
+}
+
+/** One page of exactly the given size in millimetres, filled by a JPG. */
+export async function printPage(jpg: Blob, widthMm: number, heightMm: number) {
+  const doc = await PDFDocument.create();
+  const [width, height] = [(widthMm / 25.4) * 72, (heightMm / 25.4) * 72];
+  doc.addPage([width, height]).drawImage(await doc.embedJpg(await jpg.arrayBuffer()), { x: 0, y: 0, width, height });
   return doc;
 }
 

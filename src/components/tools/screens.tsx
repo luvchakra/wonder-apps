@@ -129,26 +129,37 @@ const PRESETS = {
     ["600,600,0,240", "2 × 2 inch passport photo"],
     ["200,230,20,50", "Form photo, 200 × 230, 20–50 KB"],
   ],
+  /** Millimetres. */
+  sheet: [
+    ["35,45", "35 × 45 mm, used in many countries"],
+    ["50.8,50.8", "2 × 2 inch, used in the US"],
+  ],
+  named: [
+    ["200,230,20,50", "Form photo, 200 × 230, 20–50 KB"],
+    ["413,531,0,300", "35 × 45 mm, up to 300 KB"],
+  ],
   signature: [
     ["140,60,10,20", "Form signature, 140 × 60, 10–20 KB"],
     ["300,100,0,50", "Wide signature, 300 × 100, up to 50 KB"],
   ],
 };
 
-function Resize({ preset }: { preset: "photo" | "signature" }) {
+function Resize({ preset }: { preset: NonNullable<ToolPage["preset"]> }) {
   const presets = PRESETS[preset];
+  const sheet = preset === "sheet";
+  const side: [number, number, string] = sheet ? [10, 200, "mm"] : [16, 4000, "px"];
   const [width, height, min, max] = presets[0][0].split(",");
   const number = (label: string, hook: string, value: string, least: number, most: number, unit: string) => (
     <label>
       {label}{" "}
       <span className="unit">
-        <input type="number" {...{ [`data-${hook}`]: "" }} defaultValue={value} min={least} max={most} /> {unit}
+        <input type="number" {...{ [`data-${hook}`]: "" }} defaultValue={value} min={least} max={most} step={unit === "mm" ? "any" : 1} /> {unit}
       </span>
     </label>
   );
   return (
     <>
-      <Drop label={`Choose a ${preset === "photo" ? "photo" : "signature photo"}`} hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
+      <Drop label={`Choose a ${preset === "signature" ? "signature photo" : "photo"}`} hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
       <div className="split">
         <div className="stage" data-stage hidden>
           <canvas data-view tabIndex={0} role="img" aria-label="Crop preview. Drag, or use the arrow keys, to move the picture." />
@@ -162,8 +173,18 @@ function Resize({ preset }: { preset: "photo" | "signature" }) {
           ) : null}
         </div>
         <div className="fields">
+          {preset === "named" ? (
+            <>
+              <label className="wide">
+                Name on the photo <input type="text" data-name autoComplete="name" />
+              </label>
+              <label className="wide">
+                Date the photo was taken <input type="date" data-date />
+              </label>
+            </>
+          ) : null}
           <label className="wide">
-            Size
+            {sheet ? "Photo size" : "Size"}
             <select data-preset>
               {presets.map(([value, label]) => (
                 <option key={value} value={value}>
@@ -173,15 +194,83 @@ function Resize({ preset }: { preset: "photo" | "signature" }) {
               <option value="">My own size</option>
             </select>
           </label>
-          {number("Width", "width", width, 16, 4000, "px")}
-          {number("Height", "height", height, 16, 4000, "px")}
-          {number("Minimum", "min", min, 0, 10000, "KB")}
-          {number("Maximum", "max", max, 3, 10000, "KB")}
+          {number("Width", "width", width, ...side)}
+          {number("Height", "height", height, ...side)}
+          {sheet ? (
+            <>
+              <label>
+                Paper
+                <select data-paper>
+                  <option value="4x6">4 × 6 inch photo paper</option>
+                  <option value="5x7">5 × 7 inch photo paper</option>
+                  <option value="a4">A4</option>
+                </select>
+              </label>
+              <label>
+                Save as
+                <select data-format>
+                  <option value="pdf">PDF, to print at home</option>
+                  <option value="jpg">JPG, for a photo shop</option>
+                </select>
+              </label>
+            </>
+          ) : (
+            <>
+              {number("Minimum", "min", min, 0, 10000, "KB")}
+              {number("Maximum", "max", max, 3, 10000, "KB")}
+            </>
+          )}
           <button className="go wide" type="button" data-go disabled>
-            Download JPG
+            {sheet ? "Download the sheet" : "Download JPG"}
           </button>
         </div>
       </div>
+      <Status />
+    </>
+  );
+}
+
+function Unlock() {
+  return (
+    <>
+      <Drop label="Choose a PDF" hint="or drop one locked PDF here" accept={PDFS} />
+      <form data-work hidden>
+        <p className="loaded" data-loaded />
+        <div className="options">
+          <label>
+            Its password <input type="password" data-password autoComplete="off" />
+          </label>
+          <label className="check">
+            <input type="checkbox" data-show /> Show password
+          </label>
+          <button className="go" type="submit" data-go>
+            Remove password
+          </button>
+        </div>
+      </form>
+      <Status />
+    </>
+  );
+}
+
+function Grow() {
+  return (
+    <>
+      <Drop label="Choose an image" hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
+      <form data-work hidden>
+        <p className="loaded" data-loaded />
+        <div className="options">
+          <label>
+            Make it at least
+            <span className="unit">
+              <input type="number" data-target defaultValue={50} min="1" max="20000" inputMode="numeric" /> KB
+            </span>
+          </label>
+          <button className="go" type="submit" data-go>
+            Increase size
+          </button>
+        </div>
+      </form>
       <Status />
     </>
   );
@@ -256,6 +345,10 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <Compress targetKb={page.targetKb!} />;
     case "resize":
       return <Resize preset={page.preset!} />;
+    case "unlock":
+      return <Unlock />;
+    case "grow":
+      return <Grow />;
     case "merge":
       return <Merge />;
     case "split":

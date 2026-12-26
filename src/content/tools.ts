@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -23,7 +23,7 @@ export type ToolPage = {
   /** Compress pages: starting size limit in KB. */
   targetKb?: number;
   /** Resize pages: starting preset. */
-  preset?: "photo" | "signature";
+  preset?: "photo" | "signature" | "sheet" | "named";
 };
 
 const privacy = {
@@ -202,7 +202,7 @@ export const tools: ToolPage[] = [
       },
     ],
     app: "wonderworks",
-    related: ["signature-resizer", "compress-image-to-50kb", "jpg-to-pdf"],
+    related: ["passport-photo-sheet", "photo-with-name-and-date", "increase-image-size-in-kb", "signature-resizer"],
     preset: "photo",
   },
   {
@@ -250,11 +250,11 @@ export const tools: ToolPage[] = [
       privacy,
       { q: "Is there a limit on files or pages?", a: "We set none. Very large files depend on the memory of your phone or computer." },
       { q: "Can I merge a JPG with a PDF?", a: "Yes, in two steps. Turn the picture into a PDF with JPG to PDF, then add both PDFs here." },
-      { q: "Can I merge a password-protected PDF?", a: "Not yet. Save a copy without the password first, then add that copy." },
+      { q: "Can I merge a password-protected PDF?", a: "Remove the password first with our Remove PDF password tool, then add that copy." },
       { q: "What happens to fillable form fields?", a: "The answers stay visible, but they become part of the page and can no longer be edited." },
     ],
     app: "wonderark",
-    related: ["split-pdf", "jpg-to-pdf", "sign-pdf"],
+    related: ["split-pdf", "remove-pdf-password", "jpg-to-pdf", "sign-pdf"],
   },
   {
     slug: "split-pdf",
@@ -307,6 +307,99 @@ export const tools: ToolPage[] = [
     ],
     app: "wonderark",
     related: ["merge-pdf", "signature-resizer", "split-pdf"],
+  },
+  {
+    slug: "remove-pdf-password",
+    tool: "unlock",
+    name: "Remove PDF password",
+    blurb: "Save a copy that opens without asking, when you know the password.",
+    title: "Remove password from PDF, free and private",
+    description: "Type the password once and save a copy of your PDF that opens without it. For bank statements and payslips. Nothing is uploaded.",
+    h1: "Remove a password from a PDF",
+    intro: "Tired of typing the password on every bank statement or payslip? Type it once here and save a copy that just opens.",
+    steps: ["Add the locked PDF.", "Type the password you use to open it.", "Select Remove password to save an open copy."],
+    faq: [
+      {
+        q: "Is my password or PDF sent to you?",
+        a: "No. The PDF is opened inside your browser and the password is used there and then forgotten. We never receive either.",
+      },
+      {
+        q: "I don’t know the password. Can this open the PDF?",
+        a: "No. It does not guess or break passwords. Banks and employers usually explain the password in the email that brought the file, often a mix of your name and date of birth.",
+      },
+      { q: "Does my original file change?", a: "No. You get a new copy, and the original keeps its password." },
+      { q: "Is it safe to keep a copy without a password?", a: "Anyone who can open your phone or computer can then read it, so delete the copy once you no longer need it." },
+    ],
+    app: "wonderhome",
+    related: ["merge-pdf", "split-pdf", "sign-pdf"],
+  },
+  {
+    slug: "passport-photo-sheet",
+    tool: "resize",
+    name: "Passport photo sheet",
+    blurb: "Fill one sheet of photo paper with passport photos to print.",
+    title: "Passport photo sheet maker: print 35 × 45 mm or 2 × 2, free",
+    description: "Turn one photo into a print-ready sheet of passport photos on 4 × 6, 5 × 7 or A4 paper, with cutting lines. Free, no watermark, private.",
+    h1: "Make a sheet of passport photos",
+    intro: "Crop your photo once and get a full sheet at the right size, ready to print at home or at a photo shop.",
+    steps: ["Add your photo and choose the photo size.", "Drag and zoom until your face is framed.", "Choose the paper, download the sheet and print it at full size."],
+    faq: [
+      privacy,
+      {
+        q: "How many photos fit on one sheet?",
+        a: "Eight photos of 35 × 45 mm fit on 4 × 6 inch paper. A4 holds many more. The paper is turned sideways when that fits more.",
+      },
+      {
+        q: "Why did my photos print too small?",
+        a: "The printer shrank the page. Choose 100% or “Actual size” in the print window, not “Fit to page”, then measure one photo with a ruler before you cut.",
+      },
+      {
+        q: "Does it change the background or check the rules?",
+        a: "No. It sets the size and layout only. Take the photo against a plain light wall and check your country’s rules for background, expression and head size.",
+      },
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "photo-with-name-and-date", "signature-resizer"],
+    preset: "sheet",
+  },
+  {
+    slug: "photo-with-name-and-date",
+    tool: "resize",
+    name: "Photo with name and date",
+    blurb: "Print your name and the photo date under an exam photo.",
+    title: "Add name and date on photo for exam forms, free",
+    description: "Put your name and the date taken in a white strip under your photo, at the pixels and KB your exam form asks for. Free and private.",
+    h1: "Add your name and date to a photo",
+    intro: "Some exam forms want your name and the date printed under your photo. Add both, crop the photo and meet the KB range in one step.",
+    steps: ["Add your photo, then type your name and the date it was taken.", "Choose a size, or type the pixels and KB from your form.", "Download the JPG and upload it to your form."],
+    faq: [
+      privacy,
+      { q: "Which date should I use?", a: "The day the photo was taken, unless your exam notice says otherwise. It is printed as day-month-year. Leave it empty to print only the name." },
+      { q: "Which size does my exam need?", a: "It differs by exam and by year. Copy the pixels and KB from the current notice; the sizes offered here are only common starting points." },
+      { q: "Can I write my name in Hindi or Tamil?", a: "Yes, if your device can show that script. Many forms ask for the name in English capitals, exactly as on your certificate." },
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "signature-resizer", "passport-photo-sheet"],
+    preset: "named",
+  },
+  {
+    slug: "increase-image-size-in-kb",
+    tool: "grow",
+    name: "Increase image size in KB",
+    blurb: "For forms that reject a photo as too small.",
+    title: "Increase image size in KB without changing the photo, free",
+    description: "Raise a JPG or PNG to 20 KB, 50 KB, 100 KB or any size a form asks for. The picture and its pixels stay the same. Nothing is uploaded.",
+    h1: "Increase image size in KB",
+    intro: "Form says your photo is too small? Type the smallest size it accepts. The picture itself stays exactly as it is.",
+    steps: ["Add your image.", "Type the minimum size in KB.", "Select Increase size to save the larger file."],
+    faq: [
+      privacy,
+      { q: "Does this make my photo sharper?", a: "No. It adds blank data that no viewer shows, so the file is bigger but the picture looks the same. For a sharper photo, take or scan it again." },
+      { q: "What if the form has a maximum too?", a: "Type a number a little above the minimum. For a 20 to 50 KB range, 25 is a safe choice." },
+      { q: "Will every website accept the file?", a: "Most check only the size, and the file is a normal JPG or PNG. A few sites save the picture again before checking, which removes the extra data." },
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "compress-image-to-50kb", "photo-with-name-and-date"],
   },
 ];
 

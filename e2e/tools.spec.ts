@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { degrees, PDFDocument } from "@cantoo/pdf-lib";
 import { expect, test as base, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { isFixedSize, tools } from "../src/content/tools";
 
 /**
  * Uses every free tool in a real browser and checks the files it saves. Each test also fails if a tool
@@ -207,6 +208,91 @@ test("splits by range and into single pages", async ({ context }) => {
   expect(names[0]).toBe("ten-page-01.pdf");
 });
 
+test("removes a known password, and says so when it is wrong or not needed", async ({ context }) => {
+  const page = await open(context, "/tools/remove-pdf-password");
+  await give(page, await pdf("bank.pdf", 2, (d) => d.encrypt({ userPassword: "ASHA 1990", ownerPassword: "other" })));
+  await page.fill("[data-password]", "asha 1990");
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "doesn’t open bank.pdf" }).waitFor();
+  await page.fill("[data-password]", "ASHA 1990");
+  const out = await saved(page, () => page.click("[data-go]"));
+  expect(out.name).toBe("bank-unlocked.pdf");
+  expect((await PDFDocument.load(out.bytes)).getPageCount()).toBe(2);
+  await give(page, await pdf("open.pdf", 1));
+  await page.fill("[data-password]", "x");
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "already opens without a password" }).waitFor();
+});
+
+test("fills a sheet with passport photos at their printed size", async ({ context }) => {
+  const page = await open(context, "/tools/passport-photo-sheet");
+  await give(page, save("face.jpg", await picture(context, 1200, 1600)));
+  const out = await saved(page, () => page.click("[data-go]"));
+  await status(page).filter({ hasText: "8 photos" }).waitFor();
+  const sheet = (await PDFDocument.load(out.bytes)).getPage(0);
+  expect([Math.round(sheet.getWidth()), Math.round(sheet.getHeight())]).toEqual([432, 288]);
+  await page.selectOption("[data-paper]", "a4");
+  await page.selectOption("[data-format]", "jpg");
+  const jpg = await saved(page, () => page.click("[data-go]"));
+  expect(jpegSize(jpg.bytes)).toEqual([2480, 3508]);
+  expect(jpg.bytes.readUInt16BE(14)).toBe(300);
+});
+
+test("prints a name and date under a photo", async ({ context }) => {
+  const page = await open(context, "/tools/photo-with-name-and-date");
+  await give(page, save("me.jpg", await picture(context, 900, 1200)));
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "Type the name" }).waitFor();
+  await page.fill("[data-name]", "ASHA RAO");
+  await page.fill("[data-date]", "2026-12-01");
+  const out = await saved(page, () => page.click("[data-go]"));
+  expect(jpegSize(out.bytes)).toEqual([200, 230]);
+  expect(out.bytes.length >= 20480 && out.bytes.length <= 50000, `${out.bytes.length}`).toBe(true);
+  // The strip is white with dark writing; the noisy picture above it is neither.
+  const [white, dark] = await page.evaluate(async (b64) => {
+    const img = Object.assign(new Image(), { src: `data:image/jpeg;base64,${b64}` });
+    await img.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: 200, height: 46 });
+    const x = c.getContext("2d")!;
+    x.drawImage(img, 0, -184);
+    const d = x.getImageData(0, 2, 200, 44).data;
+    let [w, k] = [0, 0];
+    for (let i = 0; i < d.length; i += 4) (d[i] > 225 && d[i + 2] > 225 && w++, d[i] < 90 && d[i + 2] < 90 && k++);
+    return [w / 8800, k / 8800];
+  }, out.bytes.toString("base64"));
+  expect(white > 0.6 && dark > 0.03, `white ${white}, dark ${dark}`).toBe(true);
+});
+
+test("increases the size of a JPG and a PNG without touching the picture", async ({ context }) => {
+  const page = await open(context, "/tools/increase-image-size-in-kb");
+  for (const [type, kb] of [["image/jpeg", 300], ["image/png", 90]] as const) {
+    const original = await picture(context, 120, 120, type);
+    await give(page, save(type === "image/png" ? "s.png" : "s.jpg", original));
+    await page.fill("[data-target]", String(kb));
+    const out = await saved(page, () => page.click("[data-go]"));
+    expect(out.bytes.length >= kb * 1024 && out.bytes.length < kb * 1024 + 200, `${out.bytes.length}`).toBe(true);
+    const same = await page.evaluate(
+      async ([a, b]) => {
+        const px = await Promise.all(
+          [a, b].map(async (src) => {
+            const img = Object.assign(new Image(), { src });
+            await img.decode();
+            const c = Object.assign(document.createElement("canvas"), { width: 120, height: 120 });
+            c.getContext("2d")!.drawImage(img, 0, 0);
+            return c.toDataURL();
+          }),
+        );
+        return px[0] === px[1];
+      },
+      [original, out.bytes].map((b) => `data:${type};base64,${b.toString("base64")}`),
+    );
+    expect(same).toBe(true);
+  }
+  await page.fill("[data-target]", "1");
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "already" }).waitFor();
+});
+
 /** Where blue ink sits on the shown page, as fractions. */
 const inkBox = (page: Page) =>
   page.evaluate(() => {
@@ -231,6 +317,8 @@ for (const turn of [0, 90, 180, 270]) {
     await give(page, file);
     await page.click("[data-next]");
     await page.getByText("Page 2 of 2").waitFor();
+    // Hovering waits until the page has stopped scrolling, so the box is where the drawing will land.
+    await page.locator("[data-pad]").hover();
     const box = (await page.locator("[data-pad]").boundingBox())!;
     await page.mouse.move(box.x + 30, box.y + 80);
     await page.mouse.down();
@@ -283,17 +371,18 @@ test("a file chosen on the home page goes along to the tool the visitor picks", 
   await expect(page.getByText("lease.pdf: 3 pages")).toBeVisible();
 });
 
+/** The fixed sizes have their own pages but stay off the home page. */
+const shown = tools.filter((t) => !isFixedSize(t));
 const hosts = (links: Locator) => links.evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).hostname));
 
 test("the home page has every tool but the fixed sizes, and a card for each app", async ({ page }) => {
   await page.goto("/");
-  const tools = await page.locator(".tool-links a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-  expect(new Set(tools).size).toBe(7);
-  expect(tools.filter((t) => /kb$/.test(t!))).toEqual([]);
+  const listed = await page.locator(".tool-links a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  expect(listed.map((path) => path!.split("/").at(-1)).sort()).toEqual(shown.map((t) => t.slug).sort());
   const xml = await (await page.request.get("/sitemap.xml")).text();
-  for (const path of tools) expect(xml).toContain(`${path}</loc>`);
+  for (const path of listed) expect(xml).toContain(`${path}</loc>`);
   expect(await hosts(page.locator(".app-cards a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["creator", "ark", "home", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["creator", "ark", "home", "works", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
   const lines = await page.locator(".ad-strip a").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
 });
@@ -325,7 +414,7 @@ test("the search box finds a tool from everyday words, and what is typed goes no
   await expect(page.getByText("No exact match. These are the closest:")).toBeVisible();
   expect(await names.count()).toBeGreaterThan(0);
   await box.fill("");
-  await expect(names).toHaveCount(7);
+  await expect(names).toHaveCount(shown.length);
   const asked: string[] = [];
   page.on("request", (r) => asked.push(r.url()));
   await box.fill("reduce photo size");
@@ -337,8 +426,8 @@ test("the search box finds a tool from everyday words, and what is typed goes no
 test("each tool page has one ad, and none is for WonderID", async ({ page }) => {
   const seen = new Set<string>();
   const xml = await (await page.request.get("/sitemap.xml")).text();
-  const tools = [...xml.matchAll(/<loc>([^<]+)/g)].map((m) => new URL(m[1]).pathname).filter((p) => p.startsWith("/tools/"));
-  for (const path of tools) {
+  const listed = [...xml.matchAll(/<loc>([^<]+)/g)].map((m) => new URL(m[1]).pathname).filter((p) => p.startsWith("/tools/"));
+  for (const path of listed) {
     await page.goto(path);
     const [host, ...more] = await hosts(page.locator("aside.app-ad .app-ad-cta"));
     expect(more, path).toEqual([]);
@@ -377,7 +466,7 @@ test("links to sections of the old home page reach the archived one", async ({ p
 test("every tool has its own title and description, short enough for a search result", async ({ request }) => {
   const xml = await (await request.get("/sitemap.xml")).text();
   const paths = [...xml.matchAll(/<loc>([^<]+)/g)].map((m) => new URL(m[1]).pathname).filter((p) => p.startsWith("/tools/"));
-  expect(paths).toHaveLength(10);
+  expect(paths).toHaveLength(tools.length);
   const seen = new Set<string>();
   for (const path of paths) {
     const html = await (await request.get(path)).text();

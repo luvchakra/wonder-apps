@@ -10,6 +10,8 @@ const mounts: Record<ToolPage["tool"], () => Promise<(root: HTMLElement) => void
   merge: async () => (await import("@/lib/tools/merge")).mountMerge,
   split: async () => (await import("@/lib/tools/split")).mountSplit,
   sign: async () => (await import("@/lib/tools/sign")).mountSign,
+  unlock: async () => (await import("@/lib/tools/unlock")).mountUnlock,
+  grow: async () => (await import("@/lib/tools/grow")).mountGrow,
 };
 
 /** Loads one tool's script and hands it the server-rendered controls inside. */
