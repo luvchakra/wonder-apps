@@ -361,7 +361,7 @@ function Bank() {
       <div data-work hidden>
         <p className="loaded" data-loaded />
         <ul className="facts" data-totals />
-        <div className="table">
+        <div className="first-rows">
           <table>
             <caption>The first rows</caption>
             <thead>
