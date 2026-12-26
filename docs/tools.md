@@ -31,7 +31,9 @@ the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, c
 
 - `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each row of up to three tools is followed by one thin advert for a live feature that fits those tools (`categories`), never the same one twice, and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
 - Tools are yellow (`--tool`), ads take the app's colour and always say whose app it is, so an ad never looks like a tool's button. On a tool page the ad comes after the tool and its result.
-- The Ways of the Wise has no `startup` document (no deck or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`. Its links carry no tags, because its site promises families no tracking.
+- The Ways of the Wise has no `startup` document (no deck or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`.
+- Our adverts carry no class or label named like an outside advert (`ad-strip`, `app-ad`): ad blockers hide those.
+- Links to the apps are plain addresses: no `utm_` tags, and `rel="noopener"` without `noreferrer`, so an app can see the visitor came from this site.
 - WonderID has no ad while its marketing is on hold; the home page's card shows only its name and tagline.
 
 ## The old home page

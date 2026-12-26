@@ -68,7 +68,7 @@ export function Members({ m, app, today, days }: { m: Marketing; app: AppId; tod
               {rows.length ? <TimeChart days={range} kind="bars" stacked format="int" label="New members per day by source" series={[...shown.map((s, i) => ({ name: s.label, color: s.source === "unknown" ? "#6b6a64" : colors[i], values: perDay((x) => x === s.source) })), ...(rest.size ? [{ name: "All others", color: "#c3c2b7", values: perDay((x) => rest.has(x as never)) }] : [])]} /> : <Empty>Nobody joined in this period.</Empty>}
             </Card>
           </div>
-          <Card title="Which link brought them" hint="The post, advert, email or shared thing. Links in Instagram captions and YouTube Shorts can't be tapped, so members from those show under the profile link and never under one reel.">
+          <Card title="Which link brought them" hint="The post, email or shared thing. Visitors from wonderapps.biz show only as a source. Links in Instagram captions and YouTube Shorts can't be tapped, so members from those show under the profile link and never under one reel.">
             {byLink(rows).length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[520px] text-left text-sm">

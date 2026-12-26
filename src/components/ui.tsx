@@ -24,7 +24,7 @@ export function Button({ href, variant = "primary", size = "md", external, class
   const cls = `${base} ${sizes[size]} ${variants[variant]} ${className}`;
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+      <a href={href} target="_blank" rel="noopener" className={cls}>
         {children}
       </a>
     );

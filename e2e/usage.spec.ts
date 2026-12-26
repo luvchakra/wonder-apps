@@ -13,7 +13,7 @@ async function sentBy(context: BrowserContext) {
     sent.push(route.request().postDataJSON());
     await route.fulfill({ status: 204 });
   });
-  await context.route("https://*.wonderapps.biz/**", (route) => route.fulfill({ body: "ok" }));
+  await context.route("https://*.wonderapps.biz/**", (route) => route.fulfill({ contentType: "text/html", body: "ok" }));
   return sent;
 }
 
@@ -30,7 +30,11 @@ test("a visit, a tool used to the end and a click to an app are counted without 
   const files = ["private-1.pdf", "private-2.pdf"].map((name) => ({ name, mimeType: "application/pdf", buffer }));
   await page.setInputFiles("[data-drop] input", files);
   for (let i = 0; i < 2; i++) await Promise.all([page.waitForEvent("download"), page.click("[data-go]")]);
-  await page.locator("a.app-ad-cta").click();
+  const [app] = await Promise.all([context.waitForEvent("page"), page.locator("a.app-poster-cta").click()]);
+  await app.waitForLoadState();
+  // The app gets a plain address and learns only which site the visitor came from.
+  expect(app.url()).toBe("https://ark.wonderapps.biz/");
+  expect(await app.evaluate(() => document.referrer)).toBe(new URL("/", page.url()).href);
 
   await expect.poll(() => sent.length).toBe(5);
   expect(sent).toEqual([

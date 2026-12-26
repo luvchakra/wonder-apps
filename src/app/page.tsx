@@ -7,7 +7,7 @@ import { FileCounter } from "@/components/tools/FileCounter";
 import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolFinder } from "@/components/tools/ToolFinder";
 import { ToolLinks } from "@/components/tools/ToolLinks";
-import { adLink, categories, lastStrip, type AdId } from "@/content/ads";
+import { categories, lastStrip, type AdId } from "@/content/ads";
 import { site } from "@/content/site";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { accentInk } from "@/lib/accent";
@@ -55,10 +55,10 @@ export default async function Home() {
                   {c.title}
                 </h2>
                 <div className="grid gap-3">
-                  {c.rows.map((r, i) => (
+                  {c.rows.map((r) => (
                     <div key={r.feature}>
                       <ToolLinks slugs={r.tools} className="tool-links-cols" />
-                      <AdStrip app={appBySlug(r.app)} feature={r.feature} page={`home-${c.id}-${i + 1}`} />
+                      <AdStrip app={appBySlug(r.app)} feature={r.feature} />
                     </div>
                   ))}
                 </div>
@@ -67,7 +67,7 @@ export default async function Home() {
           </ToolFinder>
           <FileCounter />
           <div className="mt-4">
-            <AdStrip app={appBySlug(lastStrip.app)} feature={lastStrip.feature} page="home-last" />
+            <AdStrip app={appBySlug(lastStrip.app)} feature={lastStrip.feature} />
           </div>
         </div>
       </section>
@@ -81,7 +81,7 @@ export default async function Home() {
           <ul className="app-cards mt-10">
             {apps.map((s) => (
               <li key={s.slug}>
-                <a href={adLink(s.url, "home-apps")} target="_blank" rel="noopener" style={{ "--ad": accentInk(s.accent) } as React.CSSProperties}>
+                <a href={s.url} target="_blank" rel="noopener" style={{ "--ad": accentInk(s.accent) } as React.CSSProperties}>
                   <span>
                     <b>{s.name}</b>
                     <small>{s.tagline}</small>

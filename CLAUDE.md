@@ -113,7 +113,7 @@ Full guide: `docs/releases.md`.
 
 - YouTube and Instagram per app: channels, done and planned activities, analysis, controls. Code: `src/lib/marketing/`, tables `private.marketing_*` (migration `0018`). Never commit activities, wording or keys.
 - The portal records and reads; it never posts. `heldBy()` (`rules.ts`) decides what may go out: check it before posting anything for an app. Approval counts only for the exact wording.
-- New members per source: totals from each app's `wonderapps_dashboard.new_members_by_source` view, never a person. Tag every link we place outside an app (`utm_source`, `utm_medium`, `utm_campaign` = the activity's id).
+- New members per source: totals from each app's `wonderapps_dashboard.new_members_by_source` view, never a person. Tag every link we place outside an app, except on wonderapps.biz, whose links stay clean and keep the referrer (the apps read it) (`utm_source`, `utm_medium`, `utm_campaign` = the activity's id).
 - Numbers are public counts, never people. Not known is a dash, never zero. Guide: `docs/dashboard/README.md`, Marketing.
 
 ## Careers (/careers): run by WonderJobs

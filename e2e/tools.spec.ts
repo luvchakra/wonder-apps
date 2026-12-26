@@ -382,9 +382,42 @@ test("the home page has every tool but the fixed sizes, and a card for each app"
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of listed) expect(xml).toContain(`${path}</loc>`);
   expect(await hosts(page.locator(".app-cards a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["creator", "ark", "home", "works", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  const lines = await page.locator(".ad-strip a").allInnerTexts();
+  expect(await hosts(page.locator(".feature-strip a"))).toEqual([...["creator", "ark", "home", "works", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  const lines = await page.locator(".feature-strip a").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
+});
+
+test("links to the apps are plain addresses that still say where the visitor came from", async ({ page }) => {
+  for (const path of ["/", "/tools/merge-pdf", "/portfolio", "/startups/wonderark"]) {
+    await page.goto(path);
+    const links = await page.locator("a[href^='http']").evaluateAll((all) =>
+      (all as HTMLAnchorElement[])
+        .filter((a) => /^(home|works|creator|ark|id)\.wonderapps\.biz$/.test(new URL(a.href).hostname))
+        .map((a) => ({ href: a.href, rel: a.rel })),
+    );
+    if (path !== "/portfolio") expect(links.length).toBeGreaterThan(0);
+    for (const { href, rel } of links) {
+      expect(new URL(href).search).toBe("");
+      expect(rel).toBe("noopener");
+    }
+  }
+});
+
+test("the categories are pills with a scroll bar on a phone, and our own adverts aren't named like outside ones", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const bar = page.locator(".ribbon-bar");
+  await expect(bar).toHaveAttribute("data-on");
+  const at = () => bar.evaluate((e) => parseFloat(getComputedStyle(e).getPropertyValue("--at")));
+  expect(await at()).toBe(0);
+  await page.locator(".ribbon ul").evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
+  await expect.poll(at).toBeGreaterThan(5);
+  // Names on the public ad-blocking lists: a visitor's blocker would hide our own links.
+  await expect(page.locator(".feature-strip").first()).toBeVisible();
+  for (const path of ["/", "/tools/merge-pdf"]) {
+    await page.goto(path);
+    await expect(page.locator(".ad-strip, .app-ad, .ad-cta, [aria-label^='Advert']")).toHaveCount(0);
+  }
 });
 
 test("the category ribbon jumps on the home page and leads back from a tool", async ({ page }) => {
@@ -429,7 +462,7 @@ test("each tool page has one ad, and none is for WonderID", async ({ page }) => 
   const listed = [...xml.matchAll(/<loc>([^<]+)/g)].map((m) => new URL(m[1]).pathname).filter((p) => p.startsWith("/tools/"));
   for (const path of listed) {
     await page.goto(path);
-    const [host, ...more] = await hosts(page.locator("aside.app-ad .app-ad-cta"));
+    const [host, ...more] = await hosts(page.locator("aside.app-poster .app-poster-cta"));
     expect(more, path).toEqual([]);
     seen.add(host);
   }

@@ -38,7 +38,7 @@ export function StartupHero({ s }: { s: Startup }) {
           <h1 className="display balance mt-4 text-[clamp(2.5rem,7vw,5.5rem)]">{s.hero.headline}</h1>
           <p className="lede mx-auto mt-7 max-w-2xl text-[clamp(1.0625rem,1.6vw,1.375rem)] text-fg-muted">{s.hero.sub}</p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-medium text-black transition-transform hover:-translate-y-0.5">
+            <a href={s.url} target="_blank" rel="noopener" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-medium text-black transition-transform hover:-translate-y-0.5">
               Open the live product <ExternalLink className="size-4" />
             </a>
             <a href="#deck" className="inline-flex h-12 items-center gap-2 rounded-full bg-white/10 px-6 font-medium text-white ring-1 ring-white/15 transition-colors hover:bg-white/15">
