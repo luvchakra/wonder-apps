@@ -59,7 +59,7 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
           <p className="font-medium">This tool needs JavaScript, because your files are processed in your browser.</p>
         </noscript>
 
-        {app ? <AppAd app={app} page={t.slug} className="app-ad-wide mt-12" /> : null}
+        {app ? <AppAd app={app} className="app-poster-wide mt-12" /> : null}
 
         <div className="mt-14 grid gap-12 md:grid-cols-5">
           <section className="md:col-span-2" aria-labelledby="how-title">

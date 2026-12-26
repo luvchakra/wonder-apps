@@ -4,12 +4,16 @@ import { site } from "@/content/site";
 import { isFixedSize, toolPath, tools } from "@/content/tools";
 import type { Startup } from "@/content/types";
 import { waysOfWise } from "@/content/ways-of-wise";
-import type { SiteCopy } from "@/lib/content/schema";
+import type { SiteCopy, SocialAccount } from "@/lib/content/schema";
 import { BackToMain } from "./BackToMain";
 import { EmailCTA } from "./EmailCTA";
 import { Logo, Wordmark } from "./Logo";
+import { SocialLinks } from "./SocialLinks";
 
-export function Footer({ products: startups, copy, progressAsOf }: { products: Pick<Startup, "slug" | "name">[]; copy: SiteCopy; progressAsOf: string }) {
+export function Footer({ products: startups, copy, progressAsOf, social }: { products: Pick<Startup, "slug" | "name">[]; copy: SiteCopy; progressAsOf: string; social: SocialAccount[] }) {
+  const channels = [...startups, waysOfWise, { slug: "wonderapps", name: site.name }]
+    .map((app) => ({ ...app, accounts: social.filter((a) => a.app === app.slug) }))
+    .filter((app) => app.accounts.length);
   return (
     <footer className="theme-dark border-t border-line bg-bg text-fg">
       <div className="container py-14 sm:py-20">
@@ -30,6 +34,17 @@ export function Footer({ products: startups, copy, progressAsOf }: { products: P
               </Link>
               <EmailCTA name={site.name} tone="ghostDark" />
             </div>
+            {channels.length ? (
+              <div className="mt-8">
+                <p className="eyebrow text-fg-subtle">Follow our apps</p>
+                {channels.map((app) => (
+                  <div key={app.slug} className="mt-3">
+                    <p className="text-sm">{app.name}</p>
+                    <SocialLinks name={app.name} accounts={app.accounts} />
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div>

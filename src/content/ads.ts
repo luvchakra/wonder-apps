@@ -88,16 +88,3 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
 ];
 /** The last thin advert, under the file box: no category fits it yet. */
 export const lastStrip: Strip = { app: "waysofwise", feature: "Paperwork done? Short animated stories for ages 2 to 16, with no ads." };
-
-/**
- * Adds tags so each app can see which page sent the visitor. They name the page, never the person.
- * The Ways of the Wise promises families no tracking, so its links carry none.
- */
-export function adLink(url: string, page: string) {
-  const link = new URL(url);
-  if (link.hostname === "waysofwise.com") return link.href;
-  link.searchParams.set("utm_source", "wonderapps");
-  link.searchParams.set("utm_medium", "ad");
-  link.searchParams.set("utm_campaign", page);
-  return link.href;
-}

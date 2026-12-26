@@ -322,7 +322,8 @@ Instagram, after checking the controls, and records it here.
   existing read-only role. Stored whole per app in `private.member_sources` (migration `0020`) by the four-hourly
   collection and Refresh. A missing view shows "doesn't record it yet"; a failed reading keeps the last list. A link's
   `utm_campaign` is the activity's id, which joins a member to a post. Tags: `utm_source`, `utm_medium`, `utm_campaign`,
-  lower case, never anything about a person.
+  lower case, never anything about a person. Links on wonderapps.biz carry no tags; the apps recognise them by the
+  referrer.
 - Keys are encrypted by the Connections vault. If `CONNECTIONS_KEY_SECRET` changes, enter them again.
 
 ## Newsletters

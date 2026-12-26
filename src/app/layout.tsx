@@ -8,7 +8,7 @@ import { SiteChrome } from "@/components/SiteChrome";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { Motion } from "@/components/Motion";
-import { getProgressAsOf, getSiteCopy, getStartups } from "@/lib/content/load";
+import { getProgressAsOf, getSiteCopy, getSocialAccounts, getStartups } from "@/lib/content/load";
 
 export async function generateMetadata(): Promise<Metadata> {
   const copy = await getSiteCopy();
@@ -39,7 +39,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [startups, copy, progressAsOf] = await Promise.all([getStartups(), getSiteCopy(), getProgressAsOf()]);
+  const [startups, copy, progressAsOf, social] = await Promise.all([getStartups(), getSiteCopy(), getProgressAsOf(), getSocialAccounts()]);
   const products = startups.map((s) => ({ slug: s.slug, name: s.name, category: s.category }));
   return (
     <html lang="en">
@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {children}
           </main>
           <SiteChrome>
-            <Footer products={products} copy={copy} progressAsOf={progressAsOf} />
+            <Footer products={products} copy={copy} progressAsOf={progressAsOf} social={social} />
           </SiteChrome>
         </Motion>
       </body>

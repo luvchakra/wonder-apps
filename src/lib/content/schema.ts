@@ -130,3 +130,9 @@ export type LegalDoc = z.infer<typeof LegalDocSchema>;
 export type LegalSection = LegalDoc["sections"][number];
 export type SiteCopy = z.infer<typeof SiteCopySchema>;
 export type TrackerMeta = z.infer<typeof TrackerMetaSchema>;
+
+/** One of our apps' social channels, as `social_accounts()` gives it out. */
+export const SocialAccountsSchema = z.array(
+  z.object({ app: z.string(), platform: z.enum(["youtube", "instagram"]), handle: z.string().min(1), url: z.url({ protocol: /^https$/ }) }),
+);
+export type SocialAccount = z.infer<typeof SocialAccountsSchema>[number];
