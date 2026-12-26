@@ -42,6 +42,12 @@ export function ticketsIn(text) {
   return { tickets: unique(found(text, one)), fixes: unique(lists.flatMap((l) => found(l, one))) };
 }
 
+/** The pull requests behind a list of commit titles, squashed or merged with a merge commit. */
+export const pullsIn = (titles) => unique([...titles.matchAll(/\(#(\d+)\)$|^Merge pull request #(\d+) from /gm)].map((m) => Number(m[1] ?? m[2])));
+
+/** Has hosting built this commit? Its status says so when it is done, or held until the release gate opens. */
+export const isBuilt = (statuses) => statuses.some((s) => s.context.startsWith("Vercel") && ((s.state === "success" && /completed/i.test(s.description ?? "")) || (s.state === "pending" && /waiting for checks/i.test(s.description ?? ""))));
+
 /** The steps under "Founder check:" in a pull request, up to the next blank line. They are shown on the change request; the release goes live without waiting. */
 export function founderCheck(body) {
   const m = /^[ \t>#*]*founder check:?\**[ \t]*:?[ \t]*(.*(?:\r?\n(?!\s*\r?\n)(?!\s*$).+)*)/im.exec(body);
@@ -255,7 +261,7 @@ const commands = {
       } catch {
         console.log("The version that is live isn't part of this one's history, so only the last commit is described.");
       }
-    const numbers = unique([...git("log", "--reverse", "--format=%s", `${base}..${sha}`).matchAll(/\(#(\d+)\)$/gm)].map((m) => Number(m[1]))).slice(-60);
+    const numbers = pullsIn(git("log", "--reverse", "--format=%s", `${base}..${sha}`)).slice(-60);
     const prs = [];
     for (const n of numbers) prs.push(await github(`pulls/${n}`));
     const { asked, ...facts } = about(prs);
@@ -298,9 +304,10 @@ const commands = {
       const [last] = await github(`deployments/${d.id}/statuses?per_page=1`);
       if (last?.environment_url) return start(last.environment_url);
     }
-    // A project can have GitHub deployments switched off. Its build then shows only as a status on the commit, without an address.
+    // A version that is held has no deployment on GitHub until its gate opens, and a project can have deployments
+    // switched off. The build then shows only as a status on the commit, without an address.
     const { statuses } = await github(`commits/${sha}/status`);
-    if (statuses.some((s) => s.context.startsWith("Vercel") && s.state === "success" && /completed/i.test(s.description ?? ""))) return start("");
+    if (isBuilt(statuses)) return start("");
     throw new Error("Its release didn't start, and the hosting service shows no build of it.");
   },
 
