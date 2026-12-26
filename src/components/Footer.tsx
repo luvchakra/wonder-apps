@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { site } from "@/content/site";
 import { toolPath, tools } from "@/content/tools";
 import type { Startup } from "@/content/types";
+import { waysOfWise } from "@/content/ways-of-wise";
 import type { SiteCopy } from "@/lib/content/schema";
 import { BackToMain } from "./BackToMain";
 import { EmailCTA } from "./EmailCTA";
@@ -54,6 +55,11 @@ export function Footer({ products: startups, copy, progressAsOf }: { products: P
                   </Link>
                 </li>
               ))}
+              <li>
+                <a href={waysOfWise.url} target="_blank" rel="noopener" className="text-fg-muted transition-colors hover:text-fg">
+                  {waysOfWise.name}
+                </a>
+              </li>
               <li>
                 <Link href="/portfolio" className="text-fg-muted transition-colors hover:text-fg">
                   Investor portfolio

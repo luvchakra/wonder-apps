@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { degrees, PDFDocument } from "@cantoo/pdf-lib";
-import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
 
 /**
@@ -283,11 +283,67 @@ test("a file chosen on the home page goes along to the tool the visitor picks", 
   await expect(page.getByText("lease.pdf: 3 pages")).toBeVisible();
 });
 
-test("each home page ad opens its own app, and WonderID has none", async ({ page }) => {
+const hosts = (links: Locator) => links.evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).hostname));
+
+test("the home page has every tool and a card for each app", async ({ page }) => {
   await page.goto("/");
-  const links = page.locator("aside.app-ad .app-ad-cta");
-  const hosts = await links.evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).hostname));
-  expect(hosts).toEqual(["works", "ark", "creator", "home"].map((h) => `${h}.wonderapps.biz`));
+  const tools = await page.locator(".tool-links a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  expect(new Set(tools).size).toBe(10);
+  const xml = await (await page.request.get("/sitemap.xml")).text();
+  for (const path of tools) expect(xml).toContain(`${path}</loc>`);
+  expect(await hosts(page.locator(".app-cards a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["works", "creator", "ark", "home"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+});
+
+test("the search box finds a tool from everyday words, and what is typed goes nowhere", async ({ page }) => {
+  await page.goto("/");
+  const names = page.locator(".tool-links b");
+  const box = page.getByRole("searchbox", { name: "Search the tools" });
+  await box.fill("join pdf");
+  await expect(names.first()).toHaveText("Merge PDF");
+  await box.fill("pdf to word");
+  await expect(page.getByText("No exact match. These are the closest:")).toBeVisible();
+  expect(await names.count()).toBeGreaterThan(0);
+  await box.fill("");
+  await expect(names).toHaveCount(10);
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+  await box.fill("reduce photo size");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/tools\/compress-image$/);
+  expect(asked.filter((u) => /reduce/.test(u))).toEqual([]);
+});
+
+test("each tool page has one ad, and none is for WonderID", async ({ page }) => {
+  const seen = new Set<string>();
+  await page.goto("/");
+  const tools = await page.locator(".tool-links a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!));
+  for (const path of tools) {
+    await page.goto(path);
+    const [host, ...more] = await hosts(page.locator("aside.app-ad .app-ad-cta"));
+    expect(more, path).toEqual([]);
+    seen.add(host);
+  }
+  expect([...seen].sort()).toEqual(["ark.wonderapps.biz", "creator.wonderapps.biz", "home.wonderapps.biz", "waysofwise.com", "works.wonderapps.biz"]);
+});
+
+test("nothing about a file is kept, as the page promises", async ({ context }) => {
+  const page = await open(context, "/tools/split-pdf");
+  await expect(page.getByText("Your files stay on your device.", { exact: true })).toBeVisible();
+  await give(page, await pdf("secret-lease.pdf", 2));
+  await expect(page.getByText("secret-lease.pdf: 2 pages")).toBeVisible();
+  await page.fill("[data-pages]", "2");
+  await saved(page, () => page.click("[data-go]"));
+  const kept = await page.evaluate(async () => ({
+    storage: JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    databases: (await indexedDB.databases()).length,
+    caches: (await caches.keys()).length,
+    cookies: document.cookie,
+  }));
+  expect(kept.storage).not.toContain("secret-lease");
+  expect(kept).toMatchObject({ databases: 0, caches: 0, cookies: "" });
+  await page.reload();
+  await expect(page.getByText("secret-lease.pdf")).toHaveCount(0);
 });
 
 test("links to sections of the old home page reach the archived one", async ({ page }) => {

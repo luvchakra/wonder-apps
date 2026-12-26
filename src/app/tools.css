@@ -383,11 +383,13 @@
 }
 
 /* The home page's counter */
+.counter {
+  margin-top: 2rem;
+}
 .counter .drop {
-  min-height: clamp(15rem, 34vw, 22rem);
+  min-height: 9rem;
 }
 .counter-choices {
-  min-height: clamp(15rem, 34vw, 22rem);
   padding: 1.25rem;
   background: var(--tool);
   color: var(--tool-ink);
@@ -429,22 +431,147 @@
   opacity: 0.8;
 }
 
-/* Links to tools */
-.tool-links {
-  border-top: 1px solid var(--line);
+/* The home page's tools and apps */
+.tool-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 44rem;
+  min-height: 3.5rem;
+  padding-inline: 1.1rem;
+  border: 2px solid var(--fg);
+  border-radius: 1rem;
+  background: var(--card);
 }
-.tool-links li {
-  border-bottom: 1px solid var(--line);
+.tool-search:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
-.tool-links a {
+.tool-search input {
+  flex: 1;
+  min-width: 0;
+  height: 3.25rem;
+  outline: none;
+  background: none;
+  font-size: 1.125rem;
+}
+.tool-search input::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+/* Drawings: the same three colours in both themes, since each sits on its own white tile. */
+.tool-art {
+  flex: none;
+  width: 5.25rem;
+  height: 3.5rem;
+  padding: 0.3rem;
+  border-radius: 0.8rem;
+  background: #f1f1f4;
+  fill: none;
+  stroke: #16181d;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.art-paper {
+  fill: #fff;
+}
+.art-on {
+  fill: #ffd33d;
+}
+.art-shade {
+  fill: #b9b9c1;
+}
+.art-ink {
+  fill: #16181d;
+  stroke: none;
+}
+.art-text {
+  fill: #16181d;
+  stroke: none;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ad-strip a {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 0.25rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.8rem;
+  color: #fff;
+  background: color-mix(in oklab, var(--ad) 72%, #000);
+  font-weight: 550;
+  line-height: 1.35;
+}
+.ad-strip a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ad-strip small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.counter + .ad-strip {
+  margin-top: 1rem;
+}
+.app-cards {
+  display: grid;
+  gap: 0.625rem;
+}
+.app-cards a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 100%;
+  padding: 0.9rem 1.1rem;
+  border-radius: 1rem;
+  background: var(--card);
+}
+.app-cards b {
+  display: block;
+  font-weight: 600;
+  color: var(--ad);
+}
+.app-cards small {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 0.95rem;
+}
+.app-cards a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (min-width: 640px) {
+  .app-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 1024px) {
+  .app-cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+}
+
+/* Links to tools */
+.tool-links li {
+  border-top: 1px solid var(--line);
+}
+.tool-links a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
   transition:
     background-color 0.2s,
     padding 0.2s;
+}
+.tool-links a > span {
+  flex: 1;
+  min-width: 0;
 }
 .tool-links b {
   display: block;
@@ -463,11 +590,30 @@
 .tool-links a:focus-visible {
   background: var(--tool);
   color: var(--tool-ink);
-  padding-inline: 1rem;
+  padding-inline: 0.75rem;
 }
 .tool-links a:hover small,
 .tool-links a:focus-visible small {
   color: inherit;
+}
+
+@media (max-width: 639px) {
+  .tool-links a {
+    gap: 0.85rem;
+  }
+  .tool-links a > svg:last-child {
+    display: none;
+  }
+  .tool-links b {
+    font-size: 1.0625rem;
+  }
+}
+@media (min-width: 768px) {
+  .tool-links-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3rem;
+  }
 }
 
 /* Ads for our own apps */
