@@ -6,8 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { MessageSquare } from "lucide-react";
 import { field, fieldStyle, soft, useSave } from "@/components/dashboard/plans/client";
 import { openBlockersOf } from "@/lib/plans/ticket-links";
-import { moveTo, STANDS, standOf, type Stand } from "@/lib/plans/ticket-summary";
-import { commentsOf, OWNER, PRIORITY, priorityOf, severityOf, sortTickets, ticketNumber, TYPE, type Ticket } from "@/lib/plans/tickets";
+import { isDepends, moveTo, STANDS, standOf, type Stand } from "@/lib/plans/ticket-summary";
+import { commentsOf, OWNER, PRIORITY, priorityOf, severityOf, sortTickets, statusText, ticketNumber, TYPE, type Ticket } from "@/lib/plans/tickets";
 import { day, Dot, options, select } from "./client";
 
 const COLUMNS = Object.keys(STANDS) as Stand[];
@@ -76,7 +76,7 @@ export function TicketBoard({ tickets, apps }: { tickets: Ticket[]; apps: { id: 
         {note}
       </div>
       <div className="-mx-4 flex snap-x snap-proximity scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:scroll-px-0 sm:px-0">
-        {COLUMNS.map((c) => {
+        {COLUMNS.filter((c) => !isDepends(c) || found.some((t) => where(t) === c)).map((c) => {
           const cards = sortTickets(found.filter((t) => where(t) === c), c === "done" ? "updated" : "priority");
           const shown = c === "done" && !allDone ? cards.slice(0, LATEST) : cards;
           return (
@@ -137,6 +137,7 @@ export function TicketBoard({ tickets, apps }: { tickets: Ticket[]; apps: { id: 
                         {OWNER[t.who]}
                         {t.due && c !== "done" ? ` · Due ${day(t.due)}` : null}
                       </p>
+                      {c === "parked" && isDepends(t.status) ? <p className="text-xs" style={{ color: "var(--d-ink-2)" }}>{statusText({ status: t.status })}</p> : null}
                       {by.length ? <p className="text-xs" style={{ color: "var(--d-ink-2)" }}>Blocked by {by.map((b) => ticketNumber(b.id)).join(", ")}</p> : null}
                       <label className="flex items-center gap-2 text-xs" style={soft}>
                         Move to

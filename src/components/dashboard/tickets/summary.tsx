@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card } from "@/components/dashboard/parts";
-import { STANDS, summarize, summaryText, type Stand } from "@/lib/plans/ticket-summary";
+import { STANDS, standsWith, summarize, summaryText } from "@/lib/plans/ticket-summary";
 import { ticketNumber, type Ticket } from "@/lib/plans/tickets";
 import { StatusOf } from "./client";
 
@@ -31,7 +31,7 @@ function Short({ title, hint, tickets, all }: { title: string; hint: string; tic
 /** Where all the tickets stand, from the tickets as they are now. */
 export function TicketSummary({ tickets, apps }: { tickets: Ticket[]; apps: { id: string; name: string }[] }) {
   const s = summarize(tickets, apps);
-  const stands = Object.keys(STANDS) as Stand[];
+  const stands = standsWith(s.total);
   return (
     <Card title="Where things stand">
       <p className="max-w-3xl text-[15px] leading-relaxed" style={{ color: "var(--d-ink-2)" }}>{summaryText(s)}</p>
