@@ -19,3 +19,4 @@ jobs:
         with:
           persist-credentials: false
       - run: node scripts/release.mjs dropped
+        continue-on-error: true

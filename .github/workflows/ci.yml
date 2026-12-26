@@ -159,7 +159,6 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
     permissions:
       contents: read
       id-token: write
@@ -169,13 +168,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: node scripts/release.mjs checks running
+        continue-on-error: true
 
   report:
     needs: [report-start, typecheck, unit, lint, audit, workflows, secrets]
     if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
     permissions:
       contents: read
       id-token: write
@@ -187,3 +186,4 @@ jobs:
       - env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/release.mjs checks done
+        continue-on-error: true
