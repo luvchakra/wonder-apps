@@ -7,7 +7,8 @@ Pull requests stay fast; the slow browser suite runs every night. Production dep
 |---|---|---|---|
 | Every pull request | `.github/workflows/ci.yml` | In parallel: **typecheck** · **lint** (changed files; the whole repo when `package.json`, the lockfile, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `postcss.config.mjs`, `playwright.config.ts`, `vercel.json` or `.github/` change) · **dependency audit** (blocks on high/critical in production dependencies; dev-only findings are reported) · **secret scan** (gitleaks, the commits in the change) · **workflow lint** (actionlint on `.github/workflows/`) | 1–2 min |
 | Push to `main` | `ci.yml` | The same jobs with the **whole** lint | 1–2 min |
-| Every new version of `main` | `.github/workflows/release.yml` | Unit tests and the full end-to-end suite, then the read-only checks in `smoke/` against the new version before it goes live and against the live site after ([releases.md](releases.md)) | ~10 min |
+| Every new version of `main` | `.github/workflows/release.yml` | Unit tests (and the full end-to-end suite, if the switch on `/dashboard/cicd` lets it stop a release), then the read-only checks in `smoke/` against the new version before it goes live and against the live site after ([releases.md](releases.md)) | ~10 min |
+| Every version that goes live | `.github/workflows/release-browser-tests.yml` | The full end-to-end suite, beside the release, when the switch is off (the default); a failure alerts the founder | ~5 min |
 | Nightly, 03:00 India time | `.github/workflows/e2e-nightly.yml` | Fresh production build of `main`, then the **full end-to-end suite** (Playwright, Chromium, desktop + phone) | ~3 min |
 | By hand | `e2e-nightly.yml` (Run workflow) | All specs, or the spec files you list | |
 

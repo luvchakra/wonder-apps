@@ -5,8 +5,11 @@
  *
  *   node scripts/release.mjs checks   <running|finished>   from a pull request; NEEDS is the jobs' results
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
- *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true
+ *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true,
+ *                                                      and BROWSER_TESTS=true when they may stop this release
  *   node scripts/release.mjs stage <stage> <outcome> [--suite "Name=report file"]… [--site URL] [--note text]
+ *   node scripts/release.mjs late <running|outcome> [--suite …]   browser tests beside the release; "running"
+ *                                                      writes RUN=false when this version doesn't need them
  *   node scripts/release.mjs gate                      may it go live? Opens the gate, or leaves it waiting
  *   node scripts/release.mjs await-live                waits until the live address shows this version
  *   node scripts/release.mjs abort                     the run died: say so instead of going quiet
@@ -174,6 +177,24 @@ function about(prs) {
   return { ...ticketsIn(all), check: checks.map((c) => c.text).join("\n").slice(0, 4000), asked: checks.map((c) => ({ key: `pr-${c.n}`, text: "It was marked for you to look at before it goes live." })) };
 }
 
+/** A stage's outcome and its test reports, from the command line. A report that is missing counts as a failure. */
+export function resultOf(outcome, flags) {
+  const suites = [];
+  const extra = {};
+  for (let i = 0; i < flags.length; i += 2) {
+    const v = flags[i + 1];
+    if (flags[i] === "--suite") {
+      const [name, file] = [v.slice(0, v.indexOf("=")), v.slice(v.indexOf("=") + 1)];
+      if (existsSync(file)) suites.push(readSuite(name, readFileSync(file, "utf8")));
+      else if (outcome !== "running") suites.push({ name, passed: 0, failed: 1, problems: [{ title: `${name} left no report`, error: "The tests stopped before they could write their results." }] });
+    } else if (flags[i] === "--site" && v) extra.site = v;
+    else if (flags[i] === "--note" && v) extra.note = v;
+  }
+  const broken = suites.some((s) => s.failed);
+  const status = outcome === "running" ? "running" : outcome === "success" && !broken ? "passed" : "failed";
+  return { status, suites, ...extra };
+}
+
 /* ------------------------------------------------------------ the commands */
 
 const commands = {
@@ -215,32 +236,30 @@ const commands = {
     });
     output("CHANGE_ID", r.id);
     output("SKIP", !!r.skip);
+    output("BROWSER_TESTS", r.browserTests ?? true); // a portal that doesn't know the switch yet: they hold it, as before
     if (r.skip) await gate(sha, "success", `Tested before, as CHG-${r.id}`);
     else await gate(sha, "pending", `CHG-${r.id}: testing`);
   },
 
   async stage(stage, outcome, ...flags) {
-    const suites = [];
-    const extra = {};
-    for (let i = 0; i < flags.length; i += 2) {
-      const v = flags[i + 1];
-      if (flags[i] === "--suite") {
-        const [name, file] = [v.slice(0, v.indexOf("=")), v.slice(v.indexOf("=") + 1)];
-        if (existsSync(file)) suites.push(readSuite(name, readFileSync(file, "utf8")));
-        else if (outcome !== "running") suites.push({ name, passed: 0, failed: 1, problems: [{ title: `${name} left no report`, error: "The tests stopped before they could write their results." }] });
-      } else if (flags[i] === "--site" && v) extra.site = v;
-      else if (flags[i] === "--note" && v) extra.note = v;
-    }
-    const broken = suites.some((s) => s.failed);
-    const status = outcome === "running" ? "running" : outcome === "success" && !broken ? "passed" : "failed";
-    const r = await portal({ action: "stage", id: Number(env.CHANGE_ID), stage, status, suites, run: run(), ...extra });
-    console.log(`CHG-${env.CHANGE_ID}: ${stage} ${status}`);
-    if (status === "failed") {
+    const result = resultOf(outcome, flags);
+    const r = await portal({ action: "stage", id: Number(env.CHANGE_ID), stage, ...result, run: run() });
+    console.log(`CHG-${env.CHANGE_ID}: ${stage} ${result.status}`);
+    if (result.status === "failed") {
       await gate(env.RELEASE_SHA, "failure", `CHG-${env.CHANGE_ID}: stopped`);
       process.exitCode = 1;
       output("REPORTED", true);
     }
-    if (stage === "golive" && status === "passed" && r.release) output("RELEASE", `v${r.release}`);
+    if (stage === "golive" && result.status === "passed" && r.release) output("RELEASE", `v${r.release}`);
+  },
+
+  /** Browser tests that may not stop a release. They report by version, because they run on their own. */
+  async late(outcome, ...flags) {
+    const result = resultOf(outcome, flags);
+    const r = await portal({ action: "late", sha: env.RELEASE_SHA, ...result, run: run() });
+    if (outcome === "running") return output("RUN", !!r.run);
+    console.log(`Browser tests ${result.status}`);
+    if (result.status === "failed") process.exitCode = 1;
   },
 
   async gate() {

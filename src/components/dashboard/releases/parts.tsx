@@ -3,8 +3,8 @@ import Link from "next/link";
 import { Card } from "@/components/dashboard/parts";
 import { ticketNumber } from "@/lib/plans/tickets";
 import { APPS, changeNumber, resultText, rollbackTargets, serving, STATES, undoneBy, versionName, type AppId, type ChangeRow } from "@/lib/releases/model";
-import type { ReleasesState } from "@/lib/releases/store";
-import { KeyForm, RollBack } from "./client";
+import type { ReleasesState, Setting } from "@/lib/releases/store";
+import { BrowserTests, KeyForm, RollBack } from "./client";
 import { ChangeLink } from "./Flow";
 import { zoned } from "./time";
 
@@ -53,6 +53,21 @@ export function ChangeTable({ changes, timeZone, showApp = false }: { changes: C
       ))}
     </ul>
   );
+}
+
+/** The app's switch, with who changed it and when. `settings` is null when it couldn't be read. */
+export function BrowserTestsPanel({ app, settings, timeZone }: { app: AppId; settings: Setting[] | null; timeZone: string }) {
+  if (!settings) return <p className="text-sm" style={{ color: "var(--d-ink-3)" }}>This switch couldn&apos;t be read. Releases follow its last known position. Reload in a minute.</p>;
+  const mine = settings.filter((s) => s.app === app);
+  const lines = mine.map((s) => `Switched ${s.browser_tests ? "on" : "off"} by ${s.changed_by}, ${zoned(s.changed_at, timeZone)}`);
+  return <BrowserTests app={app} on={mine[0]?.browser_tests ?? false} changed={lines[0] ?? "Off from the start. Never changed."} history={lines} />;
+}
+
+/** What browser tests that ran beside a release said. */
+export function LateResult({ c }: { c: ChangeRow }) {
+  if (!c.late) return null;
+  const word = { running: "running now", passed: "passed", failed: "failed", waiting: "waiting" }[c.late.status];
+  return <p className="mt-4 text-sm" style={{ color: "var(--d-ink-2)" }}>Browser tests beside the release: {word}{c.late.suites?.length ? ` (${resultText(c.late.suites)})` : ""}. {c.late.status === "failed" ? <ChangeLink id={c.id}> has the details.</ChangeLink> : null}</p>;
 }
 
 /** The rollback control for one app, or how to set it up. Nothing until the app has two versions to choose between. */

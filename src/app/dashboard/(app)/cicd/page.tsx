@@ -3,7 +3,7 @@ import { Hand } from "lucide-react";
 import { Card, Empty } from "@/components/dashboard/parts";
 import { KeepFresh } from "@/components/dashboard/releases/client";
 import { ChangeLink, Flow } from "@/components/dashboard/releases/Flow";
-import { ChangeTable, RollbackPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
+import { BrowserTestsPanel, ChangeTable, LateResult, RollbackPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
@@ -13,7 +13,7 @@ import { sortTickets, ticketNumber } from "@/lib/plans/tickets";
 import { alertWords } from "@/lib/releases/alert-email";
 import { keyStates } from "@/lib/releases/hosting";
 import { APPS, appView, broke, changePath, isMoving, isStale, needAnswer, problems, STAGE, STATES, versionName, type AppId, type ChangeRow } from "@/lib/releases/model";
-import { readReleasesOnce } from "@/lib/releases/store";
+import { readReleasesOnce, readSettings } from "@/lib/releases/store";
 import { zonedDate } from "@/lib/dashboard/window";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +43,7 @@ function Active({ c, timeZone, now }: { c: ChangeRow; timeZone: string; now: Dat
         <p style={ink2}>{STATES[c.state]} · <Tickets ids={c.tickets} /></p>
       </div>
       <Flow change={c} timeZone={timeZone} />
+      <LateResult c={c} />
       {isStale(c, now) ? <p className="mt-4 text-sm" style={ink2}>Nothing has been heard about this change since {zoned(c.updatedAt, timeZone)}.</p> : null}
       {asks ? (
         <div className="mt-5 rounded-2xl px-4 py-3.5 text-sm" style={{ background: "var(--d-card-2)", color: "var(--d-ink-2)" }}>
@@ -63,14 +64,14 @@ export default async function CicdPage() {
   const timeZone = dashboardConfig.timeZone();
   const now = new Date();
   const today = zonedDate(now, timeZone);
-  const [read, { plans }, keys] = await Promise.all([readReleasesOnce(), readPlansOnce(), keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>)]);
+  const [read, { plans }, keys, settings] = await Promise.all([readReleasesOnce(), readPlansOnce(), keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>), readSettings().catch(() => null)]);
   const all = read.changes;
   const waiting = needAnswer(all);
   const month = today.slice(0, 7);
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <KeepFresh on={all.some(isMoving) || all.some((c) => c.state === "proposed" && c.stages.checks?.status === "running")} />
+      <KeepFresh on={all.some((c) => isMoving(c) || c.late?.status === "running") || all.some((c) => c.state === "proposed" && c.stages.checks?.status === "running")} />
       <header className="dash-rise">
         <p className="dash-eyebrow">Releases</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">CI/CD.</h1>
@@ -116,8 +117,14 @@ export default async function CicdPage() {
                   <div>
                     <p className="mb-4 text-sm" style={ink2}>Nothing on its way. The last change to go live: <ChangeLink id={v.live.id}> {v.live.title}</ChangeLink></p>
                     <Flow change={v.live} timeZone={timeZone} />
+                    <LateResult c={v.live} />
                   </div>
                 ) : <Empty>Nothing on its way.</Empty>}
+
+                <section className="border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
+                  <h3 className="mb-1 text-sm font-semibold" style={{ color: "#fff" }}>Browser tests</h3>
+                  <BrowserTestsPanel app={app} settings={settings} timeZone={timeZone} />
+                </section>
 
                 {v.connected ? (
                   <section className="border-t pt-4" style={{ borderColor: "var(--d-line)" }}>

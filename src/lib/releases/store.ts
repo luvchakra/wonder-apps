@@ -39,6 +39,11 @@ export const readKeys = async (): Promise<StoredKey[]> => (writeKey() ? restRpc<
 export const saveKey = (app: AppId, k: { sealed: string; last4: string; project: string; team: string | null }, actor: string) =>
   restRpc<null>("release_key_set", { write_key: writeKey(), p_app: app, p_sealed: k.sealed, p_last4: k.last4, p_project: k.project, p_team: k.team, p_actor: actor });
 
+export type Setting = { app: string; browser_tests: boolean; changed_at: string; changed_by: string };
+/** Whether browser tests may stop each app's releases: every change of the switch, newest first. Throws when it can't be read. */
+export const readSettings = async (): Promise<Setting[]> => (writeKey() ? restRpc<Setting[]>("release_settings", { write_key: writeKey() }) : []);
+export const saveSetting = (app: AppId, on: boolean, actor: string) => restRpc<null>("release_setting_set", { write_key: writeKey(), p_app: app, p_browser_tests: on, p_actor: actor });
+
 /** One change request, however old. Null when there is none with that number; throws when the database doesn't answer. */
 export async function readChange(id: number): Promise<ChangeRow | null> {
   if (!writeKey()) return null;

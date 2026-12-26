@@ -1,0 +1,46 @@
+-- Whether an app's browser tests can stop its releases (founder's request, 2026-12-26). Off until switched on.
+--
+-- Every change of the switch is a new row and none is ever edited, so the newest row per app is the
+-- setting and the rest is its history. Read and written only by the server with the write key.
+create table private.release_settings (
+  id bigint generated always as identity primary key,
+  app text not null check (app ~ '^[a-z]{1,30}$'),
+  browser_tests boolean not null,
+  changed_at timestamptz not null default now(),
+  changed_by text not null check (length(changed_by) between 1 and 200)
+);
+create index release_settings_app on private.release_settings (app, id desc);
+alter table private.release_settings enable row level security;
+revoke all on private.release_settings from public, anon, authenticated;
+
+-- The latest ten changes of each app, newest first.
+create function public.release_settings(write_key text)
+returns table (app text, browser_tests boolean, changed_at timestamptz, changed_by text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.dashboard_key_ok(write_key) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return query
+    select s.app, s.browser_tests, s.changed_at, s.changed_by
+      from (select x.*, row_number() over (partition by x.app order by x.id desc) as n from private.release_settings x) s
+     where s.n <= 10
+     order by s.id desc;
+end;
+$$;
+
+create function public.release_setting_set(write_key text, p_app text, p_browser_tests boolean, p_actor text)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.dashboard_key_ok(write_key) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  insert into private.release_settings (app, browser_tests, changed_by) values (p_app, p_browser_tests, p_actor);
+end;
+$$;
+
+revoke all on function public.release_settings(text) from public;
+revoke all on function public.release_setting_set(text, text, boolean, text) from public;
+grant execute on function public.release_settings(text) to anon, authenticated;
+grant execute on function public.release_setting_set(text, text, boolean, text) to anon, authenticated;

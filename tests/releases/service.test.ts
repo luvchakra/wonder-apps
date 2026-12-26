@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { alertWords, buildAlert } from "../../src/lib/releases/alert-email";
-import { againReasons, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
+import { againReasons, lateFailed, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
 import { handleReport } from "../../src/lib/releases/service";
 import { readReleases } from "../../src/lib/releases/store";
 
@@ -10,6 +10,7 @@ type Rel = { id: number; app: string; data: Change; version: number; created_at:
 type Ticket = { collection: string; id: string; data: Record<string, unknown>; version: number; updated_at: string; updated_by: string };
 let releases: Rel[] = [];
 let tickets: Ticket[] = [];
+let settings: { app: string; browser_tests: boolean }[] | null = [];
 
 const at = "2026-12-26T00:00:00Z";
 const rpc: Record<string, (b: Record<string, never>) => unknown> = {
@@ -21,6 +22,10 @@ const rpc: Record<string, (b: Record<string, never>) => unknown> = {
     if (!r) return null;
     Object.assign(r, { data: b.p_data, version: r.version + 1, updated_at: new Date().toISOString() });
     return r.id;
+  },
+  release_settings: () => {
+    if (!settings) throw new Error("no answer");
+    return settings;
   },
   plan_records_all: () => tickets,
   plan_record_save: (b) => {
@@ -37,13 +42,14 @@ beforeEach(() => {
   process.env.TICKET_EMAIL_TO = "";
   process.env.DASHBOARD_ALLOWED_EMAILS = "";
   releases = [];
+  settings = [];
   tickets = ["home-1", "home-2", "works-1"].map((id) => ({ collection: "issues", id, data: { title: "T", app: id.split("-")[0], who: "claude", status: "doing", next: "Fix it" }, version: 1, updated_at: at, updated_by: "x" }));
 });
 
 const sha = (c: string) => c.repeat(40);
 const send = async (r: object) => {
   const { status, body } = await handleReport("home", report.parse(r) as Report);
-  return { status, ...(body as { id: number; go: boolean; skip: boolean; approved: unknown[]; sha: string; release: number }) };
+  return { status, ...(body as { id: number; go: boolean; skip: boolean; run: boolean; browserTests: boolean; approved: unknown[]; sha: string; release: number }) };
 };
 const passed = { status: "passed", suites: [{ name: "Tests", passed: 9, failed: 0 }] };
 const open = (over: object = {}) => send({ action: "open", title: "A change", sha: sha("a"), prs: [{ n: 1, title: "A change" }], tickets: ["home-1", "home-2"], fixes: ["home-1"], ...over });
@@ -174,4 +180,55 @@ test("an approved version built again keeps its answer and goes live once its te
   const again = await open({ reasons });
   assert.deepEqual([again.id, again.skip], [id, false]);
   assert.equal((await tested(id)).go, true);
+});
+
+const late = (status: string, over: object = {}) => send({ action: "late", sha: sha("a"), status, ...over });
+const broken = { suites: [{ name: "Browser tests", passed: 8, failed: 1, problems: [{ title: "Sign in" }] }] };
+
+test("browser tests can't stop a release until they are switched on; the setting is fixed when the release starts", async () => {
+  assert.equal((await open()).browserTests, false);
+  settings = [{ app: "works", browser_tests: true }, { app: "home", browser_tests: true }, { app: "home", browser_tests: false }];
+  assert.equal((await row(1)).browserTests, false);
+  assert.equal((await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] })).browserTests, true, "the newest answer for this app counts");
+  settings = null;
+  assert.equal((await open({ sha: sha("c"), prs: [{ n: 3, title: "C" }] })).browserTests, true, "unreadable: the last known one");
+});
+
+test("late browser tests are recorded without moving the release; a failure alerts and stays until a newer version is live", async () => {
+  const { id } = await open();
+  await tested(id);
+  await live(id);
+  assert.equal((await late("running")).run, true);
+  assert.equal((await late("failed", broken)).status, 200);
+  const c = await row(id);
+  assert.deepEqual([c.state, c.release, c.stages.live?.status, c.late?.status, lateFailed(c)], ["live", 1, "passed", "failed", true]);
+  assert.equal(ticket("home-1").status, "done");
+  assert.ok(ticket("home-1").activity!.some((a) => a.text.includes("browser tests of CHG-1 failed")));
+  const mail = buildAlert(c, "late", "https://x.test");
+  assert.match(mail.subject, /CHG-1: browser tests failed \(HOME-1/);
+  assert.match(mail.text, /Sign in/);
+  assert.match(mail.text, /Open it to roll back/);
+  const two = await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] });
+  await tested(two.id);
+  await live(two.id);
+  assert.equal(lateFailed(await row(id)), false);
+});
+
+test("late browser tests aren't run for a version whose release waited for them, or that already passed", async () => {
+  assert.equal((await late("running")).run, false, "unknown version");
+  await open();
+  await late("running");
+  await late("passed", passed);
+  assert.equal((await late("running")).run, false);
+  settings = [{ app: "home", browser_tests: true }];
+  await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] });
+  assert.equal((await send({ action: "late", sha: sha("b"), status: "running" })).run, false);
+});
+
+test("late browser tests that go quiet count as failed", async () => {
+  const { id } = await open();
+  await late("running");
+  Object.assign(releases[0].data.late!, { at });
+  await handleReport("home", { action: "next" }, new Date(Date.parse(at) + 100 * 60_000));
+  assert.deepEqual([(await row(id)).late?.status, (await row(id)).late?.note], ["failed", "The browser tests stopped without a result."]);
 });

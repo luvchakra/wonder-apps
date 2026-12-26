@@ -1,8 +1,8 @@
 import { ticketNumber } from "@/lib/plans/tickets";
 import { APPS, broke, changeNumber, changePath, resultText, STAGE, type ChangeRow } from "./model";
 
-/** The email sent when a change needs the founder's answer, or the pipeline stopped. Nothing else is emailed. */
-export type AlertKind = "held" | "stopped" | "live";
+/** The email sent when a change needs the founder's answer, the pipeline stopped, or browser tests beside a release failed. Nothing else is emailed. */
+export type AlertKind = "held" | "stopped" | "live" | "late";
 export type AlertEmail = { subject: string; html: string; text: string };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
@@ -13,12 +13,18 @@ export function alertKind(c: ChangeRow): AlertKind | null {
   return broke(c) === "live" ? "live" : "stopped";
 }
 
+/** Browser tests that ran beside the release failed. They didn't stop it, so visitors may have the fault. */
+export function lateWords(c: ChangeRow): { what: string; steps: string[] } {
+  if (c.state !== "live") return { what: "Its browser tests failed. They don't stop a release for this app, so it can still go live.", steps: ["Read what failed below.", c.state === "held" ? "If it matters, reject the change request, which is waiting for your answer." : "If it is broken once it is live, open the change request and press Roll back.", "Say “chase” in the project chat to have it fixed first."] };
+  return { what: "It is live, and its browser tests failed. They don't stop a release for this app. Visitors may see a problem.", steps: ["Read what failed below, and try that part of the live site.", "If it is broken, open the change request and press Roll back. It takes a few seconds.", "Say “chase” in the project chat to have it fixed first."] };
+}
+
 /** What happened and what to do, in the same words on the page and in the email. */
 export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
   const stage = broke(c);
   if (c.state === "held") {
     const steps = c.check.split("\n").map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
-    return { what: "Every test passed. It is waiting because it needs your eye before it goes live.", steps: [...(steps.length ? steps : ["Read the reasons below, and open the new version to look at it."]), "Press Approve or Reject on the change request."] };
+    return { what: "Its tests passed. It is waiting because it needs your eye before it goes live.", steps: [...(steps.length ? steps : ["Read the reasons below, and open the new version to look at it."]), "Press Approve or Reject on the change request."] };
   }
   if (stage === "live")
     return {
@@ -32,16 +38,17 @@ export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
 export function buildAlert(c: ChangeRow, kind: AlertKind, origin: string): AlertEmail {
   const app = APPS[c.app];
   const n = changeNumber(c.id);
-  const { what, steps } = alertWords(c);
-  const heading = { held: `${n} needs your answer`, stopped: `${n} stopped`, live: `${n}: the live site may have a problem` }[kind];
+  const { what, steps } = kind === "late" ? lateWords(c) : alertWords(c);
+  const heading = { held: `${n} needs your answer`, stopped: `${n} stopped`, live: `${n}: the live site may have a problem`, late: `${n}: browser tests failed` }[kind];
   const stage = broke(c);
-  const failed = stage ? c.stages[stage] : undefined;
+  const failed = kind === "late" ? c.late : stage ? c.stages[stage] : undefined;
   const failures = (failed?.suites ?? []).flatMap((s) => s.problems.map((p) => p.title)).slice(0, 8);
   const page = `${origin}${changePath(c.id)}`;
   const tickets = c.tickets.map((t) => ({ label: ticketNumber(t), url: `${origin}/dashboard/tickets/${ticketNumber(t)}` }));
   const links = [
     ...(kind === "held" && c.candidate ? [{ label: "Open the new version", url: c.candidate }] : []),
     ...(c.liveUrl ? [{ label: "Open the live site", url: c.liveUrl }] : []),
+    ...(kind === "late" && c.late?.run ? [{ label: "Full test run", url: c.late.run }] : []),
     ...(kind === "live" && c.rollback ? [{ label: "Earlier versions", url: c.rollback }] : []),
   ];
   const results = (["checks", "test", "candidate"] as const).flatMap((s) => (c.stages[s]?.suites?.length ? [`${STAGE[s].label}: ${resultText(c.stages[s].suites)}`] : []));
@@ -52,7 +59,7 @@ export function buildAlert(c: ChangeRow, kind: AlertKind, origin: string): Alert
     ["Test results", results],
   ];
   const shown = lists.filter(([, l]) => l.length);
-  const button = kind === "held" ? "Read it and answer" : kind === "live" && c.kind === "change" ? "Open it to roll back" : "Open the change request";
+  const button = kind === "held" ? "Read it and answer" : (kind === "live" || (kind === "late" && c.state === "live")) && c.kind === "change" ? "Open it to roll back" : "Open the change request";
   return {
     subject: `${app}: ${heading}${tickets.length ? ` (${tickets.slice(0, 3).map((t) => t.label).join(", ")})` : ""}`,
     text: [

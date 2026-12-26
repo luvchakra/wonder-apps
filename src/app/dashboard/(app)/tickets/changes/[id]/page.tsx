@@ -6,8 +6,8 @@ import { RollbackPanel, Tickets } from "@/components/dashboard/releases/parts";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
-import { alertWords } from "@/lib/releases/alert-email";
-import { APPS, changeNumber, isMoving, resultText, STAGE, STAGES, serving, STATES, versionName, type ChangeRow } from "@/lib/releases/model";
+import { alertWords, lateWords } from "@/lib/releases/alert-email";
+import { APPS, changeNumber, isMoving, lateFailed, resultText, STAGE, STAGES, serving, STATES, versionName, type ChangeRow, type Stage } from "@/lib/releases/model";
 import { keyStates } from "@/lib/releases/hosting";
 import { readChange, readReleasesOnce } from "@/lib/releases/store";
 
@@ -16,6 +16,17 @@ export const dynamic = "force-dynamic";
 const ink2 = { color: "var(--d-ink-2)" };
 const ink3 = { color: "var(--d-ink-3)" };
 const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" style={{ color: "#fff" }}>{children}</a>;
+
+function LateTodo({ c }: { c: ChangeRow }) {
+  const { what, steps } = lateWords(c);
+  return (
+    <Card title="Browser tests failed">
+      <p className="text-sm" style={ink2}>{what}</p>
+      <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm" style={ink2}>{steps.map((s) => <li key={s}>{s}</li>)}</ol>
+      {c.liveUrl ? <p className="mt-4 text-sm"><Out href={c.liveUrl}>Open the live site</Out></p> : null}
+    </Card>
+  );
+}
 
 function Todo({ c }: { c: ChangeRow }) {
   const { what, steps } = alertWords(c);
@@ -37,13 +48,15 @@ function Todo({ c }: { c: ChangeRow }) {
 }
 
 function Evidence({ c, timeZone }: { c: ChangeRow; timeZone: string }) {
+  const all: [string, Stage | undefined][] = [...STAGES.map((id): [string, Stage | undefined] => [STAGE[id].label, c.stages[id]]), ["Browser tests, beside the release", c.late]];
   return (
     <ul>
-      {STAGES.filter((s) => c.stages[s]).map((id) => {
-        const s = c.stages[id]!;
+      {all.map(([label, s]) => {
+        if (!s) return null;
         return (
-          <li key={id} className="border-t py-3.5 text-sm first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)", ...ink2 }}>
-            <p><span className="font-semibold" style={{ color: "#fff" }}>{STAGE[id].label}</span> <span style={ink3}>{zoned(s.ended ?? s.at, timeZone)}</span></p>
+          <li key={label} className="border-t py-3.5 text-sm first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)", ...ink2 }}>
+            <p><span className="font-semibold" style={{ color: "#fff" }}>{label}</span> <span style={ink3}>{zoned(s.ended ?? s.at, timeZone)}</span></p>
+            {s === c.late && s.status === "running" ? <p className="mt-1">Running now.</p> : null}
             {s.note ? <p className="mt-1">{s.note}</p> : null}
             {s.suites?.map((x) => (
               <div key={x.name} className="mt-1">
@@ -90,13 +103,14 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
     ["Closes when live", c.fixes.length ? <Tickets key="f" ids={c.fixes} /> : "No ticket"],
     ["Opened", zoned(c.createdAt, timeZone)],
     ["Went live", c.liveAt ? zoned(c.liveAt, timeZone) : "Not yet"],
-    ["Approval", c.decision ? `${c.decision.answer === "approved" ? "Approved" : "Rejected"} by ${c.decision.by}, ${zoned(c.decision.at, timeZone)}` : c.state === "live" ? "Automatic: every test passed" : c.state === "held" ? "Waiting for you" : "Automatic if every test passes"],
+    ["Approval", c.decision ? `${c.decision.answer === "approved" ? "Approved" : "Rejected"} by ${c.decision.by}, ${zoned(c.decision.at, timeZone)}` : c.state === "live" ? "Automatic: its tests passed" : c.state === "held" ? "Waiting for you" : "Automatic if its tests pass"],
+    ...(c.browserTests === undefined ? [] : [["Browser tests", c.browserTests ? "Could stop this release" : "Run beside it, can't stop it"] as [string, React.ReactNode]]),
     ["Version", <span key="v">{versionName(c) || "Numbered when it goes live"} <span className="font-mono text-xs" style={ink3}>{c.sha.slice(0, 12)}</span></span>],
     ...(c.kind === "change" ? [["Stored data", DATA[c.data]] as [string, React.ReactNode]] : []),
   ];
   return (
     <div className="grid grid-cols-1 gap-6">
-      <KeepFresh on={isMoving(c) || c.stages.checks?.status === "running"} />
+      <KeepFresh on={isMoving(c) || c.stages.checks?.status === "running" || c.late?.status === "running"} />
       <header className="dash-rise">
         <p className="dash-eyebrow">Change request</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{changeNumber(c.id)}</h1>
@@ -107,6 +121,7 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
         <div className="grid grid-cols-1 gap-6">
           {c.state === "held" || c.state === "failed" ? <Todo c={c} /> : null}
+          {lateFailed(c) ? <LateTodo c={c} /> : null}
           {onSite ? <Card title="Rollback" hint="If something is wrong on the live site, put an earlier version back."><RollbackPanel app={c.app} changes={changes} last4={keys[c.app]?.last4} timeZone={timeZone} /></Card> : null}
           <Card title="Test evidence"><Evidence c={c} timeZone={timeZone} /></Card>
         </div>

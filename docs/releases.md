@@ -8,12 +8,26 @@ requests. Both are private.
 | Stage | Id | What happens | Where |
 |---|---|---|---|
 | Checks | `checks` | Unit tests, types, lint, dependency audit and secret scan, first on Claude's machine (`npm run check`), then on the pull request | `ci.yml` |
-| Test site | `test` | Unit tests and the full browser suite on a fresh build. An app with a test site uses it; this site has none, so it uses a temporary copy with its own database | `release.yml` |
+| Test site | `test` | Unit tests on a fresh build, and the full browser suite when it may stop a release (below). An app with a test site uses it; this site has none, so it uses a temporary copy with its own database | `release.yml` |
 | Final check | `candidate` | Vercel has built the exact version that will go live but keeps it off `wonderapps.biz`. The read-only checks in `smoke/` run against it | `release.yml` |
 | Go live | `golive` | The commit status "Release gate" turns green and Vercel switches the live address. The version gets the next number (`v12`) | `release.yml` |
 | Live check | `live` | The same checks against `wonderapps.biz`. Then the tickets are closed | `release.yml` |
 
 A failure at any stage stops the change. Before stage 4 the live site is untouched.
+
+## Browser tests: a switch per app
+
+`/dashboard/cicd` → the app → "Browser tests can stop a release". Off for every app until the founder
+switches it on; every change of it is kept with who and when (`private.release_settings`, migration `0017`).
+
+- **Off:** `release-browser-tests.yml` runs the suite once the version is live. The result is added to its
+  change request. A failure changes nothing on the live site: the founder gets an email and an alert,
+  with the Roll back button, until a newer version is live.
+- **On:** they are part of the test stage, and a failure stops the release.
+- Always, whatever the switch says: unit tests, the pull request's checks, the final check and the live check.
+- `release.mjs open` asks for the switch and writes `BROWSER_TESTS`. The answer is kept on the change
+  request, so switching it takes effect from the next release. If the database can't answer, the last
+  release's answer is used. If the portal can't be reached at all, nothing is released.
 
 ## What a pull request says
 
@@ -82,10 +96,15 @@ needs it, so both the old and the new version work with the database at every mo
 ## Adding an app
 
 1. Copy `scripts/release.mjs` and the three `release*.yml` workflows; set `LIVE_URL`, and make the
-   `test` stage deploy to and test the app's own test site. Add the `report-start` and `report` jobs to its pull-request workflow.
+   `test` stage deploy to and test the app's own test site. Copy `release-browser-tests.yml` too. Add the `report-start` and `report` jobs to its pull-request workflow.
 2. Add `/api/version`, answering `{ "version": <first 12 characters of the commit> }`, and read-only
    checks like `smoke/` that are safe on the live site.
-3. If the test site is behind the hosting login, make an automation bypass secret for it and send it as
-   the `x-vercel-protection-bypass` header from the tests. The login stays on for everyone else.
-4. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
-5. For one-click rollback, add a hosting key limited to that project on the CI/CD page.
+3. If the test site or new versions are behind the hosting login, add a Trusted Sources rule to the app's
+   Vercel project (`PATCH /v1/projects/<id>/trusted-sources`; it replaces the lists, so keep what is
+   there) for GitHub's issuer, limited to that repository and `main`, for `production` (the final check) and the
+   environment the test site runs in. The tests send GitHub's identity token as
+   `x-vercel-trusted-oidc-idp-token`, to that address only. No key is stored and the login stays on for everyone else.
+4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
+   as the team's default. If it is, GitHub never hears about a new version and nothing starts.
+5. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
+6. For one-click rollback, add a hosting key limited to that project on the CI/CD page.

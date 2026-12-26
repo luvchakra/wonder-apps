@@ -20,7 +20,7 @@ export const STAGES = ["checks", "test", "candidate", "golive", "live"] as const
 export type StageId = (typeof STAGES)[number];
 export const STAGE: Record<StageId, { label: string; what: string }> = {
   checks: { label: "Checks", what: "Unit tests, code checks and security checks, before the change is accepted." },
-  test: { label: "Test site", what: "Every browser test, with test data only." },
+  test: { label: "Test site", what: "The app’s own tests, with test data only. Browser tests are part of it only where they may stop a release." },
   candidate: { label: "Final check", what: "The exact version that will go live, tested before visitors can reach it." },
   golive: { label: "Go live", what: "Moves to the live address by itself, or waits for your answer when there is doubt." },
   live: { label: "Live check", what: "The live site is tested and the tickets are closed." },
@@ -81,6 +81,10 @@ export const change = z.object({
   /** Where to put the version before this one back. */
   rollback: link.optional(),
   stages: z.partialRecord(z.enum(STAGES), stage),
+  /** Whether browser tests could stop this release, as the app's switch stood when it started. Not set on changes from before the switch. */
+  browserTests: z.boolean().optional(),
+  /** Browser tests that ran beside the release, because they may not stop it. */
+  late: stage.optional(),
   decision: z.object({ answer: z.enum(["approved", "rejected"]), by: text(200), at: z.string(), note: text(2000) }).optional(),
   liveAt: z.string().optional(),
   replacedBy: z.number().int().optional(),
@@ -112,6 +116,8 @@ export const report = z.discriminatedUnion("action", [
   z.object({ action: z.literal("promote"), id }),
   z.object({ action: z.literal("abort"), id, note: text(1000).optional(), run: link.optional() }),
   z.object({ action: z.literal("next") }),
+  // Browser tests that run beside the release. "running" asks first whether they are wanted for this version.
+  z.object({ action: z.literal("late"), sha, status: z.enum(["running", "passed", "failed"]), ...evidence }),
 ]);
 export type Report = z.infer<typeof report>;
 export const PR_ACTIONS: readonly Report["action"][] = ["checks", "dropped"];
@@ -131,11 +137,14 @@ export function logged(c: Change, now: Date, line: string, by = PIPELINE): Chang
   return { ...c, log: [...c.log, { at: now.toISOString(), by, text: line }].slice(-200) };
 }
 
-export function withStage(c: Change, s: StageId, patch: Omit<Partial<Stage>, "at" | "ended"> & { status: Stage["status"] }, now: Date): Change {
-  const before = c.stages[s];
+const stamp = (before: Stage | undefined, patch: Patch, now: Date): Stage => {
   const at = before && before.status !== "passed" && before.status !== "failed" ? before.at : now.toISOString();
-  const ended = patch.status === "passed" || patch.status === "failed" ? now.toISOString() : undefined;
-  return { ...c, stages: { ...c.stages, [s]: { ...patch, at, ended } } };
+  return { ...patch, at, ended: patch.status === "passed" || patch.status === "failed" ? now.toISOString() : undefined };
+};
+type Patch = Omit<Partial<Stage>, "at" | "ended"> & { status: Stage["status"] };
+export const withLate = (c: Change, patch: Patch, now: Date): Change => ({ ...c, late: stamp(c.late, patch, now) });
+export function withStage(c: Change, s: StageId, patch: Patch, now: Date): Change {
+  return { ...c, stages: { ...c.stages, [s]: stamp(c.stages[s], patch, now) } };
 }
 
 const sum = (l: Suite[] | undefined, k: "passed" | "failed" | "flaky" | "notRun") => (l ?? []).reduce((n, s) => n + s[k], 0);
@@ -188,6 +197,8 @@ export const overtaken = (all: ChangeRow[], c: ChangeRow): Reason[] =>
 
 /** Failed, and nothing newer has gone live since. */
 export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && x.id > c.id && (x.state === "live" || x.state === "past")));
+/** Its browser tests ran beside the release and failed, and visitors have it or are about to. */
+export const lateFailed = (c: ChangeRow) => c.late?.status === "failed" && (c.state === "live" || c.state === "held" || isMoving(c));
 export const needAnswer = (all: ChangeRow[]) => all.filter((c) => c.state === "held");
 export const broke = (c: Change): StageId | undefined => STAGES.find((s) => c.stages[s]?.status === "failed");
 /** For one app: the changes on their way (furthest along first), and what is live now. */

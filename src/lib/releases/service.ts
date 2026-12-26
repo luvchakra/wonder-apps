@@ -6,8 +6,8 @@ import { subjectStamp } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, promote, rebuild, switchTo } from "./hosting";
-import { againReasons, changeNumber, existing, isMoving, isStale, logged, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, STAGE, undoneBy, versionName, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
-import { addChange, readChange, readReleases, updateChange } from "./store";
+import { againReasons, changeNumber, existing, isMoving, isStale, lateFailed, logged, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, STAGE, STALE_MS, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
+import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
  * Carries out what the pipeline reports: moves the change request along, decides whether it may go
@@ -18,8 +18,7 @@ const BY = "Release pipeline";
 const own = (app: AppId, l: string[]) => [...new Set(l.filter((t) => t.startsWith(`${app}-`)))];
 
 /** Emails the founder when it needs an answer or stopped. A failed send is logged; the page and its alert still say it. */
-async function alert(c: ChangeRow) {
-  const kind = alertKind(c);
+async function alert(c: ChangeRow, kind = alertKind(c)) {
   const to = dashboardConfig.ticketRecipients().length ? dashboardConfig.ticketRecipients() : dashboardConfig.allowedEmails();
   if (!kind || !to.length) return;
   const mail = buildAlert(c, kind, dashboardConfig.origin());
@@ -61,6 +60,22 @@ async function stopped(c: ChangeRow) {
   await alert(c);
 }
 
+/** May browser tests stop this app's releases? Off until the founder switches it on. If the switch can't be read, it is as the last release found it. */
+async function browserTestsStop(app: AppId, mine: ChangeRow[]): Promise<boolean> {
+  try {
+    return (await readSettings()).find((s) => s.app === app)?.browser_tests ?? false;
+  } catch {
+    console.error(`[releases] the ${app} setting couldn't be read, so the last known one is used`);
+    return mine.find((c) => c.browserTests !== undefined)?.browserTests ?? false;
+  }
+}
+
+async function lateStopped(c: ChangeRow) {
+  if (!lateFailed(c)) return;
+  await tellTickets(c.tickets, `The browser tests of ${changeNumber(c.id)} failed. They run beside a release and don't stop it. The change request has the details.`);
+  await alert(c, "late");
+}
+
 type Reply = { status: number; body: object };
 const ok = (body: object = {}): Reply => ({ status: 200, body: { ok: true, ...body } });
 const no = (status: number, error: string): Reply => ({ status, body: { ok: false, error } });
@@ -100,8 +115,9 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const found = existing(changes, app, r.sha, numbers);
       // Built again without a new change (a changed setting, or a rollback): there is nothing to release.
       const known = mine.find((c) => c.sha === r.sha && (c.kind === "rollback" || ["live", "past", "rolledback"].includes(c.state)));
-      if (known) return ok({ id: known.id, skip: true });
-      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: [...r.reasons, ...againReasons(changes, app, numbers)], check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback };
+      if (known) return ok({ id: known.id, skip: true, browserTests: false });
+      const browserTests = await browserTestsStop(app, mine);
+      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: [...r.reasons, ...againReasons(changes, app, numbers)], check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, browserTests, late: undefined };
       const start = (c: Change): Change => {
         // A second run of the same version keeps the answer it was given.
         const { checks } = c.stages;
@@ -110,7 +126,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const id = found?.id ?? (await addChange(app, start({ kind: "change", ...facts, state: "running", stages: {}, log: [] })));
       if (found) await updateChange(found.id, start);
       for (const c of replacedBy(changes, app, id, numbers)) await updateChange(c.id, (x) => logged({ ...x, state: "superseded", replacedBy: id }, now, `Now part of ${changeNumber(id)}.`));
-      return ok({ id, skip: false });
+      return ok({ id, skip: false, browserTests });
     }
 
     case "stage": {
@@ -147,6 +163,15 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       return ok({ go: !reasons.length });
     }
 
+    case "late": {
+      // Not for a rollback, which puts back a version that was tested before, nor where the release itself waits for these tests.
+      const c = mine.find((x) => x.sha === r.sha && x.kind === "change" && x.browserTests === false && x.state !== "superseded");
+      if (!c || (r.status === "running" && c.late?.status === "passed")) return ok({ run: false });
+      const saved = await updateChange(c.id, (x) => logged(withLate(x, { status: r.status, suites: r.suites, note: r.note, run: r.run, site: r.site }, now), now, `Browser tests ${r.status === "running" ? "started beside the release" : r.status}. ${[resultText(r.suites), r.note].filter(Boolean).join(". ")}`.trim()));
+      if (saved) await lateStopped(saved);
+      return ok({ id: c.id, run: true });
+    }
+
     // Vercel stops switching versions by itself after a rollback; this turns it back on.
     case "promote": {
       const c = await readChange(r.id);
@@ -168,6 +193,11 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       for (const c of mine.filter((x) => isStale(x, now) && x.state === "running")) {
         const saved = await updateChange(c.id, (x) => (isStale(x, now) ? stop(x, now, "The pipeline stopped reporting.") : null));
         if (saved) await stopped(saved);
+      }
+      const quiet = (c: Change) => c.late?.status === "running" && now.getTime() - Date.parse(c.late.at) > STALE_MS;
+      for (const c of mine.filter(quiet)) {
+        const saved = await updateChange(c.id, (x) => (quiet(x) ? logged(withLate(x, { ...x.late, status: "failed", note: "The browser tests stopped without a result." }, now), now, "The browser tests stopped without a result.") : null));
+        if (saved) await lateStopped(saved);
       }
       // A rollback is checked once the site has switched; an approval may still need the pipeline to let it through.
       return ok({ approved: mine.filter((c) => c.state === "approved" && (c.kind === "change" || c.stages.golive?.status === "passed")).map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)) });
