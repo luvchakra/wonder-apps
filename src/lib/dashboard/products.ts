@@ -1,5 +1,6 @@
 import { getStartups, publicSlug } from "@/lib/content/load";
 import { apps } from "./registry";
+import { site } from "@/content/site";
 
 export type DashProduct = { slug: string; name: string; oneLiner: string | null };
 
@@ -18,4 +19,7 @@ export async function dashProducts(): Promise<DashProduct[]> {
   });
 }
 
-export const namesOf = (products: DashProduct[]): Record<string, string> => Object.fromEntries(products.map((p) => [p.slug, p.name]));
+/** WonderApps itself, which has a dashboard page (how this site is used) but isn't one of the products. */
+export const siteProduct: DashProduct = { slug: "wonderapps", name: site.name, oneLiner: "How people find and use wonderapps.biz and its free tools." };
+
+export const namesOf = (products: DashProduct[]): Record<string, string> => Object.fromEntries([siteProduct, ...products].map((p) => [p.slug, p.name]));

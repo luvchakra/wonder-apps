@@ -462,5 +462,5 @@ export const wonderhome: AppDashboard = {
   focus: "Are new households finishing setup and then coming back to talk to WonderHome and act on what it surfaces?",
   activeDefinition:
     "A person is active if, in the period, they sent a message to the assistant, sent an item to HomeSend, opened or acted on a notification, decided on an assistant proposal, or made an audited change. Signing in alone does not count, and children, helpers and platform staff are excluded.",
-  metrics: defs.map((m) => ({ ...m, sql: bindAll(m.sql) })),
+  metrics: defs.map((m) => (m.sql ? { ...m, sql: bindAll(m.sql) } : m)),
 };

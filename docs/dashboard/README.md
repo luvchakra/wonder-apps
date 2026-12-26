@@ -10,6 +10,7 @@ build-progress section.
 
 ```
 /dashboard                 portfolio pulse: totals, signups by product, "needs you", product cards
+/dashboard/wonderapps      this site itself: visits, sources, pages, free tools, clicks to the apps
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
 /dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
 /dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
@@ -324,6 +325,23 @@ unanswered `ask` are listed even when they aren't in the top 8.
   once Google has approved the sender, or once the reader has allowed the sender on a computer (Settings, General,
   Dynamic email, Developer settings). Everyone else sees the buttons.
 - Code: `ticket-question.ts` (what is asked), `ticket-answer.ts` (links and saving), `ticket-email.ts`, all in `src/lib/plans/`.
+
+## WonderApps itself
+
+`/dashboard/wonderapps` shows how this site is used. It is in `reported` (`registry.ts`), not in `apps`, so
+it has a page and an Overview card but never adds to the totals across products.
+
+- `UsageCounter` in the root layout sends one small message per page view, tool step and click to an app
+  (`src/lib/usage/client.ts`). `POST /api/usage` matches it against fixed lists (`src/lib/usage/events.ts`) and adds one
+  to that day's total in `private.site_usage` (migration `0019`). There is no row per visitor or visit.
+- Never sent or stored: file names, sizes or contents, IP addresses, identifiers, cookies, the address a visitor
+  came from (only its kind, such as Google). So it counts visits, not different people.
+- Left out: automated browsers, robots, the portal and anyone signed in to it.
+- The numbers are collected with the products' every four hours and on Refresh. Days before the first count are
+  unknown, not zero, and comparisons start once the whole earlier period was counted.
+- The privacy page says all this. Change it first, with the founder's yes, before counting anything more.
+- A new tool, app or page is counted by name once it is in `events.ts` (tools are read from `src/content/tools.ts`);
+  until then it shows as "Other pages".
 
 ## Adding or changing a metric
 
