@@ -53,8 +53,10 @@ migration `0017`) and applies from the next release. A change request keeps the 
   Only the owner's pull requests from this repository's own branches do: never a fork, another author or a bot.
   A check that failed, was skipped or is missing means no merge.
   Anything the founder must see first (public numbers, legal text) is opened as a draft.
-- It isn't merged by itself, and must be merged by hand, when it changes `.github/workflows` (GitHub's own token
-  may not), when it conflicts with main, or when the last nightly run failed.
+- It isn't merged by itself, and must be merged by hand, when it changes the database (its migration may have to
+  run first), when it conflicts with main, or when the last nightly run failed. Its "Merge" job says why.
+- A pull request uses three machines: `checks`, `Stored data` and `Merge`, which waits for the other two. The
+  account has twenty for all its repositories together, and waiting for one was the slowest step.
 - No turns: each thread merges when it is ready. Releases queue by themselves, and if several wait the newest
   carries the others. Only a conflict with main is a reason to wait.
 - No repository setting is needed. GitHub's own auto-merge would need "Allow auto-merge" and a protected main.
@@ -77,7 +79,8 @@ built, as before, because the tests need its address.
 ## When a person is asked
 
 Only when a rollback can't undo it (founder's decision, 2026-12-27; `asksFirst()` in `model.ts`): a database
-change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`) waits
+change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`, an `update`
+of a column the same file didn't add) waits
 (`held`). Everything else goes live by itself. Bringing back something that was rolled back is noted in the
 history. A version that was on its way when the site was rolled back is kept off, because it would undo the
 rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. 
@@ -86,7 +89,8 @@ It asks before the merge, because an app's migrations can reach the live databas
 the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.
 **Never merge past it, and never run such a migration on a live database before it is green**, by hand either:
 open the pull request first, and look at that check before running the SQL. A workflow
-that applies migrations after a merge starts with `release.mjs may-migrate` (needs `pull-requests: read` and
+that applies migrations after a merge starts with `release.mjs may-migrate` and every file that still waits to run, so an earlier refused one isn't
+carried in by a later merge (needs the full git history, `pull-requests: read` and
 `checks: read`), which stops it unless that check was green. GitHub holds the merge itself only where main requires
 the check, by name or through a job that needs it; here it doesn't. After a yes `release-approved.yml` runs the check again (or run it
 again by hand), and the release asks nothing more. The answer covers those very files: edited since, it is asked
@@ -176,8 +180,8 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
 ## Adding an app
 
 1. Copy `scripts/release.mjs` and the five `release*.yml` workflows; set `LIVE_URL`, and make the
-   `test` stage deploy to and test the app's own test site. Add the `stored-data`, `merge` and
-   `report` jobs to its pull-request workflow. If `vercel.json` isn't in the root, set `VERCEL_CONFIG` (for example
+   `test` stage deploy to and test the app's own test site. Add the `stored-data` and `merge`
+   jobs to its pull-request workflow, with the names of its own checks in `JOBS`, and `MERGE_METHOD: merge` if it uses merge commits. If `vercel.json` isn't in the root, set `VERCEL_CONFIG` (for example
    `apps/web/vercel.json`) in `release.yml` and `release-start.yml`. If several Vercel projects build the
    repository, set `VERCEL_STATUS` to the name of the live project's commit status in `release.yml`,
    `release-start.yml` and `release-approved.yml`.
@@ -196,6 +200,8 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
      redirect, also to another site (seen in Ways of Wise). So ask with `route.fetch({ maxRedirects: 0 })`,
      and when a redirect leads off the checked site, pass it to the browser without the token.
    - Check in the same run that a request without the token still meets the login.
+   - In a large repository add `sparse-checkout: scripts` to the checkout of `release.yml` too when its tests are off
+     (one app went from 62 seconds to 1). The script needs only itself, the root files and the git history.
 4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
    as the team's default. If it is, GitHub never hears about a new version and nothing starts.
 5. Every build of the repository sends the signal, a test site's too. `release-start.yml` runs only for production

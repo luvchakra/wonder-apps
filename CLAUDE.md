@@ -150,7 +150,7 @@ Full guide: `docs/testing.md`.
 
 ## Shipping and Vercel budget
 
-- Merge automatically once verified (founder's decision, 2026-10-15). Never push to `main`. When `npm run check` passes (plus `npm run decks` if a deck changed): push once and open the PR; it merges by itself when green (`docs/releases.md`, Merging). Open it as a **draft** to hold it. Merge by hand only if it changes `.github/workflows`. No turns between threads. Then confirm its change request reached Live check and the changed pages are live. Don't ask first.
+- Merge automatically once verified (founder's decision, 2026-10-15). Never push to `main`. When `npm run check` passes (plus `npm run decks` if a deck changed): push once and open the PR; it merges by itself when green (`docs/releases.md`, Merging). Open it as a **draft** to hold it. Merge by hand only if it changes the database. No turns between threads. Then confirm its change request reached Live check and the changed pages are live. Don't ask first.
 - Hold and ask only if the budget says stop, PR CI is red, the last nightly is red (fix it first), or public numbers or legal text would change before the founder has seen them.
 - Verify before pushing; no fix-up pushes.
 - One merge = one production deployment. Never merge half-done work; land ready PRs together. Docs, `docs/progress.md`, decks and CLAUDE.md updates go in the same PR as the code they describe. No docs-only PRs while a code PR is open or about to open.

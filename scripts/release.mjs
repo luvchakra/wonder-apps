@@ -6,8 +6,11 @@
  *   node scripts/release.mjs checks   <running|finished>   from a pull request; NEEDS is the jobs' results
  *   node scripts/release.mjs data                      from a pull request: may it be merged? Fails while a change that
  *                                                      can lose stored data has no yes in the portal
- *   node scripts/release.mjs may-migrate               first step of a workflow that applies migrations after a
- *                                                      merge: fails unless that check was green
+ *   node scripts/release.mjs merge                     from a pull request: waits for the jobs named in JOBS, reports
+ *                                                      them, and merges and starts the release when all are green
+ *   node scripts/release.mjs may-migrate [file]…       first step of a workflow that applies migrations after a
+ *                                                      merge: fails unless that check was green for the merge
+ *                                                      that brought each waiting file (needs the full history)
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
  *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true,
  *                                                      and TESTS_HOLD=true when its tests must pass first
@@ -80,10 +83,30 @@ const BREAKING = [
   [/\balter\s+column\s+\S+\s+(set\s+data\s+)?type\b/i, "changes the type of stored data"],
   [/\bset\s+not\s+null\b/i, "makes stored data required"],
 ];
-/** What a migration does to data already stored. Function bodies don't run when it is applied, so they don't count. */
+/**
+ * What a migration does to data already stored. A function's body doesn't run when it is applied, so it doesn't
+ * count; a DO block's does. Rights ("revoke truncate") and the name of a function aren't data either. Filling a
+ * column that the same file adds overwrites nothing.
+ */
 export function dataChange(sql) {
-  const plain = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(\$\w*\$)[\s\S]*?\1/g, "''");
-  return unique(BREAKING.filter(([re]) => re.test(plain)).map(([, what]) => what));
+  const quiet = /^(grant|revoke|comment|alter\s+default\s+privileges|(create(\s+or\s+replace)?|alter)\s+(function|procedure|trigger|policy|role|index|constraint)|drop\s+(function|trigger|policy|index))\b/i;
+  const bodies = [];
+  const plain = sql
+    .replace(/--.*$/gm, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(\bdo\s+(?:language\s+\w+\s+)?)?(\$\w*\$)([\s\S]*?)\2/gi, (_, runs, _tag, body) => (runs ? (bodies.push(body), "") : "''"))
+    .replace(/'(?:[^']|'')*'/g, "''");
+  const statements = plain.split(";").map((s) => s.trim()).filter((s) => s && !quiet.test(s));
+  const added = new Set([...plain.matchAll(/\badd\s+column\s+(?:if\s+not\s+exists\s+)?"?(\w+)/gi)].map((m) => m[1].toLowerCase()));
+  const overwrites = statements.some((s) => {
+    const set = /^(?:begin\s+|with\b[\s\S]*?\)\s*)?update\s+(?:only\s+)?[\w."]+(?:\s+(?:as\s+)?(?!set\b)\w+)?\s+set\s+([\s\S]*)/i.exec(s)?.[1];
+    if (!set) return false;
+    let depth = 0;
+    const flat = [...set].map((c) => ((depth += c === "(" ? 1 : c === ")" ? -1 : 0), depth ? " " : c)).join("");
+    const columns = flat.split(/\b(?:from|where|returning)\b/i)[0].split(",").map((x) => /^\s*"?(\w+)"?\s*=/.exec(x)?.[1].toLowerCase());
+    return !columns.every((c) => c && added.has(c));
+  });
+  return unique([...BREAKING.filter(([re]) => statements.some((s) => re.test(s))).map(([, what]) => what), ...(overwrites ? ["overwrites stored values"] : []), ...bodies.flatMap(dataChange)]);
 }
 
 /** A test report as counts and the first failures. Reads Playwright's JSON and any JUnit file (node --test, Vitest, Jest). */
@@ -135,6 +158,16 @@ export function jobSuite(needs) {
   return { name: "Checks", passed: l.length - bad.length, failed: bad.length, problems: bad.map(([name, j]) => ({ title: name, error: `The ${name} check ended as ${j.result}.` })) };
 }
 
+/** Why a pull request isn't merged by itself, or nothing when it may be. Only the owner's own, from this repository, all green. */
+export function mayMerge(pr, needs, data, nightly, repository) {
+  if (pr.draft || pr.state !== "open" || pr.base.ref !== "main") return "it is a draft, closed, or not for main.";
+  if (pr.head.repo?.full_name !== repository || pr.user.login !== repository.split("/")[0]) return "only the owner's own pull requests from this repository are.";
+  const bad = Object.entries(needs).filter(([, j]) => j.result !== "success").map(([n]) => n);
+  if (bad.length || !Object.keys(needs).length) return `not green: ${bad.join(", ") || "nothing was checked"}.`;
+  if (data !== "none") return "it changes the database. Merge it by hand once that change is where it has to be.";
+  return nightly === "failure" ? "the last nightly run failed. Fix that first." : "";
+}
+
 /**
  * Would hosting skip the build of this merge? Asks the app's own rule: `ignoreCommand` in vercel.json, which
  * ends with 0 to skip. Any doubt means a build, so a release that never starts is still noticed.
@@ -143,8 +176,8 @@ export function skipsBuild(config, cwd = process.cwd()) {
   const command = JSON.parse(config).ignoreCommand;
   if (!command) return false;
   try {
-    const before = execFileSync("git", ["rev-parse", "HEAD^"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    execFileSync("bash", ["-c", command], { cwd, stdio: "ignore", timeout: 60_000, env: { PATH: env.PATH, HOME: env.HOME, VERCEL: "1", VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", VERCEL_GIT_PREVIOUS_SHA: before } });
+    const [now, before] = execFileSync("git", ["rev-parse", "HEAD", "HEAD^"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split("\n");
+    execFileSync("bash", ["-c", command], { cwd, stdio: "ignore", timeout: 60_000, env: { PATH: env.PATH, HOME: env.HOME, VERCEL: "1", VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", VERCEL_GIT_COMMIT_SHA: now, VERCEL_GIT_PREVIOUS_SHA: before } });
     return true;
   } catch {
     return false;
@@ -192,9 +225,9 @@ async function portal(body) {
   }
 }
 
-async function github(path, body) {
+async function github(path, body, method = body ? "POST" : "GET") {
   const res = await fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/${path}`, {
-    method: body ? "POST" : "GET",
+    method,
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json" },
     ...(body && { body: JSON.stringify(body) }),
   });
@@ -247,11 +280,11 @@ export function resultOf(outcome, flags) {
 /* ------------------------------------------------------------ the commands */
 
 const commands = {
-  async checks(phase) {
+  async checks(phase, needs = env.NEEDS) {
     const { pull_request: pr } = event();
     const { asked, ...facts } = about([pr]);
     const d = dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha);
-    const suites = phase === "finished" ? [jobSuite(JSON.parse(env.NEEDS))] : [];
+    const suites = phase === "finished" ? [jobSuite(typeof needs === "string" ? JSON.parse(needs) : needs)] : [];
     const status = phase !== "finished" ? "running" : suites[0].failed ? "failed" : "passed";
     const { id } = await portal({ action: "checks", pr: pr.number, status, title: pr.title.slice(0, 300), sha: pr.head.sha, ...facts, data: d.data, reasons: [...asked, ...d.reasons], suites, run: run() });
     console.log(`CHG-${id}: checks ${status}`);
@@ -268,10 +301,46 @@ const commands = {
     throw new Error(`This can lose stored data, so don't merge it or run it on a live database before the founder has approved it: ${new URL(`/dashboard/tickets/changes/${id}`, PORTAL)}. After a yes this check runs again by itself.`);
   },
 
-  async "may-migrate"() {
-    const sha = env.RELEASE_SHA || env.GITHUB_SHA;
-    const prs = (await github(`commits/${sha}/pulls`)).filter((p) => p.merged_at);
-    if (!prs.length) throw new Error("This commit came from no pull request, so nobody was asked. The migration doesn't run.");
+  /**
+   * Runs beside the checks and waits for them, because a job that starts after them would wait for a machine again.
+   * It installs nothing: it is the only job of a pull request whose token can write.
+   */
+  async merge() {
+    const { pull_request: pr } = event();
+    const names = env.JOBS.split(",").map((n) => n.trim());
+    const report = (...args) => commands.checks(...args).catch((e) => console.log(e.message)); // never holds a merge
+    await report("running");
+    let jobs = [];
+    const ended = () => names.every((n) => jobs.some((j) => j.name === n && j.status === "completed"));
+    for (let s = 0; s < Number(env.WAIT_SECONDS || 1500) && !ended(); s += 3) {
+      if (s) await wait(3);
+      ({ jobs } = await github(`actions/runs/${env.GITHUB_RUN_ID}/jobs?filter=latest&per_page=100`).catch(() => ({ jobs })));
+    }
+    // A job that is missing or never ended counts as failed.
+    const needs = Object.fromEntries(names.map((n) => [n, { result: jobs.find((j) => j.name === n)?.conclusion ?? "missing" }]));
+    await report("finished", Object.fromEntries(Object.entries(needs).map(([n, j]) => [n === "Stored data" ? "stored-data" : n, j])));
+
+    const now = await github(`pulls/${pr.number}`);
+    const { workflow_runs: nightly } = env.NIGHTLY ? await github(`actions/workflows/${env.NIGHTLY}/runs?event=schedule&status=completed&per_page=1`) : { workflow_runs: [] };
+    const why = mayMerge(now, needs, dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha).data, nightly[0]?.conclusion, env.GITHUB_REPOSITORY);
+    if (why) return console.log(`::notice::Not merged by itself: ${why}`);
+    const merged = await github(`pulls/${pr.number}/merge`, { sha: pr.head.sha, merge_method: env.MERGE_METHOD || "squash", ...(env.MERGE_METHOD !== "merge" && { commit_title: `${now.title} (#${pr.number})` }) }, "PUT").catch((e) => console.log(`::notice::Not merged by itself, a conflict with main or a newer commit is likely: ${e.message}`));
+    if (!merged) return;
+    console.log(`Merged as ${merged.sha}`);
+    // Merged with the workflow's own token, GitHub starts no other workflow for it.
+    await github("actions/workflows/release.yml/dispatches", { ref: "main", inputs: { sha: merged.sha, early: "true" } });
+    await github("actions/workflows/release-start.yml/dispatches", { ref: "main", inputs: { sha: merged.sha } });
+  },
+
+  async "may-migrate"(...files) {
+    // An earlier migration that was refused may still be waiting, so each file is asked about by the merge that brought it.
+    const commits = files.length ? unique(files.map((f) => git("log", "-1", "--first-parent", "--format=%H", "--", f))) : [env.RELEASE_SHA || env.GITHUB_SHA];
+    const prs = [];
+    for (const sha of commits) {
+      const found = sha ? (await github(`commits/${sha}/pulls`)).filter((p) => p.merged_at) : [];
+      if (!found.length) throw new Error(`${sha || "A file"} came from no pull request, so nobody was asked. The migration doesn't run.`);
+      prs.push(...found);
+    }
     for (const p of prs) {
       const { check_runs: runs } = await github(`commits/${p.head.sha}/check-runs?check_name=${encodeURIComponent("Stored data")}&filter=latest`);
       if (!runs.length || runs.some((r) => r.conclusion !== "success")) throw new Error(`The "Stored data" check of #${p.number} isn't green, so the migration doesn't run. Once it is approved in the portal and green, run this again.`);

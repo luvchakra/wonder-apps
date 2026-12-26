@@ -17,72 +17,47 @@ env:
   NODE_VERSION: "24"
 
 jobs:
-  # The build checks the types of the whole repository too.
-  build:
+  # One machine for everything: waiting for a machine takes longer than the checks, and the account has only
+  # twenty for all its repositories. The build checks the types of the whole repository too.
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
-
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm test
-
-  lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Lint (whole repo when config or CI changed, otherwise the changed files)
+      - name: Build, unit tests and lint, side by side
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          changed=$(git diff --name-only --diff-filter=ACMR "$PR_BASE...HEAD")
-          printf 'Changed files:\n%s\n' "$changed"
-          files=$(echo "$changed" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' | tr '\n' ' ' || true)
-          # Anything that changes how the whole repo is linted, typed or built: check all of it.
-          if echo "$changed" | grep -Eq '^(package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|postcss\.config\.mjs|playwright\.config\.ts|vercel\.json|\.github/)'; then
-            npm run lint
-          elif [ -n "${files// /}" ]; then
-            # shellcheck disable=SC2086
-            npx eslint --no-warn-ignored $files
-          else
-            echo "No lintable files changed."
-          fi
-
-  # Three short checks on one runner, because waiting for a runner can take longer than all of them. Each runs
-  # even when one before it failed.
-  safety:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
+          # The whole repository is linted when its configuration or CI changed, otherwise the changed files.
+          lint() {
+            changed=$(git diff --name-only --diff-filter=ACMR "$PR_BASE...HEAD")
+            files=$(echo "$changed" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' | tr '\n' ' ' || true)
+            if echo "$changed" | grep -Eq '^(package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|postcss\.config\.mjs|playwright\.config\.ts|vercel\.json|\.github/)'; then
+              npm run lint
+            elif [ -n "${files// /}" ]; then
+              # shellcheck disable=SC2086
+              npx eslint --no-warn-ignored $files
+            else
+              echo "No lintable files changed."
+            fi
+          }
+          declare -A pids
+          npm run build > build.log 2>&1 & pids[build]=$!
+          npm test > unit.log 2>&1 & pids[unit]=$!
+          lint > lint.log 2>&1 & pids[lint]=$!
+          bad=0
+          for name in build unit lint; do
+            if wait "${pids[$name]}"; then echo "$name: passed"; else bad=1; echo "::error::The $name check failed. Its log is below."; echo "::group::$name"; tail -n 200 "$name.log"; echo "::endgroup::"; fi
+          done
+          exit $bad
       # Production dependencies must have no high or critical advisory. Dev-only tooling is reported in the
       # job log but doesn't block (it never reaches visitors).
       - name: Production dependencies (blocking)
@@ -124,53 +99,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Show in the portal that the checks have started
-        run: node scripts/release.mjs checks running
-        continue-on-error: true
       - run: node scripts/release.mjs data
 
-  # Everything is green: merge, and start the release at once. A failed, skipped or missing check means no merge.
-  # Only for the owner's own pull requests from this repository: never a fork, another author or a bot.
-  # A draft is never merged, so that is how to hold one.
-  # Merged with the workflow's own token, GitHub starts no other workflow for it, so the release is started here.
-  # That token may not merge a change to .github/workflows, and a conflict stops it too: then merge by hand.
+  # Shows the checks in the portal (docs/releases.md). When every one is green it merges and starts the release.
+  # A failed, skipped or missing check means no merge. Only the owner's own pull requests from this repository:
+  # never a fork, another author, a bot or a draft, so a draft is how to hold one. One with a database change is
+  # left for a merge by hand. Forks get no identity token, so they aren't shown.
+  # This job installs and runs nothing but release.mjs, because its token can write.
   merge:
     name: Merge
-    needs: [stored-data, build, unit, lint, safety]
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && github.event.pull_request.user.login == github.repository_owner
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: write
       actions: write # starts the release
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          N: ${{ github.event.pull_request.number }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          api="repos/$GITHUB_REPOSITORY"
-          leave() { echo "::notice::Not merged by itself: $1"; exit 0; }
-          pr=$(gh api "$api/pulls/$N")
-          [ "$(jq -r '.draft or .state != "open" or .base.ref != "main"' <<<"$pr")" = false ] || leave "it is a draft, closed, or not for main."
-          nightly=$(gh api "$api/actions/workflows/e2e-nightly.yml/runs?event=schedule&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // ""')
-          [ "$nightly" != failure ] || leave "the last nightly run failed. Fix that first."
-          sha=$(gh api -X PUT "$api/pulls/$N/merge" -f merge_method=squash -f sha="$HEAD" -f commit_title="$(jq -r '"\(.title) (#\(.number))"' <<<"$pr")" --jq .sha) || leave "GitHub refused; the line above says why."
-          echo "Merged as $sha"
-          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$sha" -f early=true
-          gh workflow run release-start.yml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$sha"
-
-  # Stage 1 of the release pipeline: the pull request's change request shows these checks
-  # (docs/releases.md). Reporting never blocks a merge. Forks get no identity token, so they don't report.
-  report:
-    needs: [stored-data, build, unit, lint, safety]
-    # Not always(): a run cancelled by a newer push would be reported as failed checks.
-    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -178,6 +122,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: node scripts/release.mjs checks finished
-        continue-on-error: true
+          GITHUB_TOKEN: ${{ github.token }}
+          JOBS: checks, Stored data
+          NIGHTLY: e2e-nightly.yml
+        run: node scripts/release.mjs merge
