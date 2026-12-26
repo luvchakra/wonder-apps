@@ -178,6 +178,12 @@ export const undoneBy = (all: ChangeRow[], to: ChangeRow) => all.filter((c) => c
 export const againReasons = (all: ChangeRow[], app: AppId, prs: number[]): Reason[] =>
   all.filter((c) => c.app === app && c.state === "rolledback" && c.prs.some((p) => prs.includes(p.n))).map((c) => ({ key: `again-${c.id}`, text: `It includes ${changeNumber(c.id)} again, which was rolled back. Check that its problem is gone.` }));
 
+/** A rollback since this version was built. The version may contain what was just taken off the live site, so it mustn't go out by itself. */
+export const overtaken = (all: ChangeRow[], c: ChangeRow): Reason[] =>
+  all
+    .filter((x) => x.app === c.app && x.kind === "rollback" && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.createdAt))
+    .map((x) => ({ key: `after-${x.id}`, text: `The live site was rolled back with ${changeNumber(x.id)} while this version was on its way, so it may still contain the problem.` }));
+
 /* ---------------------------------------------------------------- what the pages show */
 
 /** Failed, and nothing newer has gone live since. */

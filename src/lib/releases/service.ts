@@ -6,7 +6,7 @@ import { subjectStamp } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, promote, rebuild, switchTo } from "./hosting";
-import { againReasons, changeNumber, existing, isMoving, isStale, logged, nextRelease, openReasons, replacedBy, resultText, rollbackTargets, serving, STAGE, undoneBy, versionName, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
+import { againReasons, changeNumber, existing, isMoving, isStale, logged, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, STAGE, undoneBy, versionName, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
 import { addChange, readChange, readReleases, updateChange } from "./store";
 
 /**
@@ -138,7 +138,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const c = await readChange(r.id);
       if (!c || c.app !== app || !isMoving(c)) return no(409, "That change request isn't in the pipeline.");
       if (c.stages.test?.status !== "passed" || c.stages.candidate?.status !== "passed") return no(409, "Its tests haven't passed.");
-      const reasons = openReasons(c, changes);
+      const reasons = openReasons({ ...c, reasons: [...c.reasons.filter((x) => !x.key.startsWith("after-")), ...overtaken(changes, c)] }, changes);
       const saved = await updateChange(c.id, (x) => logged(withStage({ ...x, reasons, state: reasons.length ? "held" : "running" }, "golive", { status: reasons.length ? "waiting" : "running" }, now), now, reasons.length ? "Every test passed. Waiting for the founder’s answer." : "Every test passed. Going live."));
       if (saved?.state === "held") {
         await tellTickets(saved.tickets, `${changeNumber(saved.id)} passed its tests and waits for the founder’s answer before it goes live.`);

@@ -138,6 +138,20 @@ test("rollback: the versions to choose from, what each undoes, and a second look
   assert.equal((await tested(again.id)).go, false);
 });
 
+test("a release on its way when the site is rolled back waits for an answer", async () => {
+  const one = await open();
+  await tested(one.id);
+  await live(one.id);
+  const two = await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] });
+  const back = { ...releases[0], id: 3, created_at: "2020-01-01T00:00:00Z", data: { ...releases[0].data, kind: "rollback" as const, state: "live" as const } };
+  releases.push(back);
+  assert.equal((await tested(two.id)).go, true, "one from before it started doesn't count");
+  Object.assign(releases[1].data, { state: "running" });
+  back.created_at = "2100-01-01T00:00:00Z";
+  assert.equal((await tested(two.id)).go, false);
+  assert.deepEqual((await row(two.id)).reasons.map((r) => r.key), ["after-3"]);
+});
+
 test("a version whose live check failed can be rolled back to the one before", async () => {
   const one = await open();
   await tested(one.id);

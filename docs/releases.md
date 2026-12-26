@@ -26,8 +26,8 @@ A failure at any stage stops the change. Before stage 4 the live site is untouch
 ## When a person is asked
 
 It waits (`held`) when the pull request has a founder check, when a database change can lose or break
-stored data (drop, truncate, delete, rename, change of type, `not null`), or when it brings back
-something that was rolled back. The founder gets an email and an alert on every portal page, with the
+stored data (drop, truncate, delete, rename, change of type, `not null`), when it brings back
+something that was rolled back, or when the site was rolled back while it was on its way. The founder gets an email and an alert on every portal page, with the
 steps, links, ticket numbers and the Approve and Reject buttons. What was approved once is not asked again.
 
 With a hosting key (below) an approval goes live in seconds, and the switch itself starts
