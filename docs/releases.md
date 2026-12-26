@@ -53,8 +53,10 @@ migration `0017`) and applies from the next release. A change request keeps the 
   Only the owner's pull requests from this repository's own branches do: never a fork, another author or a bot.
   A check that failed, was skipped or is missing means no merge.
   Anything the founder must see first (public numbers, legal text) is opened as a draft.
-- It isn't merged by itself, and must be merged by hand, when it changes `.github/workflows` (GitHub's own token
-  may not), when it conflicts with main, or when the last nightly run failed.
+- It isn't merged by itself, and must be merged by hand, when it changes the database (its migration may have to
+  run first), when it conflicts with main, or when the last nightly run failed. Its "Merge" job says why.
+- A pull request uses three machines: `checks`, `Stored data` and `Merge`, which waits for the other two. The
+  account has twenty for all its repositories together, and waiting for one was the slowest step.
 - No turns: each thread merges when it is ready. Releases queue by themselves, and if several wait the newest
   carries the others. Only a conflict with main is a reason to wait.
 - No repository setting is needed. GitHub's own auto-merge would need "Allow auto-merge" and a protected main.
@@ -176,8 +178,8 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
 ## Adding an app
 
 1. Copy `scripts/release.mjs` and the five `release*.yml` workflows; set `LIVE_URL`, and make the
-   `test` stage deploy to and test the app's own test site. Add the `stored-data`, `merge` and
-   `report` jobs to its pull-request workflow. If `vercel.json` isn't in the root, set `VERCEL_CONFIG` (for example
+   `test` stage deploy to and test the app's own test site. Add the `stored-data` and `merge`
+   jobs to its pull-request workflow, with the names of its own checks in `JOBS`, and `MERGE_METHOD: merge` if it uses merge commits. If `vercel.json` isn't in the root, set `VERCEL_CONFIG` (for example
    `apps/web/vercel.json`) in `release.yml` and `release-start.yml`. If several Vercel projects build the
    repository, set `VERCEL_STATUS` to the name of the live project's commit status in `release.yml`,
    `release-start.yml` and `release-approved.yml`.
