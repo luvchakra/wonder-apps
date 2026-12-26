@@ -610,7 +610,7 @@ function Panel({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <section role="dialog" aria-label={title} className="fixed inset-x-0 bottom-0 z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border p-4 shadow-2xl lg:bottom-6 lg:left-auto lg:right-6 lg:max-h-[80dvh] lg:w-96 lg:rounded-2xl" style={{ background: "var(--d-card)", borderColor: "rgba(255,255,255,0.2)" }}>
       <header className="mb-3 flex items-center justify-between gap-3">
-        <h4 className="text-xs font-medium" style={soft}>{title}</h4>
+        <h3 className="text-xs font-medium" style={soft}>{title}</h3>
         <button type="button" aria-label="Close" onClick={onClose} className="-m-2 grid size-10 place-items-center" style={{ color: "var(--d-ink-2)" }}><X className="size-5" /></button>
       </header>
       {children}

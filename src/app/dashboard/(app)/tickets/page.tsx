@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import { Card } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { NewTicketForm, TicketList } from "@/components/dashboard/tickets/client";
 import { TicketSummary } from "@/components/dashboard/tickets/summary";
 import { byOrder } from "@/lib/plans/items";
 
+export const metadata: Metadata = { title: "Tickets" };
 export const dynamic = "force-dynamic";
 
 export default function TicketsPage() {

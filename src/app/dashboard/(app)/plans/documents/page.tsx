@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Empty } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { byOrder, day } from "@/lib/plans/items";
 
+export const metadata: Metadata = { title: "Documents" };
 export const dynamic = "force-dynamic";
 
 const CELL: Record<string, string> = { g: "Good", p: "Partly", r: "Gap" };

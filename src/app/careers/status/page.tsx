@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function StatusPage() {
   return (
     <CareersShell narrow>
-      <p className="eyebrow text-accent">Careers</p>
+      <p className="eyebrow text-accent-ink">Careers</p>
       <h1 className="display mt-4 text-[clamp(2rem,5vw,3.25rem)]">Your application</h1>
       <Suspense>
         <StatusView />

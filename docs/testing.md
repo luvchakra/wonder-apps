@@ -89,11 +89,6 @@ GitHub → Actions → **E2E nightly** → **Run workflow**, optionally with spe
 - Never skip, disable or delete a test to make CI green.
 - A red nightly is fixed before other work merges. Find the root cause; "flaky" is not one.
 
-## Known issues found by the suite
-
-- `/decks` has no level-1 heading (its title is an `h2`). The public-pages check accepts `h1` or
-  `h2` until the page is fixed; tighten it back to `h1` with the fix.
-
 ## Unit tests
 
 `npm test` runs `tests/**/*.test.ts` with Node's test runner (via tsx). `tests/stub-server-only.mjs`

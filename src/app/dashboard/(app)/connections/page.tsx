@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SheetUpload, StoredSheets } from "@/components/dashboard/connections/client";
 import { ConnectionList } from "@/components/dashboard/connections/entries";
@@ -7,6 +8,7 @@ import type { LogEntry } from "@/lib/connections/schema";
 import { readStoredSheets } from "@/lib/connections/store";
 import { requireSession } from "@/lib/dashboard/session";
 
+export const metadata: Metadata = { title: "Connections" };
 export const dynamic = "force-dynamic";
 
 const PROBLEM: Record<Exclude<ConnectionsState["state"], "ok">, { title: string; hint: string }> = {

@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { Card } from "@/components/dashboard/parts";
 import { DecisionForm, DraftForm, ItemRow, MarketFacts, PriceForm } from "@/components/dashboard/plans/client";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { byOrder, toItems } from "@/lib/plans/items";
 
+export const metadata: Metadata = { title: "Go to market" };
 export const dynamic = "force-dynamic";
 
 export default function MarketPage() {

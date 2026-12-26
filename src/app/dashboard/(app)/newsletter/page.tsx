@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, Check, Download, X } from "lucide-react";
 import { SendButtons } from "@/components/dashboard/SendButtons";
@@ -8,6 +9,7 @@ import { requireSession } from "@/lib/dashboard/session";
 import { mailConfigured } from "@/lib/mailer";
 import { asOfLabel } from "@/components/dashboard/StoreNotice";
 
+export const metadata: Metadata = { title: "Newsletter" };
 export const dynamic = "force-dynamic";
 
 /** Next occurrence of the cron schedule in vercel.json (UTC), shown in the founder's time zone. */

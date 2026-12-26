@@ -22,7 +22,7 @@ function ChainMap({ chain }: { chain: Chain }) {
     return { key: `${from}-${dest}`, x1: a.x + W, y1: a.y + H / 2, x2, y2: b.y + H / 2, turn, mid: (turn + x2) / 2 };
   });
   return (
-    <div className="overflow-x-auto border-t py-5" style={{ borderColor: "var(--d-line)" }}>
+    <div role="region" aria-label={`Links around ${ticketNumber(chain.columns[0][0].id)}`} tabIndex={0} className="overflow-x-auto border-t py-5" style={{ borderColor: "var(--d-line)" }}>
       <div className="relative" style={{ width, height }}>
         <svg width={width} height={height} className="absolute inset-0" aria-hidden>
           {lines.map((l) => (

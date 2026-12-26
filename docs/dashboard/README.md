@@ -60,6 +60,8 @@ If the daily run can't store the numbers, or a connected product is unreachable 
 read, the addresses in `DASHBOARD_ALLOWED_EMAILS` get one email that day
 (`src/lib/dashboard/alerts.ts`). Only the morning run emails; the later runs carry `?run=` and stay quiet. A product that was never connected doesn't trigger it.
 
+The morning progress reading (`/api/cron/progress`) does the same when a product's public tracker can't be read or stored: the public pages keep the last good figures, so the email is the only sign. The footer's "as of" date is the oldest of the products' last readings.
+
 When WonderWorks reaches its monthly AI limit, every dashboard page opens with an alert
 (`src/lib/dashboard/ai-limit.ts`), as of the last collection. It follows the product's own `limit_reached_at`
 mark, which clears when an admin changes the limit or a new month (India time) starts. WonderWorks emails its own admins. The numbers come from

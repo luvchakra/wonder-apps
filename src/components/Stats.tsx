@@ -1,5 +1,6 @@
 "use client";
 
+import { accentInk } from "@/lib/accent";
 import { useEffect, useRef } from "react";
 import { animate, useInView, useReducedMotion } from "framer-motion";
 
@@ -39,7 +40,7 @@ export function Stat({ label, value, note, accent }: { label: string; value: str
   return (
     <div className="card p-6 sm:p-7">
       <p className="eyebrow text-fg-subtle">{label}</p>
-      <p className="headline mt-3 text-[clamp(1.75rem,3vw,2.5rem)] tabular-nums" style={accent ? { color: accent } : undefined}>
+      <p className="headline mt-3 text-[clamp(1.75rem,3vw,2.5rem)] tabular-nums" style={accent ? { color: accentInk(accent) } : undefined}>
         <CountUp value={value} />
       </p>
       {note ? <p className="mt-2 text-sm leading-relaxed text-fg-muted">{note}</p> : null}

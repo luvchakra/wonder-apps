@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -17,11 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { slug } = await params;
   const s = await getStartup(slug);
   if (!s) return {};
-  return {
-    title: `${s.name} — ${s.tagline}`,
-    description: s.oneLiner,
-    openGraph: { title: `${s.name} · WonderApps`, description: s.oneLiner, images: [{ url: s.screens[0].src }] },
-  };
+  return pageMeta({ title: `${s.name} — ${s.tagline}`, description: s.oneLiner, path: `/startups/${slug}`, image: s.screens[0].src });
 }
 
 export default async function StartupPage({ params }: { params: Promise<Params> }) {

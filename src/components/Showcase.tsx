@@ -1,5 +1,6 @@
 "use client";
 
+import { accentInk } from "@/lib/accent";
 import Link from "next/link";
 import { ArrowRight, Presentation } from "lucide-react";
 import type { Startup } from "@/content/types";
@@ -27,7 +28,7 @@ export function Showcase({ s, index }: { s: Startup; index: number }) {
       <div className={`container grid items-center gap-14 lg:grid-cols-12 ${flip ? "lg:[&>*:first-child]:order-2" : ""}`}>
         <div className="lg:col-span-5 lg:sticky lg:top-28">
           <Reveal>
-            <p className="eyebrow" style={{ color: s.accent }}>
+            <p className="eyebrow" style={{ color: accentInk(s.accent) }}>
               {String(index + 1).padStart(2, "0")} · {s.category}
             </p>
             <h2 id={`${s.slug}-title`} className="headline mt-4 text-[clamp(2.25rem,5.5vw,4rem)]">
@@ -41,7 +42,7 @@ export function Showcase({ s, index }: { s: Startup; index: number }) {
               {s.traction.slice(0, 2).map((t) => (
                 <div key={t.label}>
                   <dt className="text-fg-subtle">{t.label}</dt>
-                  <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums" style={{ color: s.accent }}>
+                  <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums" style={{ color: accentInk(s.accent) }}>
                     {t.value}
                   </dd>
                 </div>

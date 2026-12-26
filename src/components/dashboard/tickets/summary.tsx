@@ -12,7 +12,7 @@ const SHOWN = 5;
 function Short({ title, hint, tickets, all }: { title: string; hint: string; tickets: Ticket[]; all: string }) {
   return (
     <section>
-      <h4 className="text-sm font-medium" style={{ color: "#fff" }}>{title}: {tickets.length}</h4>
+      <h3 className="text-sm font-medium" style={{ color: "#fff" }}>{title}: {tickets.length}</h3>
       <p className="mt-0.5 text-xs" style={soft}>{hint}</p>
       <ul className="mt-2">
         {tickets.slice(0, SHOWN).map((t) => (
@@ -39,8 +39,8 @@ export function TicketSummary({ tickets, apps }: { tickets: Ticket[]; apps: { id
         <Short title="Needs you" hint={`Yours, or shared with Claude. The most urgent come first.${s.youParked ? ` ${s.youParked} more ${s.youParked === 1 ? "is" : "are"} parked.` : ""}`} tickets={s.you} all={list({ owner: "you", status: "active" })} />
         <Short title="Critical and open" hint="The most serious problems that aren't fixed yet." tickets={s.critical} all={list({ severity: "0" })} />
       </div>
-      <h4 className="mt-6 text-sm font-medium" style={{ color: "#fff" }}>Tickets by status</h4>
-      <div className="overflow-x-auto">
+      <h3 className="mt-6 text-sm font-medium" style={{ color: "#fff" }}>Tickets by status</h3>
+      <div className="overflow-x-auto" role="region" aria-label="Tickets by status" tabIndex={0}>
         <table className="w-full min-w-[680px] text-left text-sm tabular-nums" style={{ color: "var(--d-ink-2)" }}>
           <thead>
             <tr className="text-xs" style={soft}>{["App", ...stands.map((k) => STANDS[k]), "Total"].map((h) => <th key={h} scope="col" className="py-2 pr-3 font-medium">{h}</th>)}</tr>

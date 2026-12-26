@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { TimeChart } from "@/components/dashboard/charts";
@@ -13,6 +14,7 @@ import { asOfLabel } from "@/components/dashboard/StoreNotice";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
 
+export const metadata: Metadata = { title: "Development" };
 export const dynamic = "force-dynamic";
 
 export default async function DevelopmentPage() {

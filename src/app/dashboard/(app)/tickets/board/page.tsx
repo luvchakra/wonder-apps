@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { TicketBoard } from "@/components/dashboard/tickets/board";
 import { byOrder } from "@/lib/plans/items";
 
+export const metadata: Metadata = { title: "Ticket board" };
 export const dynamic = "force-dynamic";
 
 export default function TicketBoardPage() {

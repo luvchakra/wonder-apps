@@ -113,8 +113,8 @@ export function ItemRow({ item, appName }: { item: Item; appName?: string }) {
   const { busy, save, note } = useSave();
   const at = { collection: item.collection, id: item.id, version: item.version };
   return (
-    <li className="border-t py-3.5 first:border-t-0" style={{ borderColor: "var(--d-line)", opacity: item.status === "done" ? 0.6 : 1 }}>
-      <p className="text-sm font-medium" style={{ color: "#fff" }}>{item.title}</p>
+    <li className="border-t py-3.5 first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+      <p className="text-sm font-medium" style={{ color: item.status === "done" ? "var(--d-ink-2)" : "#fff" }}>{item.title}</p>
       <p className="mt-1 text-xs" style={soft}>
         {item.collection === "issues" ? <><Link href={`/dashboard/tickets/${ticketNumber(item.id)}`} className="underline underline-offset-2">{ticketNumber(item.id)}</Link> · </> : null}
         {[OWNER[item.owner], appName, item.first ? "Fix first" : "", item.due ? day(item.due) : ""].filter(Boolean).join(" · ")}
@@ -213,7 +213,7 @@ export function DraftForm({ d }: { d: RecordOf<"drafts"> }) {
   return (
     <article className="border-t py-5 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-medium" style={{ color: "#fff" }}>{d.title}</h4>
+        <h3 className="text-sm font-medium" style={{ color: "#fff" }}>{d.title}</h3>
         <ApprovalMark status={d.status} />
       </div>
       {d.subject || v.subject ? <input aria-label={`Subject of ${d.title}`} value={v.subject} maxLength={300} onChange={(e) => set({ subject: e.target.value })} className={`${field} mt-3`} style={fieldStyle} /> : null}
@@ -234,7 +234,7 @@ export function PriceForm({ p }: { p: RecordOf<"prices"> }) {
   return (
     <article className="border-t py-5 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-medium" style={{ color: "#fff" }}>{p.title}</h4>
+        <h3 className="text-sm font-medium" style={{ color: "#fff" }}>{p.title}</h3>
         <ApprovalMark status={p.status} pending="Not set yet" />
       </div>
       <input aria-label={`Price: ${p.title}`} value={v.amount} maxLength={100} onChange={(e) => set({ amount: e.target.value })} className={`${field} mt-3 max-w-xs`} style={fieldStyle} />

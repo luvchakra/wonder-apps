@@ -1,5 +1,6 @@
 "use client";
 
+import { accentInk } from "@/lib/accent";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -18,9 +19,9 @@ type Live = { state: "idle" | "loading" | "ok" | "error"; fetchedAt?: string; er
 function StatusPill({ status }: { status: string }) {
   const style =
     status === "Done"
-      ? { background: "color-mix(in oklab, var(--good) 18%, transparent)", color: "var(--good)" }
+      ? { background: "color-mix(in oklab, var(--good) 18%, transparent)", color: "color-mix(in oklab, var(--good) 60%, var(--fg))" }
       : status === "Superseded"
-        ? { background: "var(--set-aside)", color: "var(--fg-muted)" }
+        ? { background: "var(--set-aside)", color: "var(--fg)" }
         : { background: "color-mix(in oklab, var(--warn) 22%, transparent)", color: "color-mix(in oklab, var(--warn) 60%, var(--fg))" };
   return (
     <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium" style={style}>
@@ -76,7 +77,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
       <section className="theme-dark bg-bg text-fg">
         <div className="container pt-[calc(var(--nav-h)+4rem)] pb-16 sm:pt-[calc(var(--nav-h)+6rem)]">
           <Reveal className="max-w-3xl">
-            <p className="eyebrow text-accent">Portfolio engineering tracker</p>
+            <p className="eyebrow text-accent-ink">Portfolio engineering tracker</p>
             <h1 className="display balance mt-4 text-[clamp(2.25rem,6vw,4rem)]">Verifiable, not aspirational.</h1>
             <p className="lede mt-6 text-lg text-fg-muted">
               Every number is read live from each product&apos;s own engineering tracker — not estimated,
@@ -159,7 +160,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                       </span>
                       <p className="mt-1.5 text-sm text-fg-muted">{p.stage}</p>
                     </div>
-                    <p className="headline text-3xl tabular-nums" style={{ color: p.accent }}>
+                    <p className="headline text-3xl tabular-nums" style={{ color: accentInk(p.accent) }}>
                       {t.activeCompletionPct}%
                     </p>
                   </div>
@@ -175,7 +176,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                     ) : null}{" "}
                     of {t.total}
                   </p>
-                  <p className="mt-3 text-xs leading-relaxed text-fg-subtle">
+                  <p className="mt-3 text-xs leading-relaxed text-fg-subtle [overflow-wrap:anywhere]">
                     Now: {p.currentFocus} · updated {p.lastUpdated}
                   </p>
                   {live.errors[p.slug] ? (
@@ -183,7 +184,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                       <AlertTriangle className="size-3.5" /> Live refresh failed for this product; showing snapshot
                     </p>
                   ) : null}
-                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium" style={{ color: p.accent }}>
+                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium" style={{ color: accentInk(p.accent) }}>
                     Every {p.rowLabel.toLowerCase()} <ArrowUpRight className="size-3.5" />
                   </span>
                 </a>
@@ -217,7 +218,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                 </div>
                 <p className="mt-4 max-w-3xl text-sm leading-relaxed text-fg-muted">{p.methodology}</p>
 
-                <div className="mt-6 overflow-x-auto">
+                <div className="mt-6 overflow-x-auto" role="region" aria-label={`${p.name}: progress by ${p.rowLabel.toLowerCase()}`} tabIndex={0}>
                   <table className="w-full min-w-[680px] border-collapse text-sm">
                     <thead>
                       <tr className="text-left text-fg-subtle">

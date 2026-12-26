@@ -47,7 +47,7 @@ export async function GET(req: Request) {
     : {
         subject: "Tickets couldn't be read",
         text: `The tickets couldn't be read just now, so there is no list this time. See ${origin}/dashboard/tickets`,
-        html: `<p>The tickets couldn't be read just now, so there is no list this time. <a href="${origin}/dashboard/tickets">Open the tickets page</a>.</p>`,
+        html: `<p style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">The tickets couldn't be read just now, so there is no list this time. <a href="${origin}/dashboard/tickets">Open the tickets page</a>.</p>`,
       };
   // The same edition on the same day keeps one Message-ID, so a repeated call shows as one email.
   const sent = await sendMail({ to, ...email, messageKey: `tickets-${edition}-${zonedDate(now, timeZone)}${readable ? "" : "-unread"}` });

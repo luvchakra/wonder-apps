@@ -1,4 +1,6 @@
+import { accentInk } from "@/lib/accent";
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
 import { ArrowRight, Download, Presentation } from "lucide-react";
 import { Reveal } from "@/components/Reveal";
@@ -6,11 +8,11 @@ import { SectionHeading } from "@/components/ui";
 import { buildDeck } from "@/content/decks";
 import { getDeckCopy, getStartups } from "@/lib/content/load";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Investor decks",
   description: "A short investor deck for each WonderApps startup. View it full screen on the page or download the PDF.",
-  alternates: { canonical: "/decks" },
-};
+  path: "/decks",
+});
 
 export default async function DecksPage() {
   const [startups, copies] = await Promise.all([getStartups(), getDeckCopy()]);
@@ -19,7 +21,7 @@ export default async function DecksPage() {
       <section className="theme-dark relative overflow-hidden bg-bg pt-[calc(var(--nav-h)+4rem)] text-fg">
         <div className="container pb-16 text-center sm:pb-24">
           <Reveal>
-            <SectionHeading eyebrow="Investor decks" title="One deck per startup." lede="Each deck stands on its own: problem, product, cited market data, business model, traction, moat, roadmap and the ask. View it on the page, in full screen, or take the PDF." align="center" />
+            <SectionHeading as="h1" eyebrow="Investor decks" title="One deck per startup." lede="Each deck stands on its own: problem, product, cited market data, business model, traction, moat, roadmap and the ask. View it on the page, in full screen, or take the PDF." align="center" />
           </Reveal>
         </div>
       </section>
@@ -29,7 +31,7 @@ export default async function DecksPage() {
             const d = buildDeck(s, copies[s.slug]);
             return (
               <Reveal key={s.slug} delay={(i % 2) * 0.06} className="card flex flex-col p-7 sm:p-9">
-                <p className="eyebrow" style={{ color: s.accent }}>{s.category}</p>
+                <p className="eyebrow" style={{ color: accentInk(s.accent) }}>{s.category}</p>
                 <h2 className="title mt-3 text-3xl">{s.name}</h2>
                 <p className="mt-2 text-fg-muted">{s.oneLiner}</p>
                 <p className="mt-4 text-sm text-fg-subtle">{d.slides.length} slides · PDF</p>

@@ -7,11 +7,11 @@ import { BackToMain } from "./BackToMain";
 import { EmailCTA } from "./EmailCTA";
 import { Logo, Wordmark } from "./Logo";
 
-export function Footer({ products: startups, copy }: { products: Pick<Startup, "slug" | "name">[]; copy: SiteCopy }) {
+export function Footer({ products: startups, copy, progressAsOf }: { products: Pick<Startup, "slug" | "name">[]; copy: SiteCopy; progressAsOf: string }) {
   return (
     <footer className="theme-dark border-t border-line bg-bg text-fg">
       <div className="container py-14 sm:py-20">
-        <div className="mb-10 empty:hidden">
+        <div className="back-to-main mb-10">
           <BackToMain variant="footer" />
         </div>
         <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
@@ -88,7 +88,7 @@ export function Footer({ products: startups, copy }: { products: Pick<Startup, "
         <div className={`${copy.freeUse ? "mt-6" : "mt-14"} flex flex-col gap-3 border-t border-line pt-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between`}>
           <p>© {new Date().getFullYear()} {site.legalName}. All rights reserved.</p>
           <p className="max-w-xl">
-            Not an offer of securities. Build-progress figures are from each product&apos;s own engineering trackers as of {copy.lastUpdated}. See the{" "}
+            Not an offer of securities. Build-progress figures are from each product&apos;s own engineering trackers as of {progressAsOf}. See the{" "}
             <Link href="/disclaimer" className="underline underline-offset-2 hover:text-fg">
               Investor Disclaimer
             </Link>

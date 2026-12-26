@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { CareersShell, JobFacts, Notice, Skills } from "@/components/careers/parts";
@@ -8,11 +9,11 @@ import { getSession } from "@/lib/dashboard/session";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Careers",
   description: "Open positions at WonderApps. Apply online; you'll get an email with a link to follow your application.",
-  alternates: { canonical: "/careers" },
-};
+  path: "/careers",
+});
 
 export default async function CareersPage() {
   let jobs: Job[] | null = null;
@@ -28,7 +29,7 @@ export default async function CareersPage() {
 
   return (
     <CareersShell>
-      <p className="eyebrow text-accent">Careers</p>
+      <p className="eyebrow text-accent-ink">Careers</p>
       <h1 className="display balance mt-4 text-[clamp(2.5rem,6vw,4.5rem)]">Work with us.</h1>
       <p className="lede mt-6 max-w-2xl text-lg text-fg-muted">Open positions across the portfolio. Apply online and you&apos;ll get an email with a link to follow your application.</p>
 

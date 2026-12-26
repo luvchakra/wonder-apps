@@ -138,6 +138,7 @@ test.describe("with a session", () => {
     await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
     await page.goto("/dashboard/tickets/app-1");
     await expect(page.getByRole("heading", { name: "APP-1" })).toBeVisible();
+    await expect(page).toHaveTitle("APP-1 · WonderApps portal");
   });
 
   test("Pitch decks opens and says why there is nothing to show", async ({ page }) => {

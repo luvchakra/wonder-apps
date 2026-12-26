@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Download, Printer } from "lucide-react";
@@ -13,6 +14,7 @@ import { CASES, rupees, summary } from "@/lib/pitch/model";
 import { palette } from "@/lib/pitch/palette";
 import { DOCS, type DocKey, type Pack } from "@/lib/pitch/schema";
 
+export const metadata: Metadata = { title: "Pitch deck" };
 export const dynamic = "force-dynamic";
 
 const pill = "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium hover:bg-white/10";
@@ -94,13 +96,13 @@ function Money({ p, href }: { p: Pack; href: string }) {
     <Card title="Financial model" hint="Three years, month by month, with live formulas. These are working assumptions, not results. Change the blue numbers in Excel.">
       <a className={pill} style={line} href={href} download><Download className="size-4" /> Excel</a>
       <div className="mt-4 grid gap-6 xl:grid-cols-2">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Three-year plan" tabIndex={0}>
           <table className={table}>
             <thead><tr style={{ color: "var(--d-ink-3)" }}><th className={th}>Plan</th><th className={th}>Year 1</th><th className={th}>Year 2</th><th className={th}>Year 3</th></tr></thead>
             <tbody>{rows.map(([l, v]) => <tr key={l}><th scope="row" className="border-t py-2 pr-4 font-normal" style={lineColor}>{l}</th>{v.map((x, i) => <td key={i} className={td} style={lineColor}>{x}</td>)}</tr>)}</tbody>
           </table>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="If things go better or worse" tabIndex={0}>
           <table className={table}>
             <thead><tr style={{ color: "var(--d-ink-3)" }}><th className={th}>If things go</th><th className={th}>Most cash needed</th><th className={th}>Pays for itself from</th></tr></thead>
             <tbody>{cases.map(({ name, s }) => <tr key={name}><th scope="row" className="border-t py-2 pr-4 font-normal" style={lineColor}>{name}</th><td className={td} style={lineColor}>{rupees(s.need)}</td><td className={td} style={lineColor}>{s.breakEven ?? "After year 3"}</td></tr>)}</tbody>

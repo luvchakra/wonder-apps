@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ArrowLeft } from "lucide-react";
 import { ApplyForm } from "@/components/careers/ApplyForm";
@@ -30,11 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const r = await load(id);
   if (r.state !== "ok") return { title: "Careers", robots: { index: false } };
-  return {
-    title: `${r.job.title} · Careers`,
-    description: r.job.description.replace(/\s+/g, " ").slice(0, 155),
-    alternates: { canonical: `/careers/${encodeURIComponent(id)}` },
-  };
+  return pageMeta({ title: `${r.job.title} · Careers`, description: r.job.description.replace(/\s+/g, " ").slice(0, 155), path: `/careers/${encodeURIComponent(id)}` });
 }
 
 /** schema.org JobPosting, serialised so no value can close the script element. */
@@ -60,6 +58,7 @@ function jobPostingLd(job: Extract<Loaded, { state: "ok" }>["job"], url: string)
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const r = await load(id);
+  if (r.state === "closed") notFound();
   const back = (
     <Link href="/careers" className="inline-flex items-center gap-1.5 text-sm text-fg-muted hover:text-fg">
       <ArrowLeft className="size-4" aria-hidden /> All open positions
@@ -69,9 +68,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     return (
       <CareersShell narrow>
         {back}
-        {r.state === "closed" ? (
-          <Notice title="This position is no longer open" action={{ href: "/careers", label: "See open positions" }} />
-        ) : r.state === "not_configured" ? (
+        {r.state === "not_configured" ? (
           <Notice title="Careers isn't set up yet">
             <p>Please check back soon.</p>
           </Notice>
@@ -90,7 +87,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jobPostingLd(job, url) }} />
       {back}
       <header className="mt-6">
-        {job.company ? <p className="eyebrow text-accent">{job.company}</p> : null}
+        {job.company ? <p className="eyebrow text-accent-ink">{job.company}</p> : null}
         <h1 className="display balance mt-3 text-[clamp(2rem,5vw,3.5rem)] break-words">{job.title}</h1>
         <div className="mt-4">
           <JobFacts job={job} />

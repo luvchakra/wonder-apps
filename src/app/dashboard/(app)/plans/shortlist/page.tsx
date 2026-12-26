@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { Card, Empty } from "@/components/dashboard/parts";
 import { FirmRow } from "@/components/dashboard/plans/client";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { byOrder } from "@/lib/plans/items";
 
+export const metadata: Metadata = { title: "Shortlist" };
 export const dynamic = "force-dynamic";
 
 export default function ShortlistPage() {
