@@ -1,10 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { noStore } from "@/lib/dashboard/request-guards";
 import { alertOnProblems } from "@/lib/dashboard/alerts";
 import { dashProducts, namesOf } from "@/lib/dashboard/products";
 import { collectAndStore } from "@/lib/dashboard/store";
 import { collectIfOn } from "@/lib/marketing/store";
+import { watchAll } from "@/lib/releases/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ export async function GET(req: Request) {
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!same(given, secret)) return NextResponse.json({ ok: false }, { status: 401, headers: noStore });
 
+  // A second clock for the releases, in case their own (/api/cron/releases) isn't called.
+  after(() => watchAll().catch(() => console.error("[releases] the look-over didn't finish")));
   // Marketing numbers come along; a problem there shows on its own pages and never fails this run.
   const [r, marketing] = await Promise.all([collectAndStore(), collectIfOn()]);
   if (marketing) console.log(`[marketing] read ${marketing.read} channels, ${marketing.problems.length} problems`);

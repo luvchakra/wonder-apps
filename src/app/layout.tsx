@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./tools.css";
 import { site } from "@/content/site";
 import { ScrollMemory } from "@/components/ScrollMemory";
 import { SiteChrome } from "@/components/SiteChrome";

@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
         destination: "https://works.wonderapps.biz/:path*",
         permanent: true,
       },
+      { source: "/tools", destination: "/#tools", permanent: false },
       // WonderAgent was renamed WonderID on 2026-09-26; keep links already shared with investors working.
       { source: "/startups/wonderagent", destination: "/startups/wonderid", permanent: true },
       { source: "/startups/wonderjobs", destination: "/startups/wonderworks", permanent: true },
