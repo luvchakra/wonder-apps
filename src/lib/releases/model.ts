@@ -228,14 +228,16 @@ export function existing(all: ChangeRow[], app: AppId, versionSha: string, prs: 
   return mine.find((c) => c.sha === versionSha && c.state !== "proposed" && c.state !== "superseded") ?? mine.find((c) => c.state === "proposed" && c.prs.some((p) => p.n === prs.at(-1)));
 }
 
-/** The version visitors get: the newest one that reached the live address, whatever its live check said. */
-export const serving = (all: ChangeRow[], app: AppId) => all.find((c) => c.app === app && c.stages.golive?.status === "passed" && c.release && c.state !== "rolledback");
+/** Went live later first. Not by number: a pull request opened long ago can go live after newer ones. */
+const byLive = (a: ChangeRow, b: ChangeRow) => Date.parse(b.liveAt ?? b.createdAt) - Date.parse(a.liveAt ?? a.createdAt);
+/** The version visitors get: the last one that reached the live address, whatever its live check said. */
+export const serving = (all: ChangeRow[], app: AppId) => [...all].sort(byLive).find((c) => c.app === app && c.stages.golive?.status === "passed" && c.release && c.state !== "rolledback");
 export const nextRelease = (all: ChangeRow[], app: AppId) => Math.max(0, ...all.filter((c) => c.app === app).map((c) => c.release ?? 0)) + 1;
 
 /** The versions the live site can go back to, newest first: each one was live, and its live check didn't fail. */
 export function rollbackTargets(all: ChangeRow[], app: AppId): ChangeRow[] {
   const now = serving(all, app);
-  return all.filter((c) => c.app === app && c.kind === "change" && (c.state === "live" || c.state === "past") && c.stages.live?.status !== "failed" && c.release && now?.release && c.release < now.release);
+  return all.filter((c) => c.app === app && c.kind === "change" && (c.state === "live" || c.state === "past") && c.stages.live?.status !== "failed" && c.release && now?.release && c.release < now.release).sort((a, b) => b.release! - a.release!);
 }
 /** What going back to `to` takes off the live site. */
 export const undoneBy = (all: ChangeRow[], to: ChangeRow) => all.filter((c) => c.app === to.app && c.kind === "change" && (c.release ?? 0) > to.release! && ["live", "past", "failed"].includes(c.state));
@@ -253,7 +255,7 @@ export const overtaken = (all: ChangeRow[], c: ChangeRow): Reason[] =>
 /* ---------------------------------------------------------------- what the pages show */
 
 /** Failed, and nothing newer has gone live since. */
-export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && x.id > c.id && (x.state === "live" || x.state === "past")));
+export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && (x.state === "live" || x.state === "past") && Date.parse(x.liveAt ?? x.createdAt) > Date.parse(c.updatedAt)));
 /** Something that ran beside the version visitors have now has failed: its automatic tests, or the check of the live site. */
 export const besideFailed = (c: ChangeRow) => c.state === "live" && (c.late?.status === "failed" || c.stages.live?.status === "failed");
 /** Does the full set of tests run beside this change, once it is live? */

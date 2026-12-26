@@ -362,3 +362,20 @@ test("the day is the founder's, not the server's", async () => {
   assert.equal(groupFor(l, "home", 7, [], new Date(Date.now() + 86_400_000), day), 7);
   assert.equal(groupFor(l, "ark", 7, [], new Date(), day), 7);
 });
+
+test("which version is live, and which to go back to, follow when they went live, not when their pull requests were opened", async () => {
+  set(false, false);
+  await send({ action: "checks", pr: 9, status: "passed", title: "Opened first", sha: sha("9"), tickets: [], fixes: [] });
+  const go = async (over: object) => {
+    const { id } = await open(over);
+    await send({ action: "gate", id });
+    await send({ action: "stage", id, stage: "golive", ...passed });
+    const r = releases.find((x) => x.id === id)!;
+    r.data.liveAt = new Date(Date.now() - (10 - r.data.release!) * 60_000).toISOString();
+  };
+  await go({ sha: sha("a"), prs: [{ n: 1, title: "A" }] });
+  await go({ sha: sha("b"), prs: [{ n: 9, title: "Opened first" }] });
+  assert.deepEqual([serving(await all(), "home")?.release, serving(await all(), "home")?.id], [2, 1]);
+  await go({ sha: sha("c"), prs: [{ n: 3, title: "C" }] });
+  assert.deepEqual(rollbackTargets(await all(), "home").map((c) => c.release), [2, 1]);
+});
