@@ -20,7 +20,7 @@ export type Bar = {
   /** "" when it has no date yet. */
   end: string;
   waits: string[];
-  status: "todo" | "doing" | "waiting" | "lawyer" | "done" | null;
+  status: RecordOf<"issues">["status"] | null;
   owner: "you" | "claude" | "pro" | "both" | null;
   /** Where a task belongs in the plan, such as "clear", "register" or "market". */
   phase: string;

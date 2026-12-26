@@ -91,3 +91,10 @@ test("every reminder is listed, and the count of tickets left stays right", () =
   const none = build([ticket({ parked: true, remind: "2026-01-01" })], { edition: "evening" });
   assert.match(none.subject, /none open, 1 reminder$/);
 });
+
+test("the email says whose input the open tickets need, and on each ticket", () => {
+  const m = build([ticket({ id: "ark-01", status: "lawyer", who: "pro" }), ticket({ id: "ark-02", status: "you", who: "you" }), ticket({ id: "ark-03", status: "customer", parked: true })]);
+  assert.match(m.text, /Dependent: 1 on you, 1 on a lawyer\./);
+  assert.match(m.text, /Dependent on lawyer/);
+  assert.match(m.html, /Dependent on you/);
+});

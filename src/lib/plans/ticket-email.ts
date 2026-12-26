@@ -2,7 +2,8 @@ import { day } from "./items";
 import type { Plans } from "./schema";
 import { lastAnswer, nextStep, questionOf, said, type Answer } from "./ticket-question";
 import { zonedDate } from "@/lib/dashboard/window";
-import { OWNER, PRIORITY, STATUS, priorityOf, remindersDue, sortTickets, ticketNumber, type Ticket } from "./tickets";
+import { needsText } from "./ticket-summary";
+import { DEPENDS, OWNER, PRIORITY, priorityOf, remindersDue, sortTickets, statusText, ticketNumber, type Depends, type Ticket } from "./tickets";
 
 /**
  * The twice-daily email of the most important open tickets and the next step on each. It is built
@@ -55,7 +56,8 @@ export function buildTicketEmail(plans: Pick<Plans, "issues" | "businesses">, op
   const on = (o: Intl.DateTimeFormatOptions) => opts.now.toLocaleDateString("en-GB", { ...o, timeZone: opts.timeZone });
   const date = on({ weekday: "long", day: "numeric", month: "long" });
   const heading = opts.edition === "morning" ? "Top tickets this morning" : "Top tickets this evening";
-  const summary = open.length ? `${count(open.length, "open ticket")}: ${urgent} urgent, ${yours} needing you.` : "No open tickets.";
+  const needs = needsText(Object.fromEntries(Object.keys(DEPENDS).map((d) => [d, open.filter((t) => t.status === d).length])) as Record<Depends, number>);
+  const summary = open.length ? `${count(open.length, "open ticket")}: ${urgent} urgent, ${yours} needing you.${needs && ` Dependent: ${needs}.`}` : "No open tickets.";
   const more = rest.length - top.length - asks.length;
   const moreText = more > 0 ? `${count(more, "more open ticket")} on the portal.` : "";
   const warning = opts.unreadable ? `${count(opts.unreadable, "record")} couldn’t be read, so a ticket may be missing here.` : "";
@@ -63,7 +65,7 @@ export function buildTicketEmail(plans: Pick<Plans, "issues" | "businesses">, op
     const severity = severityOf(t);
     const due = /^\d{4}-\d{2}-\d{2}$/.test(said(t.due)) ? day(said(t.due)) : "";
     const remind = reminders.includes(t) && `Reminder for ${day(said(t.remind))}`;
-    return [remind, appName(t), t.parked ? "Parked" : STATUS[t.status], severity !== undefined && `${SEVERITY[severity]} severity`, due && `Due ${due}`, said(t.waits) && `Waits on: ${said(t.waits)}`, `Owner: ${OWNER[t.who]}`].filter(Boolean).join(" · ");
+    return [remind, appName(t), statusText(t), severity !== undefined && `${SEVERITY[severity]} severity`, due && `Due ${due}`, said(t.waits) && `Waits on: ${said(t.waits)}`, `Owner: ${OWNER[t.who]}`].filter(Boolean).join(" · ");
   };
 
   const tokens = new Map(shown.map((t) => [t.id, opts.token?.(t) ?? null]));

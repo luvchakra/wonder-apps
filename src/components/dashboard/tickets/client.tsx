@@ -8,14 +8,14 @@ import { btn, field, fieldStyle, outline, soft, solid, useRecord, useSave } from
 import { IMAGE_TYPES, MAX_IMAGE } from "@/lib/plans/schema";
 import { blockedByThis, blockersOf, openBlockersOf, relatedTo } from "@/lib/plans/ticket-links";
 import { STANDS, standOf } from "@/lib/plans/ticket-summary";
-import { commentsOf, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, severityOf, SORTS, sortTickets, STATUS, ticketNumber, ticketText, TYPE, type Activity, type Sort, type Ticket } from "@/lib/plans/tickets";
+import { commentsOf, DEPENDS, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, severityOf, SORTS, sortTickets, STATUS, statusText, ticketNumber, ticketText, TYPE, type Activity, type Sort, type Ticket } from "@/lib/plans/tickets";
 
 type App = { id: string; name: string };
 type Status = keyof typeof STATUS;
 
 export const select = "h-10 rounded-xl border px-2 text-sm";
 /* Marks, never text colours: the word beside each dot carries the meaning. */
-const DOT: Record<Status, string> = { todo: "#8c8b84", doing: "#5b9dff", waiting: "#fab219", lawyer: "#b18cff", done: "#0ca30c" };
+const DOT: Record<Status, string> = { todo: "#8c8b84", doing: "#5b9dff", waiting: "#fab219", you: "#ff9f43", lawyer: "#b18cff", accountant: "#e07ad0", company: "#3fc1c9", customer: "#c9b458", check: "#8fa8c8", done: "#0ca30c" };
 export const Dot = ({ status }: { status: Status }) => <span className="size-2 shrink-0 rounded-full" style={{ background: DOT[status] }} aria-hidden />;
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -23,7 +23,7 @@ export const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { 
 export const options = (o: Record<string, string> | readonly string[]) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
 /* "active" is open without the parked ones. */
-const FILTERS = [["open", "Open"], ["active", "Not parked"], ["todo", STANDS.todo], ["doing", STANDS.doing], ["waiting", STANDS.waiting], ["lawyer", STANDS.lawyer], ["blocked", "Blocked"], ["parked", STANDS.parked], ["done", STANDS.done], ["all", "All"]] as const;
+const FILTERS = [["open", "Open"], ["active", "Not parked"], ["todo", STANDS.todo], ["doing", STANDS.doing], ["waiting", STANDS.waiting], ...Object.entries(DEPENDS), ["blocked", "Blocked"], ["parked", STANDS.parked], ["done", STANDS.done], ["all", "All"]] as const;
 const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : f === "blocked" ? openBlockersOf(t, all).length > 0 : f === "open" ? t.status !== "done" : f === "active" ? t.status !== "done" && !t.parked : standOf(t) === f);
 
 /** The list. Filters and order live in the address, so coming back from a ticket keeps them; the search text doesn't, because it can quote a ticket. */
@@ -137,7 +137,7 @@ const Blocked = ({ t, all }: { t: Ticket; all: Ticket[] }) => {
 const RemindOn = ({ t }: { t: Ticket }) => (t.remind && t.status !== "done" ? <span className="mt-0.5 block text-xs" style={{ color: "var(--d-ink-2)" }}>Reminder on {day(t.remind)}</span> : null);
 
 export const StatusOf = ({ t }: { t: Ticket }) => (
-  <span className="inline-flex items-center gap-2 text-xs"><Dot status={t.status} />{STANDS[standOf(t)]}</span>
+  <span className="inline-flex items-center gap-2 text-xs"><Dot status={t.status} />{statusText(t)}</span>
 );
 
 const BLANK = { title: "", type: "bug", pri: 1, severity: 1, who: "claude", next: "", due: "", fix: "", why: "" };

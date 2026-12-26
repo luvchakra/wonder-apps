@@ -176,15 +176,16 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   free number (`ark-11` is ARK-11). Numbers are never reused or changed, so a ticket can't move to another app.
 - Fields besides the plan ones: `type`, `pri` (0 urgent, 1 normal, 2 low), `severity` (0 critical, 1 major,
   2 minor), `next` (the exact next step), `waits` (who it waits on, in words), `ask` (the one yes or no
-  question to answer; empty it once answered), `status` (`todo`, `doing`, `waiting`, `lawyer` for "Dependent on
-  lawyer", which only tickets have, or `done`), `parked` (true: on hold on
+  question to answer; empty it once answered), `status` (`todo`; `doing`; `waiting`: the app's project was asked and hasn't
+  started; whose input is needed first, on tickets only: `you`, `lawyer`, `accountant`, `company` (an outside company), `customer` or
+  `check` (a check or test run); or `done`), `parked` (true: on hold on
   purpose, listed after the open ones), `due`, `remind`, `area`, `fix` (details) and `why` (the problem and why it matters).
 - `activity` holds the comments and the audit history (`{ at, by, kind: "comment" | "change", text }`), shown
   apart on the ticket. A change entry says what each field was and became. The site adds one on every save and
   refuses a change it can't record; a change made straight in the database must add its own entry.
 - The top of the list page sums up where things stand (`src/lib/plans/ticket-summary.ts`), always from the
   stored tickets: in words, by status for each app, what needs the founder, and what is critical and open.
-- The Kanban board (`board.tsx`) has a column per status, plus Parked. Moving a card saves the status (or
+- The Kanban board (`board.tsx`) has a column per status, plus Parked. An empty "Dependent on" column is hidden. Moving a card saves the status (or
   `parked`) like any other edit, so it is in the audit history. Dragging works with a mouse, and each card also has a menu.
 - `remind` (`YYYY-MM-DD`, set on the ticket) brings a ticket back, parked ones included. From that day in India it is
   an alert at the top of every dashboard page and in the evening ticket email, until someone dismisses it (which

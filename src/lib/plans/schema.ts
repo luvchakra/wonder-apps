@@ -8,7 +8,7 @@ import { z } from "zod";
 const text = (max: number) => z.string().max(max);
 const date = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
 const status = z.enum(["todo", "doing", "waiting", "done"]);
-const ticketStatus = z.enum(["todo", "doing", "waiting", "lawyer", "done"]);
+const ticketStatus = z.enum(["todo", "doing", "waiting", "you", "lawyer", "accountant", "company", "customer", "check", "done"]);
 const focus = z.enum(["live", "market", ""]);
 const owner = z.enum(["you", "claude", "pro", "both"]);
 const type = z.enum(["bug", "feature", "task"]);

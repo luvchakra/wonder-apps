@@ -7,9 +7,22 @@ import type { RecordOf } from "./schema";
 export type Ticket = RecordOf<"issues">;
 export type Activity = NonNullable<Ticket["activity"]>[number];
 
-export const STATUS = { todo: "To do", doing: "In progress", waiting: "Waiting", lawyer: "Dependent on lawyer", done: "Done" } as const;
-/** Tasks have no "Dependent on lawyer" status; only tickets do. */
-export const TASK_STATUS = { todo: STATUS.todo, doing: STATUS.doing, waiting: STATUS.waiting, done: STATUS.done } as const;
+/** Whose input a ticket needs first. Each one is a status of its own. */
+export const DEPENDS = {
+  you: "Dependent on you",
+  lawyer: "Dependent on lawyer",
+  accountant: "Dependent on accountant",
+  company: "Dependent on outside company",
+  customer: "Dependent on a customer",
+  check: "Waiting for a check",
+} as const;
+export type Depends = keyof typeof DEPENDS;
+/** `waiting`: the app's own project was asked and hasn't started. */
+export const STATUS = { todo: "To do", doing: "In progress", waiting: "Waiting on the app", ...DEPENDS, done: "Done" } as const;
+/** Tasks say only that they wait; whose input is needed is for tickets. */
+export const TASK_STATUS = { todo: STATUS.todo, doing: STATUS.doing, waiting: "Waiting", done: STATUS.done } as const;
+/** The status in words. A parked ticket still says whose input it needs. */
+export const statusText = (t: Pick<Ticket, "status" | "parked">) => (t.status === "done" || !t.parked ? STATUS[t.status] : Object.hasOwn(DEPENDS, t.status) ? `Parked, ${STATUS[t.status].toLowerCase()}` : "Parked");
 export const OWNER = { you: "You", claude: "Claude", pro: "CA or lawyer", both: "You and Claude" } as const;
 export const TYPE = { bug: "Bug", feature: "Feature request", task: "Task" } as const;
 export const PRIORITY = ["Urgent", "Normal", "Low"] as const;
@@ -83,7 +96,7 @@ export function ticketText(t: Ticket, appName: string): string {
   const comments = commentsOf(t);
   return [
     `${ticketNumber(t.id)}: ${t.title}`,
-    [`App: ${appName}`, t.type && `Type: ${TYPE[t.type]}`, `Priority: ${PRIORITY[priorityOf(t)]}`, t.severity !== undefined && `Severity: ${severityOf(t)}`, t.area && `Area: ${t.area}`, t.due && `Due: ${t.due}`, `Status: ${STATUS[t.status]}`, t.blockedBy?.length && `Blocked by: ${numbers(t.blockedBy)}`, t.related?.length && `Related to: ${numbers(t.related)}`].filter(Boolean).join("\n"),
+    [`App: ${appName}`, t.type && `Type: ${TYPE[t.type]}`, `Priority: ${PRIORITY[priorityOf(t)]}`, t.severity !== undefined && `Severity: ${severityOf(t)}`, t.area && `Area: ${t.area}`, t.due && `Due: ${t.due}`, `Status: ${statusText(t)}`, t.blockedBy?.length && `Blocked by: ${numbers(t.blockedBy)}`, t.related?.length && `Related to: ${numbers(t.related)}`].filter(Boolean).join("\n"),
     t.why && `Problem and why it matters:\n${t.why}`,
     t.next && `Next step:\n${t.next}`,
     t.fix && `Details:\n${t.fix}`,

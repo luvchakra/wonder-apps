@@ -1,4 +1,4 @@
-import type { Plans } from "./schema";
+import type { Plans, RecordOf } from "./schema";
 
 /** One shape for tasks and issues, so every view lists them the same way. */
 export type Item = {
@@ -12,7 +12,7 @@ export type Item = {
   why: string;
   due: string;
   first: boolean;
-  status: "todo" | "doing" | "waiting" | "lawyer" | "done";
+  status: RecordOf<"issues">["status"];
   focus: "live" | "market" | "";
   /** Its heading in the backlog. */
   group: "live" | "market" | "later";
