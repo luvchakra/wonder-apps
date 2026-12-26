@@ -20,6 +20,9 @@ export function DevMarkdown({ markdown, base, openSections = 2 }: { markdown: st
       );
     },
     img: () => null,
+    // Wide tables scroll sideways, so the keyboard must reach them; an empty corner cell isn't a heading.
+    table: ({ children }) => <table tabIndex={0}>{children}</table>,
+    th: ({ children }) => (children ? <th>{children}</th> : <td />),
     h1: () => null, // the section already carries the file's title
   };
   const md = (text: string) => (

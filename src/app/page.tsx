@@ -1,3 +1,5 @@
+import { accentInk } from "@/lib/accent";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Download, FileText, Presentation } from "lucide-react";
 import { Hero } from "@/components/Hero";
@@ -10,6 +12,8 @@ import { deckFile } from "@/content/decks";
 import { totalsFor } from "@/content/progress";
 import { getLatestProgress, getStartups } from "@/lib/content/load";
 
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
 export default async function Home() {
   const [startups, latest] = await Promise.all([getStartups(), getLatestProgress()]);
   // Floored to the hundred so the copy can never overstate what the trackers show.
@@ -17,6 +21,7 @@ export default async function Home() {
   const citedFigures = startups.reduce((n, s) => n + s.market.figures.length, 0);
   return (
     <>
+      <div data-home hidden />
       <Hero products={startups.map(({ slug, name, category, accent, screens }) => ({ slug, name, category, accent, screens }))} />
 
       {/* Snapshot */}
@@ -34,14 +39,14 @@ export default async function Home() {
               {startups.map((s, i) => (
                 <Reveal as="li" key={s.slug} delay={(i % 3) * 0.05} className="grid gap-5 bg-bg p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
                   <div className="lg:col-span-4">
-                    <p className="eyebrow" style={{ color: s.accent }}>
+                    <p className="eyebrow" style={{ color: accentInk(s.accent) }}>
                       {s.category}
                     </p>
                     <h3 className="title mt-2 text-2xl">{s.name}</h3>
                     <p className="mt-1 text-sm text-fg-muted">{s.tagline}</p>
                   </div>
                   <div className="lg:col-span-4">
-                    <p className="display text-[clamp(1.75rem,3vw,2.5rem)] leading-none" style={{ color: s.accent }}>
+                    <p className="display text-[clamp(1.75rem,3vw,2.5rem)] leading-none" style={{ color: accentInk(s.accent) }}>
                       {s.market.figures[0]?.figure}
                     </p>
                     <p className="mt-2 text-sm leading-snug text-fg-muted">{s.market.figures[0]?.label}</p>
@@ -53,7 +58,7 @@ export default async function Home() {
                     <Link href={`/startups/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-bg transition-opacity hover:opacity-85">
                       Deep dive <ArrowRight className="size-3.5" />
                     </Link>
-                    <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-1.5 hover:underline underline-offset-4" style={{ color: s.accent }}>
+                    <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-1.5 hover:underline underline-offset-4" style={{ color: accentInk(s.accent) }}>
                       <Presentation className="size-4" /> View deck
                     </Link>
                     <a href={deckFile(s.slug)} download className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg hover:underline underline-offset-4">
@@ -113,7 +118,7 @@ export default async function Home() {
                 <Link href="/contact" className="inline-flex h-11 items-center gap-2 rounded-full bg-fg px-5 font-medium text-bg transition-opacity hover:opacity-85">
                   Meet the founder <ArrowRight className="size-4" />
                 </Link>
-                <Link href="/appstracker" className="inline-flex h-11 items-center gap-2 rounded-full px-5 font-medium text-accent hover:underline underline-offset-4">
+                <Link href="/appstracker" className="inline-flex h-11 items-center gap-2 rounded-full px-5 font-medium text-accent-ink hover:underline underline-offset-4">
                   <FileText className="size-4" /> See the engineering trackers
                 </Link>
               </div>

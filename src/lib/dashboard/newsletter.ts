@@ -44,12 +44,19 @@ function highlights(snaps: Record<string, AppSnapshot>, nameOf: (slug: string) =
 
 const cell = (label: string, value: string, d: Delta | null, good: "up" | "down" | "neutral" | undefined, last = false) => {
   const t = tone(d, good);
-  return `<td width="25%" valign="top" style="padding:14px 14px 12px;${last ? "" : "border-right:1px solid #ececef;"}">
+  return `<td width="50%" valign="top" style="padding:14px 14px 12px;${last ? "" : "border-right:1px solid #ececef;"}">
 <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a8a8f;line-height:1.3">${esc(label)}</div>
 <div style="font-size:26px;font-weight:700;letter-spacing:-.02em;color:#111;margin-top:6px;line-height:1">${esc(value)}</div>
 <div style="font-size:12px;margin-top:7px;color:#555">${d ? `<span style="color:${TONE[t]}">${ARROW(d)}</span> <strong style="color:#111">${esc(d.text)}</strong> <span style="color:#8a8a8f">vs previous</span>` : '<span style="color:#8a8a8f">&nbsp;</span>'}</div>
 </td>`;
 };
+
+/** Cells two to a row: four long labels side by side made the whole email wider than a phone. */
+const pairs = (cells: string[]) =>
+  Array.from({ length: Math.ceil(cells.length / 2) }, (_, i) => {
+    const row = cells.slice(i * 2, i * 2 + 2);
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed${i ? ";border-top:1px solid #ececef" : ""}"><tr>${row.join("")}${row.length < 2 ? '<td width="50%"></td>' : ""}</tr></table>`;
+  }).join("");
 
 /** Daily bars as table cells (SVG and CSS charts are unreliable in mail clients). */
 function bars(values: number[], color: string) {
@@ -96,12 +103,12 @@ export function buildNewsletter(opts: {
   const first = hl.find((h) => /\d+%/.test(h));
   const subject = `WonderApps ${kicker.toLowerCase().replace(" briefing", "")} · ${title}${first ? `: ${first.replace(/^[^:]+: /, "").replace(/\.$/, "")}` : ""}`.slice(0, 120);
 
-  const strip = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #ececef;border-radius:14px;background:#fff"><tr>${[
+  const strip = `<div style="border:1px solid #ececef;border-radius:14px;background:#fff">${pairs([
     cell("Users", formatValue(roll.users, "int"), null, "up"),
-    cell("New signups", formatValue(roll.newUsers, "int"), newD, "up"),
+    cell("New signups", formatValue(roll.newUsers, "int"), newD, "up", true),
     cell("Monthly active", formatValue(roll.mau, "int"), null, "up"),
     cell("Paying", formatValue(roll.paying, "int"), null, "up", true),
-  ].join("")}</tr></table>`;
+  ])}</div>`;
 
   const blocks = apps
     .map((a) => {
@@ -111,15 +118,14 @@ export function buildNewsletter(opts: {
       const old = s?.failed ? `<p style="margin:12px 14px 0;font-size:13px;color:#8a5a00">Couldn't reach this product's database this time. These numbers were read on ${shortDay(zonedDate(new Date(s.fetchedAt), w.tz))}.</p>` : "";
       let body: string;
       if (!live) {
-        body = `<p style="margin:12px 0 0;font-size:13px;color:#8a8a8f">${s?.status === "unreachable" ? "Couldn't reach this product's database this time." : "Not connected to the dashboard yet."}</p>`;
+        body = `<p style="margin:0;padding:12px 0 16px;font-size:13px;color:#6e6e73">${s?.status === "unreachable" ? "Couldn't reach this product's database this time." : "Not connected to the dashboard yet."}</p>`;
       } else {
         const stats = headlineStats(a).slice(0, 4);
         const cells = stats.map((m, i) => {
           if (m.kind !== "stat") return "";
           const r = result(s, m.id, "stat");
-          return cell(m.label, formatValue(r?.value, m.format as Format), m.snapshot ? null : delta(r?.value ?? null, r?.prev), m.good, i === stats.length - 1);
+          return cell(m.label, formatValue(r?.value, m.format as Format), m.snapshot ? null : delta(r?.value ?? null, r?.prev), m.good, i % 2 === 1);
         });
-        while (cells.length < 4) cells.push('<td width="25%"></td>');
         const sid = PORTFOLIO_KEYS[a.slug]?.signups;
         const sr = sid ? result(s, sid, "series") : null;
         let chart = "";
@@ -136,7 +142,7 @@ export function buildNewsletter(opts: {
         const flagHtml = flags.length
           ? `<div style="margin:0 14px 14px;padding:10px 12px;background:#fff6e6;border-radius:10px;font-size:12.5px;color:#7a5200">${flags.map((t) => `<div>⚠ ${esc(t.title)}${t.detail ? `: ${esc(t.detail)}` : ""}</div>`).join("")}</div>`
           : "";
-        body = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;border-top:1px solid #ececef"><tr>${cells.join("")}</tr></table>${chart}${flagHtml}`;
+        body = `<div style="margin-top:12px;border-top:1px solid #ececef">${pairs(cells)}</div>${chart}${flagHtml}`;
       }
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border:1px solid #ececef;border-radius:14px;background:#fff;border-top:4px solid ${color}"><tr><td style="padding:16px 14px 0">
 <div style="font-size:17px;font-weight:700;color:#111">${esc(nameOf(a.slug))}</div>

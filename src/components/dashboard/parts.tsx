@@ -99,7 +99,7 @@ export function Card({ title, hint, children, className = "", right }: { title: 
     <section className={`dash-card p-5 sm:p-6 ${className}`}>
       <header className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-[15px] font-semibold" style={{ color: "#fff" }}>{title}</h3>
+          <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}>{title}</h2>
           {hint ? <p className="mt-1 max-w-xl text-xs leading-relaxed" style={{ color: "#8c8b84" }}>{hint}</p> : null}
         </div>
         {right}

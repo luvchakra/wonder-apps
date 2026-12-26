@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Card, Empty } from "@/components/dashboard/parts";
 import { DecisionForm, GoLiveFacts, ItemRow } from "@/components/dashboard/plans/client";
 import { GoLiveChart } from "@/components/dashboard/plans/GoLiveChart";
@@ -5,6 +6,7 @@ import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { forChart } from "@/lib/plans/chart";
 import { byOrder, toItems } from "@/lib/plans/items";
 
+export const metadata: Metadata = { title: "Go live" };
 export const dynamic = "force-dynamic";
 
 export default function GoLivePage() {

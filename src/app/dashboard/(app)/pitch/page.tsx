@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Card } from "@/components/dashboard/parts";
 import { CompanyForm } from "@/components/dashboard/pitch/client";
@@ -7,6 +8,7 @@ import { drawDeck } from "@/lib/pitch/deck";
 import { gaps } from "@/lib/pitch/fill";
 import { palette } from "@/lib/pitch/palette";
 
+export const metadata: Metadata = { title: "Pitch decks" };
 export const dynamic = "force-dynamic";
 
 export default function PitchIndex() {

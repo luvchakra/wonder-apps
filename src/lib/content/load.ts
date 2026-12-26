@@ -121,6 +121,17 @@ export const getLatestProgress = cache(async (): Promise<Map<string, { snapshot:
   return new Map(latest.map((s) => [s.product_slug, { snapshot: s, rows: rows.get(s.id) ?? [] }]));
 });
 
+/**
+ * The day the progress figures are as of, in words: the oldest of the products' last readings, so a
+ * product that can't be read holds the date back instead of being passed off as current.
+ */
+export function progressAsOf(days: string[]): string {
+  const oldest = [...days].sort()[0];
+  if (!oldest) throw new Error("No progress snapshots; run the progress recorder first.");
+  return new Date(`${oldest}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+export const getProgressAsOf = async () => progressAsOf([...(await getLatestProgress()).values()].map((l) => l.snapshot.captured_on));
+
 /** Every snapshot's totals, oldest first: the series behind the trend charts. */
 export const getProgressHistory = cache(async (): Promise<Snapshot[]> =>
   restGet<Snapshot[]>(`progress_snapshots?select=${SNAPSHOT_COLS}&order=captured_on.asc,product_slug.asc`, PROGRESS),

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLegalDoc, getLegalDocs, getSiteCopy } from "@/lib/content/load";
@@ -15,7 +16,7 @@ export async function generateStaticParams(): Promise<Params[]> {
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
   const d = await getLegalDoc(slug);
-  return d ? { title: d.title, description: d.summary } : {};
+  return d ? pageMeta({ title: d.title, description: d.summary, path: `/${slug}` }) : {};
 }
 
 export default async function LegalPage({ params }: { params: Promise<Params> }) {

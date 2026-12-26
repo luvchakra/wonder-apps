@@ -84,7 +84,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
         <button type="button" className={btn} onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous slide"><ChevronLeft size={18} /></button>
         <button type="button" className={btn} onClick={() => go(index + 1)} disabled={index === total - 1} aria-label="Next slide"><ChevronRight size={18} /></button>
         <span className="min-w-14 text-[13px] tabular-nums text-white/70">{index + 1} / {total}</span>
-        <div className="hidden h-1 flex-1 overflow-hidden rounded-full bg-white/10 sm:block" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1}>
+        <div className="hidden h-1 flex-1 overflow-hidden rounded-full bg-white/10 sm:block" role="progressbar" aria-label="Slide" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1}>
           <div className="h-full rounded-full" style={{ width: `${((index + 1) / total) * 100}%`, background: deck.startup.accent }} />
         </div>
         <span className="flex-1 sm:hidden" />

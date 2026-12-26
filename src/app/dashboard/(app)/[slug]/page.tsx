@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppHeader, AppView } from "@/components/dashboard/AppView";
 import { RangeTabs } from "@/components/dashboard/RangeTabs";
@@ -12,6 +13,11 @@ import { appColor } from "@/lib/dashboard/colors";
 import { readStatHistory } from "@/lib/dashboard/store";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: (await dashProducts().catch(() => [])).find((s) => s.slug === slug)?.name ?? "App" };
+}
 
 export default async function AppPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ range?: string }> }) {
   await requireSession();

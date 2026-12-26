@@ -1,10 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, Empty } from "@/components/dashboard/parts";
+import { notFound } from "next/navigation";
+import { Card } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { TicketComments, TicketHistory, TicketLinks, TicketView } from "@/components/dashboard/tickets/client";
 import { commentsOf, ticketNumber } from "@/lib/plans/tickets";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return { title: ticketNumber((await params).id) };
+}
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -13,7 +19,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       {(plans) => {
         const t = plans.issues.find((x) => x.id.toLowerCase() === id.toLowerCase());
         const all = <Link href="/dashboard/tickets" className="shrink-0 text-sm underline underline-offset-2">All tickets</Link>;
-        if (!t) return <><Empty>There is no ticket with that number.</Empty>{all}</>;
+        if (!t) notFound();
         const app = t.app === "hub" ? "Shared" : (plans.businesses.find((b) => b.id === t.app)?.name ?? t.app);
         return (
           <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">

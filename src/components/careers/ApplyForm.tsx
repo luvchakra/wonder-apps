@@ -83,7 +83,7 @@ export function ApplyForm({ jobId, consent }: { jobId: string; consent: string }
   if (status.state === "sent")
     return (
       <div className="card p-8 text-center" role="status">
-        <CheckCircle2 className="mx-auto size-12 text-accent" aria-hidden />
+        <CheckCircle2 className="mx-auto size-12 text-accent-ink" aria-hidden />
         <p className="title mt-4 text-xl">Application sent. Check your email for a confirmation and a link to follow it.</p>
       </div>
     );
@@ -91,7 +91,7 @@ export function ApplyForm({ jobId, consent }: { jobId: string; consent: string }
     return (
       <div className="card p-8 text-center" role="status">
         <p className="title text-xl">This position is no longer open</p>
-        <Link href="/careers" className="mt-4 inline-block text-sm font-medium text-accent underline-offset-4 hover:underline">
+        <Link href="/careers" className="mt-4 inline-block text-sm font-medium text-accent-ink underline-offset-4 hover:underline">
           See open positions
         </Link>
       </div>

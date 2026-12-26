@@ -160,3 +160,10 @@ textarea{box-sizing:border-box;width:100%;margin-bottom:8px;padding:10px;border:
 ${body(true)}`;
   return { subject, html, text, ...(shown.some((t) => tokens.get(t.id)) ? { amp } : {}) };
 }
+
+/** Sent in place of the list when the tickets can't be read. */
+export const ticketsUnreadEmail = (origin: string): TicketEmail => ({
+  subject: "Tickets couldn't be read",
+  text: `The tickets couldn't be read just now, so there is no list this time. See ${origin}/dashboard/tickets`,
+  html: `<p style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">The tickets couldn't be read just now, so there is no list this time. <a href="${origin}/dashboard/tickets">Open the tickets page</a>.</p>`,
+});

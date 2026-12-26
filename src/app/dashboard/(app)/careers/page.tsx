@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import { CareersKeyForm } from "@/components/dashboard/CareersKeyForm";
 import { keyStatus } from "@/lib/careers/key";
 import { requireSession } from "@/lib/dashboard/session";
 
+export const metadata: Metadata = { title: "Careers" };
 export const dynamic = "force-dynamic";
 
 /** Where an admin pastes the WonderJobs career-site key. The page only ever receives the mask. */

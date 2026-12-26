@@ -1,3 +1,4 @@
+import { accentInk } from "@/lib/accent";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Download, ExternalLink, Lock, Presentation } from "lucide-react";
@@ -27,7 +28,7 @@ export function StartupHero({ s }: { s: Startup }) {
           {s.logo ? (
             <Image src={s.logo.dark} alt={`${s.name} logo`} width={720} height={135} className="mx-auto h-9 w-auto sm:h-11" priority />
           ) : (
-            <p className="eyebrow" style={{ color: s.accent }}>
+            <p className="eyebrow" style={{ color: accentInk(s.accent) }}>
               {s.name}
             </p>
           )}
@@ -110,7 +111,7 @@ export function Solution({ s }: { s: Startup }) {
         <div className="mt-16 grid gap-px overflow-hidden rounded-3xl border border-line bg-line md:grid-cols-2">
           {s.solution.pillars.map((p, i) => (
             <Reveal key={p.title} delay={i * 0.06} className="bg-bg p-7 sm:p-10">
-              <Eyebrow style={{ color: s.accent }}>{String(i + 1).padStart(2, "0")}</Eyebrow>
+              <Eyebrow style={{ color: accentInk(s.accent) }}>{String(i + 1).padStart(2, "0")}</Eyebrow>
               <h3 className="title mt-4 text-2xl">{p.title}</h3>
               <p className="mt-3 leading-relaxed text-fg-muted">{p.body}</p>
             </Reveal>
@@ -178,7 +179,7 @@ export function Market({ s }: { s: Startup }) {
           <ul className="mt-3 grid gap-2">
             {s.market.segments.map((seg) => (
               <li key={seg} className="flex items-start gap-3 text-[15px]">
-                <Check className="mt-0.5 size-4 shrink-0" style={{ color: s.accent }} />
+                <Check className="mt-0.5 size-4 shrink-0" style={{ color: accentInk(s.accent) }} />
                 {seg}
               </li>
             ))}
@@ -187,7 +188,7 @@ export function Market({ s }: { s: Startup }) {
         <div className="grid gap-4 self-center">
           {s.market.whyNow.map((w, i) => (
             <Reveal key={w} delay={0.1 + i * 0.08} className="card p-6 sm:p-7">
-              <p className="eyebrow" style={{ color: s.accent }}>
+              <p className="eyebrow" style={{ color: accentInk(s.accent) }}>
                 Why now · {i + 1}
               </p>
               <p className="mt-3 text-lg leading-snug font-medium tracking-tight">{w}</p>
@@ -205,14 +206,14 @@ export function Market({ s }: { s: Startup }) {
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {s.market.figures.map((f, i) => (
               <Reveal key={f.label} as="li" delay={(i % 3) * 0.06} className="card flex flex-col p-6 sm:p-7">
-                <p className="display text-[clamp(2rem,3.4vw,2.75rem)] leading-none tracking-tight" style={{ color: s.accent }}>
+                <p className="display text-[clamp(2rem,3.4vw,2.75rem)] leading-none tracking-tight" style={{ color: accentInk(s.accent) }}>
                   {f.figure}
                 </p>
                 <p className="mt-3 text-[15px] font-medium leading-snug">{f.label}</p>
                 {f.detail ? <p className="mt-2 text-sm leading-relaxed text-fg-muted">{f.detail}</p> : null}
                 <div className="mt-auto pt-5 text-xs leading-relaxed text-fg-subtle">
                   {f.note ? <p className="mb-2">{f.note}</p> : null}
-                  <a href={f.source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-1.5 font-medium underline-offset-4 hover:underline" style={{ color: s.accent }}>
+                  <a href={f.source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-1.5 font-medium underline-offset-4 hover:underline" style={{ color: accentInk(s.accent) }}>
                     <ExternalLink className="mt-0.5 size-3 shrink-0" />
                     <span>
                       {f.source.publisher}, {f.source.year}
@@ -240,7 +241,7 @@ export function DeckSection({ deck }: { deck: Deck }) {
         <Reveal delay={0.08} className="mx-auto mt-12 max-w-5xl">
           <DeckViewer deck={deck} />
           <p className="mt-4 text-center text-sm text-fg-subtle">
-            <a href={deck.file} download={deck.fileName} className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline" style={{ color: s.accent }}>
+            <a href={deck.file} download={deck.fileName} className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline" style={{ color: accentInk(s.accent) }}>
               <Download className="size-3.5" /> Download the PDF
             </a>
           </p>
@@ -268,13 +269,13 @@ export function BusinessModel({ s }: { s: Startup }) {
               ) : null}
               <div style={p.featured ? ({ "--tw-ring-color": s.accent } as React.CSSProperties) : undefined} className="absolute inset-0 rounded-[inherit] ring-inherit" aria-hidden />
               <h3 className="title text-2xl">{p.name}</h3>
-              <p className="mt-1 text-sm font-medium" style={{ color: s.accent }}>
+              <p className="mt-1 text-sm font-medium" style={{ color: accentInk(s.accent) }}>
                 {p.tagline}
               </p>
               <ul className="mt-6 space-y-2.5 text-[15px] text-fg-muted">
                 {p.bullets.map((b) => (
                   <li key={b} className="flex items-start gap-2.5">
-                    <Check className="mt-1 size-4 shrink-0" style={{ color: s.accent }} />
+                    <Check className="mt-1 size-4 shrink-0" style={{ color: accentInk(s.accent) }} />
                     {b}
                   </li>
                 ))}
@@ -298,7 +299,7 @@ export function MoatAndTraction({ s }: { s: Startup }) {
         <div className="mt-12 grid gap-4 md:grid-cols-3">
           {s.moat.map((m, i) => (
             <Reveal key={m.title} delay={i * 0.07} className="rounded-3xl border border-line p-7">
-              <Lock className="size-5" style={{ color: s.accent }} />
+              <Lock className="size-5" style={{ color: accentInk(s.accent) }} />
               <h3 className="title mt-4 text-xl">{m.title}</h3>
               <p className="mt-2 leading-relaxed text-fg-muted">{m.body}</p>
             </Reveal>
@@ -315,7 +316,7 @@ export function MoatAndTraction({ s }: { s: Startup }) {
           ))}
         </div>
         <Reveal delay={0.2} className="mt-6">
-          <Link href={`/appstracker#${s.slug}`} className="inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" style={{ color: s.accent }}>
+          <Link href={`/appstracker#${s.slug}`} className="inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" style={{ color: accentInk(s.accent) }}>
             See every module and epic, live from the repo <ArrowRight className="size-3.5" />
           </Link>
         </Reveal>
@@ -335,7 +336,7 @@ export function RoadmapAndAsk({ s }: { s: Startup }) {
         <div className="mt-12 grid gap-4 md:grid-cols-3">
           {s.roadmap.map((r, i) => (
             <Reveal key={r.horizon} delay={i * 0.07} className="rounded-3xl border border-line p-7">
-              <p className="eyebrow" style={{ color: s.accent }}>
+              <p className="eyebrow" style={{ color: accentInk(s.accent) }}>
                 {r.horizon}
               </p>
               <ul className="mt-4 space-y-3 text-[15px] text-fg-muted">

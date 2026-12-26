@@ -75,7 +75,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
           </button>
         ))}
       </div>
-      <div className="hidden overflow-x-auto lg:block">
+      <div className="hidden overflow-x-auto lg:block" role="region" aria-label="Ticket list" tabIndex={0}>
         <table className="w-full min-w-[1040px] text-left text-sm" style={{ color: "var(--d-ink-2)" }}>
           <thead>
             <tr className="text-xs" style={soft}>
@@ -292,11 +292,11 @@ function TicketText({ ticket }: { ticket: Ticket }) {
       <div className="mt-5 grid gap-4 text-sm" style={{ color: "var(--d-ink-2)" }}>
         {TEXT_FIELDS.filter(([k]) => k !== "title" && (saved[k] || k === "why" || k === "next")).map(([k, label]) => (
           <div key={k}>
-            <h4 className="font-medium" style={{ color: "#fff" }}>{label}</h4>
+            <h3 className="font-medium" style={{ color: "#fff" }}>{label}</h3>
             <p className="mt-1 whitespace-pre-wrap break-words">{saved[k] || "Nothing written yet."}</p>
           </div>
         ))}
-        {saved.due ? <div><h4 className="font-medium" style={{ color: "#fff" }}>Due</h4><p className="mt-1">{day(saved.due)}</p></div> : null}
+        {saved.due ? <div><h3 className="font-medium" style={{ color: "#fff" }}>Due</h3><p className="mt-1">{day(saved.due)}</p></div> : null}
         <div className="flex items-center gap-3">
           <button type="button" className={btn} style={outline} onClick={() => setOpen(true)}>Edit text and due date</button>
           {note}
@@ -363,7 +363,7 @@ export function TicketLinks({ ticket, tickets }: { ticket: Ticket; tickets: Tick
     <>
       {(Object.keys(KINDS) as Kind[]).filter((k) => lists[k].length).map((k) => (
         <div key={k} className="mb-4">
-          <h4 className="text-sm font-medium" style={{ color: "#fff" }}>{KINDS[k]}</h4>
+          <h3 className="text-sm font-medium" style={{ color: "#fff" }}>{KINDS[k]}</h3>
           <ul>
             {sortTickets(lists[k]).map((x) => (
               <li key={x.id} className="flex items-start justify-between gap-2 py-1.5 text-sm">

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertOctagon, AlertTriangle, ArrowUpRight, CheckCircle2, Info } from "lucide-react";
 import { TimeChart } from "@/components/dashboard/charts";
@@ -16,6 +17,7 @@ import { apps } from "@/lib/dashboard/registry";
 import { RANGES } from "@/lib/dashboard/types";
 import { windowLabel } from "@/lib/dashboard/window";
 
+export const metadata: Metadata = { title: "Overview" };
 export const dynamic = "force-dynamic";
 
 const greeting = (tz: string) => {

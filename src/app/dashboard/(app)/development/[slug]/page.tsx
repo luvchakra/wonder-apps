@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { TimeChart } from "@/components/dashboard/charts";
@@ -16,6 +17,11 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: `${(await dashProducts().catch(() => [])).find((s) => s.slug === slug)?.name ?? "App"} development` };
+}
 
 export default async function AppDevelopmentPage({ params }: { params: Promise<{ slug: string }> }) {
   await requireSession();

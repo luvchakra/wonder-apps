@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import { Suspense } from "react";
 import { ContactForm } from "@/components/ContactForm";
 import { EmailCTA } from "@/components/EmailCTA";
@@ -6,10 +7,11 @@ import { Reveal } from "@/components/Reveal";
 import { site } from "@/content/site";
 import { getStartups } from "@/lib/content/load";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Contact the founder",
   description: "Investors, partners and design customers: start a conversation about WonderHome, WonderWorks, Wonder Creator, WonderArk or WonderID.",
-};
+  path: "/contact",
+});
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ interest?: string }> }) {
   const { interest: raw } = await searchParams;
@@ -20,7 +22,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     <section className="theme-light bg-bg-soft text-fg">
       <div className="container grid gap-12 pt-[calc(var(--nav-h)+4rem)] pb-24 lg:grid-cols-12 lg:gap-16">
         <Reveal className="lg:col-span-5">
-          <p className="eyebrow text-accent">Contact</p>
+          <p className="eyebrow text-accent-ink">Contact</p>
           <h1 className="display balance mt-4 text-[clamp(2.5rem,6vw,4.5rem)]">Let&apos;s talk.</h1>
           <p className="lede mt-6 text-lg text-fg-muted">
             Every message goes straight to the founder&apos;s inbox — not a CRM, not an SDR. Tell us what you invest in or build, which product caught your eye, and how you&apos;d like to proceed. Decks, trackers and live walkthroughs are available on request.

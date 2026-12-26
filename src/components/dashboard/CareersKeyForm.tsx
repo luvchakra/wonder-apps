@@ -71,8 +71,8 @@ export function CareersKeyForm({ initial }: { initial: KeyStatus }) {
               </dd>
             </div>
           ) : null}
-          {status.problem ? <p role="status">{status.problem}</p> : null}
         </dl>
+        {status.problem ? <p role="status" className="mt-3 text-sm" style={{ color: "var(--d-ink-2)" }}>{status.problem}</p> : null}
 
         <form
           className="mt-6 grid gap-3"

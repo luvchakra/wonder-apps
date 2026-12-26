@@ -22,8 +22,12 @@ test("every page in the sitemap renders with a heading and no script errors", as
     page.on("pageerror", onError);
     const res = await page.goto(path, { waitUntil: "load" });
     expect(res?.status(), path).toBe(200);
-    // Any heading: /decks has none at level 1 (reported for an app fix; see docs/testing.md).
-    await expect(page.locator("h1, h2").first(), path).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).first(), path).toBeVisible();
+    // Its own address, also in the preview shown when the link is shared.
+    const address = path === "/" ? "" : path;
+    await expect(page.locator('link[rel="canonical"]'), path).toHaveAttribute("href", new RegExp(`^https?://[^/]+${address}/?$`));
+    await expect(page.locator('meta[property="og:url"]'), path).toHaveAttribute("content", new RegExp(`^https?://[^/]+${address}/?$`));
+    await expect(page.locator('meta[property="og:image"]').first(), path).toHaveAttribute("content", /^https?:/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${path} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
     page.off("pageerror", onError);
@@ -94,7 +98,7 @@ test("the old jobs. address forwards to the same page on works.", async ({ reque
 test("every page but the home page offers a way back to it", async ({ page, isMobile }) => {
   test.skip(isMobile, "the Back button sits in the desktop nav bar and above the footer; checked once");
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /back to the wonderapps main page/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^back/i })).toHaveCount(0);
   await page.goto("/decks");
   await page.getByRole("button", { name: /back to the wonderapps main page/i }).first().click();
   await expect(page).toHaveURL(/\/$/);

@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { Card } from "@/components/dashboard/parts";
 import { AddTask, Backlog, DecisionForm, ImportForm } from "@/components/dashboard/plans/client";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { byOrder, toItems } from "@/lib/plans/items";
 
+export const metadata: Metadata = { title: "Backlog" };
 export const dynamic = "force-dynamic";
 
 export default function BacklogPage() {

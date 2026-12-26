@@ -1,0 +1,62 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { contactEmail } from "@/lib/contact-email";
+import { alertOnProblems, alertOnProgress } from "@/lib/dashboard/alerts";
+import { dashboardConfig } from "@/lib/dashboard/config";
+import { sendMail } from "@/lib/dashboard/mail";
+import { deliver } from "@/lib/dashboard/newsletter-run";
+import { clientIp, limited, noStore } from "@/lib/dashboard/request-guards";
+import { signInEmail } from "@/lib/dashboard/sign-in-email";
+import { readPlans } from "@/lib/plans/store";
+import { ticketToken } from "@/lib/plans/ticket-answer";
+import { buildTicketEmail, ticketsUnreadEmail } from "@/lib/plans/ticket-email";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const reply = (status: number, body: object) => NextResponse.json(body, { status, headers: noStore });
+
+/**
+ * Sends one "[Test]" copy of every email this site sends to EMAIL_CHECK_TO, to see how each arrives.
+ * The address comes only from the settings, never from the request, and the usual recipients get
+ * nothing. Off unless EMAIL_CHECK_KEY and EMAIL_CHECK_TO are both set.
+ */
+export async function POST(req: Request) {
+  const key = process.env.EMAIL_CHECK_KEY ?? "";
+  const address = (process.env.EMAIL_CHECK_TO ?? "").trim();
+  if (key.length < 32 || !address.includes("@")) return reply(503, { ok: false, error: "Not configured." });
+  if (!same((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""), key)) return reply(401, { ok: false });
+  if (limited(`email-check:${clientIp(req)}`, 5, 60 * 60_000)) return reply(429, { ok: false });
+
+  const to = [address];
+  const origin = dashboardConfig.origin();
+  const send = async (m: { subject: string; html: string; text: string; amp?: string }) => (await sendMail({ to, ...m, subject: `[Test] ${m.subject}` })).ok;
+  const { state, plans, unreadable } = await readPlans();
+  const tickets = (edition: "morning" | "evening") => () =>
+    state === "ok" ? send(buildTicketEmail(plans, { edition, now: new Date(), timeZone: dashboardConfig.timeZone(), origin, unreadable, token: (t) => ticketToken(t, address) })) : Promise.resolve(false);
+  const sample = { name: "Test Sender", email: address, organisation: "Test & Sons", role: "partner", message: "This is a test of the contact form.\nIt has a second line." };
+
+  const emails: Record<string, () => Promise<boolean>> = {
+    signIn: () => send(signInEmail(`${origin}/dashboard/login`)),
+    contact: () => send(contactEmail(sample, ["WonderArk", "WonderID"])),
+    ticketsMorning: tickets("morning"),
+    ticketsEvening: tickets("evening"),
+    ticketsUnread: () => send(ticketsUnreadEmail(origin)),
+    newsletterWeekly: async () => (await deliver("weekly", to, { test: true })).result.ok,
+    newsletterMonthly: async () => (await deliver("monthly", to, { test: true })).result.ok,
+    collectionAlert: () => alertOnProblems({ ok: false, stored: 0, ms: 0, periods: {}, products: [{ slug: "sample", status: "unreachable", note: "this is only a test" }] }, { sample: "Sample product" }, to),
+    progressAlert: () => alertOnProgress([{ slug: "sample", ok: false, error: "this is only a test" }], { sample: "Sample product" }, to),
+  };
+  // One at a time: the mailbox refuses many connections at once.
+  const sent: Record<string, boolean> = {};
+  for (const [name, go] of Object.entries(emails)) {
+    sent[name] = await go().catch((e: unknown) => {
+      console.error(`[email-check] ${name}:`, e instanceof Error ? e.message : e);
+      return false;
+    });
+  }
+  const ok = Object.values(sent).every(Boolean);
+  return reply(ok ? 200 : 502, { ok, sent });
+}

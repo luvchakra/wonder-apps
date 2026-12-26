@@ -49,7 +49,7 @@ export function StatusLegend({ className = "" }: { className?: string }) {
 /** One wide bar for the whole portfolio, with direct labels on segments wide enough to hold them. */
 export function PortfolioStackedBar({ row }: { row: Counts }) {
   const segs = [
-    { key: "done", n: row.done, cls: "bg-[var(--good)] text-white", label: "Done" },
+    { key: "done", n: row.done, cls: "bg-[var(--good)] text-black", label: "Done" },
     { key: "partial", n: row.partial, cls: "bg-[var(--warn)] text-black", label: "In progress" },
     { key: "notStarted", n: row.notStarted, cls: "bg-[var(--track)] text-fg", label: "Not started" },
     { key: "setAside", n: row.setAside, cls: "hatch text-fg", label: "Set aside" },
@@ -63,7 +63,7 @@ export function PortfolioStackedBar({ row }: { row: Counts }) {
             {w >= 9 ? (
               <span className="px-2 text-center text-xs font-semibold leading-tight">
                 {s.n}
-                <span className="block text-[10px] font-medium opacity-80">{s.label}</span>
+                <span className="block text-[10px] font-medium">{s.label}</span>
               </span>
             ) : null}
           </div>

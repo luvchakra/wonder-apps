@@ -11,7 +11,7 @@ import { appColor } from "@/lib/dashboard/colors";
 import { requireSession } from "@/lib/dashboard/session";
 import { dashProducts } from "@/lib/dashboard/products";
 
-export const metadata: Metadata = { title: "Founder dashboard", robots: { index: false, follow: false }, other: { robots: "noindex, nofollow, noai, noimageai" } };
+export const metadata: Metadata = { title: { default: "Founder dashboard · WonderApps", template: "%s · WonderApps portal" }, robots: { index: false, follow: false }, other: { robots: "noindex, nofollow, noai, noimageai" } };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
@@ -40,7 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
         </div>
       </aside>
-      <main className="min-w-0 px-4 py-6 sm:px-8 sm:py-9 lg:px-10">
+      <div className="min-w-0 px-4 py-6 sm:px-8 sm:py-9 lg:px-10">
         <div className="mb-6">
           <RefreshButton />
         </div>
@@ -55,7 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </button>
           </form>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

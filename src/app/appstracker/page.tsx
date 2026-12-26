@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getTrackerProducts } from "@/lib/content/load";
@@ -6,11 +7,12 @@ import { TrackerClient } from "@/components/TrackerClient";
 import { Reveal } from "@/components/Reveal";
 import { site } from "@/content/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Portfolio engineering tracker",
   description:
     "High-level and story-level build progress across WonderHome, WonderWorks, Wonder Creator, WonderArk and WonderID, read live from each product's own engineering tracker.",
-};
+  path: "/appstracker",
+});
 
 export default async function AppsTrackerPage() {
   const products = await getTrackerProducts();

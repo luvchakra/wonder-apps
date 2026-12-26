@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { TicketMap } from "@/components/dashboard/tickets/map";
 
+export const metadata: Metadata = { title: "What blocks what" };
 export const dynamic = "force-dynamic";
 
 export default function TicketMapPage() {

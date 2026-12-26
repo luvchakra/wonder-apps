@@ -120,7 +120,7 @@ export function StoredSheets({ sheets }: { sheets: StoredSheet[] }) {
 
 const MaskedSheet = ({ sheet }: { sheet: Outline["sheets"][number] }) => (
   <section aria-label={sheet.name} className="mb-5 min-w-0">
-    <h4 className="font-medium" style={{ color: "#fff" }}>{sheet.name}</h4>
+    <h3 className="font-medium" style={{ color: "#fff" }}>{sheet.name}</h3>
     <div className="mt-1 max-h-96 overflow-auto">
       <table className="text-left">
         <tbody>

@@ -26,6 +26,19 @@ test("the tracker shows all five products with real completion figures", async (
   for (const c of counts) expect(c, c).not.toMatch(/^0 of/);
 });
 
+test("a long unbroken word in a product's current focus doesn't widen the page on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.route("**/api/tracker", async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    for (const r of json.results) r.currentFocus = "an_unbroken_identifier/".repeat(12);
+    await route.fulfill({ response: res, json });
+  });
+  await page.goto("/appstracker");
+  await expect(page.getByText(/an_unbroken_identifier/).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
 test("the tracker and its API never name the code host, the stack or a person", async ({ page, request }) => {
   await page.goto("/appstracker");
   await expect(page.getByText(/^Source: /)).toHaveCount(5);

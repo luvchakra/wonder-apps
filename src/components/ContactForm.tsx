@@ -59,10 +59,10 @@ export function ContactForm({ products: startups, defaultInterest }: { products:
       <AnimatePresence mode="wait">
         {status.state === "sent" ? (
           <motion.div key="sent" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="py-10 text-center">
-            <CheckCircle2 className="mx-auto size-12 text-accent" />
+            <CheckCircle2 className="mx-auto size-12 text-accent-ink" />
             <h3 className="title mt-4 text-2xl">Thank you — it&apos;s in the founder&apos;s inbox.</h3>
             <p className="mt-2 text-fg-muted">Expect a personal reply within two working days.</p>
-            <button type="button" onClick={() => setStatus({ state: "idle" })} className="mt-6 text-sm font-medium text-accent underline-offset-4 hover:underline">
+            <button type="button" onClick={() => setStatus({ state: "idle" })} className="mt-6 text-sm font-medium text-accent-ink underline-offset-4 hover:underline">
               Send another message
             </button>
           </motion.div>

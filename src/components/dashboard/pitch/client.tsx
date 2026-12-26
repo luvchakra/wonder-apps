@@ -109,7 +109,7 @@ export function Room({ id, version, items }: { id: string; version: number; item
     <div className="grid gap-6">
       {groups.map((g) => (
         <div key={g}>
-          <h4 className="mb-2 text-sm font-semibold">{g}</h4>
+          <h3 className="mb-2 text-sm font-semibold">{g}</h3>
           <ul className="divide-y" style={{ borderColor: "var(--d-line)" }}>
             {items.filter((i) => i.group === g).map((i) => (
               <li key={i.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between" style={{ borderColor: "var(--d-line)" }}>

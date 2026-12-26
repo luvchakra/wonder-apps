@@ -6,7 +6,7 @@ import { noStore } from "@/lib/dashboard/request-guards";
 import { zonedDate } from "@/lib/dashboard/window";
 import { readPlans } from "@/lib/plans/store";
 import { ticketToken } from "@/lib/plans/ticket-answer";
-import { buildTicketEmail, type Edition } from "@/lib/plans/ticket-email";
+import { buildTicketEmail, ticketsUnreadEmail, type Edition } from "@/lib/plans/ticket-email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,11 +44,7 @@ export async function GET(req: Request) {
   // A missing email looks like "nothing to do", so a failed read is said in an email of its own.
   const email = readable
     ? buildTicketEmail(plans, { edition, now, timeZone, origin, unreadable, token: (t) => ticketToken(t, to[0]) })
-    : {
-        subject: "Tickets couldn't be read",
-        text: `The tickets couldn't be read just now, so there is no list this time. See ${origin}/dashboard/tickets`,
-        html: `<p>The tickets couldn't be read just now, so there is no list this time. <a href="${origin}/dashboard/tickets">Open the tickets page</a>.</p>`,
-      };
+    : ticketsUnreadEmail(origin);
   // The same edition on the same day keeps one Message-ID, so a repeated call shows as one email.
   const sent = await sendMail({ to, ...email, messageKey: `tickets-${edition}-${zonedDate(now, timeZone)}${readable ? "" : "-unread"}` });
   if (!sent.ok) {

@@ -69,7 +69,7 @@ export function StatusView() {
     return (
       <div className="card mt-10 p-8" role="alert">
         <p className="text-fg-muted">{state.message}</p>
-        <button type="button" onClick={() => (setState({ s: "loading" }), ask("view").then(setState))} className="mt-4 text-sm font-medium text-accent underline-offset-4 hover:underline">
+        <button type="button" onClick={() => (setState({ s: "loading" }), ask("view").then(setState))} className="mt-4 text-sm font-medium text-accent-ink underline-offset-4 hover:underline">
           Try again
         </button>
       </div>
