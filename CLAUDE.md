@@ -41,7 +41,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 ## Pages and components
 
-- The home page (`/`) is the free tools with an ad per app. The investor home page it replaced is archived whole at `/portfolio` (not indexed). Files opened in a tool never leave the browser: no upload, no analytics, no outside ad network. No ad for WonderID while its marketing is on hold.
+- The home page (`/`) is the free tools with an ad per app. The investor home page it replaced is archived whole at `/portfolio` (not indexed). Files opened in a tool never leave the browser: no upload, no outside analytics or ad network. Site use is counted as anonymous daily totals only (`src/lib/usage/`, `docs/dashboard/README.md`, WonderApps itself); anything more needs the privacy page changed first, with the founder's yes. No ad for WonderID while its marketing is on hold.
 - Device frames, screenshots, the way back to `/` (`BackToMain`, `ScrollMemory`) and theme details: `docs/ui.md`. Rules: one phone capture per startup; devices never overlap or get hand-cropped; WonderID shows public pages only; the way back returns to `/` at the scroll position left; dark and light bands use `.theme-dark` and `.theme-light`; colours are CSS variables; motion respects `prefers-reduced-motion`.
 - `startups/[slug]` is pre-rendered, so a new product needs a build.
 
@@ -49,7 +49,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, visitor data or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The last live reading of a day wins (every four hours); a backfill never changes an existing day.
@@ -82,7 +82,7 @@ Full guide: `docs/dashboard/README.md`.
 
 Full guide: `docs/releases.md`.
 
-- A merge to `main` is built, held off the live site by the "Release gate" until `release.yml` lets it through, then goes live by itself with a change request (`CHG-n`) and version number. Never promote by hand to get round the gate.
+- A merge to `main` is built, held off the live site by the "Release gate" until `release.yml` lets it through, then goes live by itself with a version number, in the app's change request of that day (`CHG-n`). Never promote by hand to get round the gate.
 - Tests around a release are the founder's switches per app on `/dashboard/cicd`: run automatic tests (off by default), tests can stop a release (off), check the live site (on). A failed build, a founder check and a database change that can lose data always hold.
 - Nothing may wait only for a signal from hosting or GitHub: give each wait a second way, a time limit, an alert and a test in which the signal never comes (`docs/releases.md`, Signals that don't come).
 - In a PR: `Fixes HUB-n` closes the ticket once live, `Refs HUB-n` only comments, `Founder check:` plus steps holds it for the founder. Ticket numbers only, never ticket text.

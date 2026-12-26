@@ -2,12 +2,12 @@ import { Card, Empty } from "@/components/dashboard/parts";
 import { PlanTabs } from "@/components/dashboard/plans/client";
 import { AnswerForm, KeepFresh } from "@/components/dashboard/releases/client";
 import { Flow } from "@/components/dashboard/releases/Flow";
-import { RollbackPanel, Tickets } from "@/components/dashboard/releases/parts";
+import { ReleaseList, RollbackPanel, Tickets } from "@/components/dashboard/releases/parts";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
 import { alertWords, besideWords } from "@/lib/releases/alert-email";
-import { APPS, besideFailed, besideOpen, changeNumber, isMoving, resultText, STAGE, STAGES, serving, STATES, testMode, testsHold, versionName, type ChangeRow, type Stage } from "@/lib/releases/model";
+import { APPS, besideFailed, besideOpen, groups, isMoving, nameOf, resultText, STAGE, STAGES, serving, STATES, testMode, testsHold, versionName, type ChangeRow, type Stage } from "@/lib/releases/model";
 import { keyStates } from "@/lib/releases/hosting";
 import { readChange, readReleasesOnce } from "@/lib/releases/store";
 
@@ -72,15 +72,20 @@ function Evidence({ c, timeZone }: { c: ChangeRow; timeZone: string }) {
   );
 }
 
-export default async function ChangePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ChangePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ release?: string | string[] }> }) {
   await requireSession();
   const { id } = await params;
+  const { release } = await searchParams;
+  const { changes } = await readReleasesOnce();
+  const group = groups(changes).find((g) => String(g.id) === id);
+  // The number of a change request, or of one release in it (older links). A number alone opens its newest release.
+  const wanted = typeof release === "string" ? release : group ? String((group.releases[0] ?? group.carried[0]).id) : id;
   const timeZone = dashboardConfig.timeZone();
   let c: ChangeRow | null = null;
   let unread = !process.env.PROGRESS_WRITE_KEY;
-  if (/^\d{1,9}$/.test(id) && !unread) {
+  if (/^\d{1,9}$/.test(wanted) && !unread) {
     try {
-      c = await readChange(Number(id));
+      c = await readChange(Number(wanted));
     } catch {
       unread = true;
     }
@@ -93,7 +98,9 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
         <Empty>{unread ? "The change requests couldn't be read. Reload in a minute." : "There is no change request with that number."}</Empty>
       </div>
     );
-  const [{ changes }, keys] = await Promise.all([readReleasesOnce(), keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>)]);
+  const keys = await keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>);
+  const mates = groups(changes).find((g) => [...g.releases, ...g.carried].some((x) => x.id === c.id));
+  const several = !!mates && mates.releases.length > 1;
   const onSite = serving(changes, c.app)?.id === c.id;
   const DATA = { none: "Not changed", additive: "Only added to, so the version before still works", breaking: "Changed in a way the version before may not understand" } as const;
   const facts: [string, React.ReactNode][] = [
@@ -112,12 +119,23 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
     <div className="grid grid-cols-1 gap-6">
       <KeepFresh on={isMoving(c) || c.stages.checks?.status === "running" || besideOpen(c)} />
       <header className="dash-rise">
-        <p className="dash-eyebrow">Change request</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{changeNumber(c.id)}</h1>
-        <p className="mt-2 max-w-2xl text-[15px]" style={ink2}>{c.title}</p>
+        <p className="dash-eyebrow">{nameOf(c) ? `Change request · ${APPS[c.app]}` : APPS[c.app]}</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{nameOf(c) || "Coming next"}</h1>
+        <p className="mt-2 max-w-2xl text-[15px]" style={ink2}>{several ? `${mates.releases.length} releases on the same day. Pick one to see its tests and history.` : c.title}</p>
       </header>
       <PlanTabs section="Tickets" />
-      <Card title="Progress"><Flow change={c} timeZone={timeZone} /></Card>
+      {mates && (several || mates.carried.length) ? (
+        <Card title="Releases">
+          <ReleaseList releases={mates.releases} open={c.id} timeZone={timeZone} />
+          {mates.carried.length ? (
+            <details className="border-t pt-3 text-sm" style={{ borderColor: "var(--d-line)", ...ink2 }}>
+              <summary className="cursor-pointer">{mates.carried.length} replaced by a newer version before going live</summary>
+              <ReleaseList releases={mates.carried} open={c.id} timeZone={timeZone} />
+            </details>
+          ) : null}
+        </Card>
+      ) : null}
+      <Card title={several ? `Progress: ${versionName(c) ? `${versionName(c)}, ` : ""}${c.title}` : "Progress"}><Flow change={c} timeZone={timeZone} /></Card>
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
         <div className="grid grid-cols-1 gap-6">
           {c.state === "held" || c.state === "failed" ? <Todo c={c} /> : null}

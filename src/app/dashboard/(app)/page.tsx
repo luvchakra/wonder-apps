@@ -13,7 +13,7 @@ import { PortfolioHistory } from "@/components/dashboard/History";
 import { readStatHistory } from "@/lib/dashboard/store";
 import { attention, headlineStats, rollup } from "@/lib/dashboard/portfolio";
 import { requireSession } from "@/lib/dashboard/session";
-import { apps } from "@/lib/dashboard/registry";
+import { apps, reported } from "@/lib/dashboard/registry";
 import { RANGES } from "@/lib/dashboard/types";
 import { windowLabel } from "@/lib/dashboard/window";
 
@@ -65,7 +65,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <RangeTabs base="/dashboard" current={key} stamp={stamp} />
       </header>
 
-      {apps.map((a) => (snaps[a.slug] ? <StaleNotice key={a.slug} name={nameOf(a.slug)} snap={snaps[a.slug]} tz={w.tz} /> : null))}
+      {reported.map((a) => (snaps[a.slug] ? <StaleNotice key={a.slug} name={nameOf(a.slug)} snap={snaps[a.slug]} tz={w.tz} /> : null))}
 
       {unplugged.length ? (
         <div className="flex items-start gap-3 rounded-2xl px-4 py-3 text-sm" style={{ background: "rgba(250,178,25,0.09)", color: "#e9cf8a" }}>
@@ -136,7 +136,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <PortfolioHistory h={history} apps={apps.map((a) => ({ slug: a.slug, name: nameOf(a.slug), color: appColor(a.slug) }))} />
 
       <section aria-label="Products" className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-        {apps.map((a) => {
+        {reported.map((a) => {
           const s = snaps[a.slug];
           const color = appColor(a.slug);
           const stats = headlineStats(a).slice(0, 4);

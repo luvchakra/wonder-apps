@@ -1,3 +1,4 @@
+import { countTool } from "@/lib/usage/client";
 import { takeHeld } from "./handoff";
 
 export function el<T extends HTMLElement = HTMLElement>(root: ParentNode, selector: string): T {
@@ -34,7 +35,9 @@ export function onFiles(root: HTMLElement, handle: (files: File[]) => void) {
   const drop = el(root, "[data-drop]");
   const take = (list: FileList | File[] | null | undefined) => {
     const files = [...(list ?? [])];
-    if (files.length) handle(input.multiple ? files : files.slice(0, 1));
+    if (!files.length) return;
+    countTool("file");
+    handle(input.multiple ? files : files.slice(0, 1));
   };
   input.addEventListener("change", () => {
     take(input.files);
@@ -71,6 +74,7 @@ export function size(bytes: number) {
 export const baseName = (name: string) => name.replace(/\.[^.]+$/, "") || "file";
 
 export function download(blob: Blob, name: string) {
+  countTool("done");
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

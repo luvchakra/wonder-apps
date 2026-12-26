@@ -116,8 +116,10 @@ test.describe("with a session", () => {
   });
 
   test("a product page shows the empty state too", async ({ page }) => {
-    await page.goto("/dashboard/wonderid");
-    await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
+    for (const slug of ["wonderid", "wonderapps"]) {
+      await page.goto(`/dashboard/${slug}`);
+      await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
+    }
   });
 
   test("the product pages sit under a Dashboards menu that opens and closes, on a computer and a phone", async ({ page }) => {

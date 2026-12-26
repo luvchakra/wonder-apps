@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { alertWords, buildAlert } from "../../src/lib/releases/alert-email";
-import { againReasons, besideFailed, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
+import { againReasons, besideFailed, groupFor, groups, nameOf, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
 import { handleReport } from "../../src/lib/releases/service";
 import { readReleases } from "../../src/lib/releases/store";
 
@@ -331,4 +331,51 @@ test("a pipeline from before the switches keeps running its tests first", async 
   const { id } = await open({ settings: false });
   assert.equal((await row1()).settings, undefined);
   assert.equal((await send({ action: "gate", id })).status, 409);
+});
+
+test("one change request a day for an app, with every release of that day in it", async () => {
+  set(false, false);
+  const go = async (id: number) => {
+    await send({ action: "gate", id });
+    await send({ action: "stage", id, stage: "golive", ...passed });
+  };
+  await send({ action: "checks", pr: 9, status: "running", title: "Later", sha: sha("9"), tickets: [], fixes: [] });
+  await go((await open()).id);
+  await go((await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] })).id);
+  const asks = await open({ sha: sha("c"), prs: [{ n: 3, title: "C" }], reasons: [{ key: "pr-3", text: "Look." }] });
+  await send({ action: "gate", id: asks.id });
+  const l = groups(await all());
+  assert.deepEqual(l.map((g) => [g.id, g.releases.map((c) => c.release), g.state]).sort(), [[2, [2, 1], "Live now"], [4, [undefined], "Needs your answer"]]);
+  assert.equal(nameOf(await row(3)), "CHG-2");
+  assert.equal(nameOf(await row1()), "", "a pull request has none yet");
+  assert.match(String(ticket("home-1").activity!.at(-2)!.text), /CHG-2 \(v2\)/);
+  const five = await open({ sha: sha("d"), prs: [{ n: 4, title: "D" }] });
+  assert.equal((await row(five.id)).group, 2, "an ordinary release goes in the day's one");
+  assert.deepEqual([(await row(asks.id)).state, (await row(asks.id)).group], ["superseded", 2]);
+});
+
+test("the day is the founder's, not the server's", async () => {
+  await open();
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const l = await all();
+  assert.equal(groupFor(l, "home", 7, [], new Date(), day), 1);
+  assert.equal(groupFor(l, "home", 7, [], new Date(Date.now() + 86_400_000), day), 7);
+  assert.equal(groupFor(l, "ark", 7, [], new Date(), day), 7);
+});
+
+test("which version is live, and which to go back to, follow when they went live, not when their pull requests were opened", async () => {
+  set(false, false);
+  await send({ action: "checks", pr: 9, status: "passed", title: "Opened first", sha: sha("9"), tickets: [], fixes: [] });
+  const go = async (over: object) => {
+    const { id } = await open(over);
+    await send({ action: "gate", id });
+    await send({ action: "stage", id, stage: "golive", ...passed });
+    const r = releases.find((x) => x.id === id)!;
+    r.data.liveAt = new Date(Date.now() - (10 - r.data.release!) * 60_000).toISOString();
+  };
+  await go({ sha: sha("a"), prs: [{ n: 1, title: "A" }] });
+  await go({ sha: sha("b"), prs: [{ n: 9, title: "Opened first" }] });
+  assert.deepEqual([serving(await all(), "home")?.release, serving(await all(), "home")?.id], [2, 1]);
+  await go({ sha: sha("c"), prs: [{ n: 3, title: "C" }] });
+  assert.deepEqual(rollbackTargets(await all(), "home").map((c) => c.release), [2, 1]);
 });

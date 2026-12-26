@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * A change request: one change on its way to an app's live site, from the pull request to the live
+ * One release of an app: one version on its way to an app's live site, from the pull request to the live
  * check. The pipeline (scripts/release.mjs, in each app's own GitHub workflow) reports; the rules for
  * what happens next are here, with no database or clock, so they can be tested.
  */
@@ -102,6 +102,8 @@ export const change = z.object({
   decision: z.object({ answer: z.enum(["approved", "rejected"]), by: text(200), at: z.string(), note: text(2000) }).optional(),
   liveAt: z.string().optional(),
   replacedBy: z.number().int().optional(),
+  /** The change request it belongs to: the number of the app's first release that day. One that needs an answer has its own. */
+  group: z.number().int().min(1).optional(),
   log: z.array(z.object({ at: z.string(), by: text(200), text: text(2500) })).max(200),
 });
 export type Change = z.infer<typeof change>;
@@ -109,7 +111,12 @@ export type ChangeRow = Change & { id: number; app: AppId; version: number; crea
 
 export const versionName = (c: Pick<Change, "release">) => (c.release ? `v${c.release}` : "");
 export const changeNumber = (id: number) => `CHG-${id}`;
-export const changePath = (id: number) => `/dashboard/tickets/changes/${id}`;
+/** A pull request has no change request until it is accepted. */
+export const isComing = (c: Pick<Change, "state">) => c.state === "proposed" || c.state === "closed";
+const groupId = (c: Pick<ChangeRow, "id" | "group">) => c.group ?? c.id;
+/** "CHG-30", or nothing for a pull request. */
+export const nameOf = (c: ChangeRow) => (isComing(c) ? "" : changeNumber(groupId(c)));
+export const changePath = (c: ChangeRow) => `/dashboard/tickets/changes/${groupId(c)}?release=${c.id}`;
 export const isApp = (v: string): v is AppId => Object.hasOwn(APPS, v);
 
 /* ---------------------------------------------------------------- what the pipeline may send */
@@ -183,6 +190,34 @@ export function openReasons(c: ChangeRow, all: ChangeRow[]): Reason[] {
   return c.reasons.filter((r) => !approved.has(r.key));
 }
 
+/** When its release started. */
+const startOf = (c: ChangeRow) => c.stages.test?.at ?? c.stages.golive?.at ?? c.createdAt;
+/**
+ * The change request a release that starts now belongs to: the app's one of that day, or a new one with its own
+ * number. `dayOf` gives the founder's calendar day. A release a person must answer always stands alone.
+ */
+export function groupFor(all: ChangeRow[], app: AppId, id: number, reasons: Reason[], now: Date, dayOf: (d: Date) => string): number {
+  if (reasons.length) return id;
+  const today = all.find((c) => c.app === app && c.id !== id && !isComing(c) && c.group && !c.reasons.length && c.state !== "superseded" && dayOf(new Date(startOf(c))) === dayOf(now));
+  return today?.group ?? id;
+}
+
+export type Group = { id: number; app: AppId; /** Newest first. */ releases: ChangeRow[]; /** Never went live themselves: a newer version carries them. */ carried: ChangeRow[]; at: string; state: string };
+/** The change requests, newest first, each with its releases. Pull requests aren't in one yet. */
+export function groups(all: ChangeRow[]): Group[] {
+  const by = new Map<number, ChangeRow[]>();
+  for (const c of all) if (!isComing(c)) by.set(groupId(c), [...(by.get(groupId(c)) ?? []), c]);
+  const stuck = new Set(problems(all).map((c) => c.id));
+  return [...by].map(([id, l]) => {
+    const releases = l.filter((c) => c.state !== "superseded").sort((a, b) => Date.parse(b.liveAt ?? startOf(b)) - Date.parse(a.liveAt ?? startOf(a)));
+    const carried = l.filter((c) => c.state === "superseded");
+    const first = (f: (c: ChangeRow) => boolean) => releases.find(f);
+    const lead = first((c) => c.state === "held") ?? first((c) => stuck.has(c.id)) ?? first(isMoving) ?? first((c) => c.state === "live") ?? releases[0] ?? carried[0];
+    const [newest] = releases.length ? releases : carried;
+    return { id, app: l[0].app, releases, carried, at: newest.liveAt ?? startOf(newest), state: STATES[lead.state] };
+  }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
 /** The changes a new version replaces: unfinished ones, and pull requests that are part of it. */
 export const replacedBy = (all: ChangeRow[], app: AppId, keep: number | null, prs: number[]) =>
   all.filter((c) => c.app === app && c.id !== keep && (UNFINISHED.includes(c.state) || (c.state === "proposed" && c.prs.some((p) => prs.includes(p.n)))));
@@ -193,32 +228,34 @@ export function existing(all: ChangeRow[], app: AppId, versionSha: string, prs: 
   return mine.find((c) => c.sha === versionSha && c.state !== "proposed" && c.state !== "superseded") ?? mine.find((c) => c.state === "proposed" && c.prs.some((p) => p.n === prs.at(-1)));
 }
 
-/** The version visitors get: the newest one that reached the live address, whatever its live check said. */
-export const serving = (all: ChangeRow[], app: AppId) => all.find((c) => c.app === app && c.stages.golive?.status === "passed" && c.release && c.state !== "rolledback");
+/** Went live later first. Not by number: a pull request opened long ago can go live after newer ones. */
+const byLive = (a: ChangeRow, b: ChangeRow) => Date.parse(b.liveAt ?? b.createdAt) - Date.parse(a.liveAt ?? a.createdAt);
+/** The version visitors get: the last one that reached the live address, whatever its live check said. */
+export const serving = (all: ChangeRow[], app: AppId) => [...all].sort(byLive).find((c) => c.app === app && c.stages.golive?.status === "passed" && c.release && c.state !== "rolledback");
 export const nextRelease = (all: ChangeRow[], app: AppId) => Math.max(0, ...all.filter((c) => c.app === app).map((c) => c.release ?? 0)) + 1;
 
 /** The versions the live site can go back to, newest first: each one was live, and its live check didn't fail. */
 export function rollbackTargets(all: ChangeRow[], app: AppId): ChangeRow[] {
   const now = serving(all, app);
-  return all.filter((c) => c.app === app && c.kind === "change" && (c.state === "live" || c.state === "past") && c.stages.live?.status !== "failed" && c.release && now?.release && c.release < now.release);
+  return all.filter((c) => c.app === app && c.kind === "change" && (c.state === "live" || c.state === "past") && c.stages.live?.status !== "failed" && c.release && now?.release && c.release < now.release).sort((a, b) => b.release! - a.release!);
 }
 /** What going back to `to` takes off the live site. */
 export const undoneBy = (all: ChangeRow[], to: ChangeRow) => all.filter((c) => c.app === to.app && c.kind === "change" && (c.release ?? 0) > to.release! && ["live", "past", "failed"].includes(c.state));
 
 /** A version that was rolled back needs a person's eye before it goes out again: its tests missed the problem the first time. */
 export const againReasons = (all: ChangeRow[], app: AppId, prs: number[]): Reason[] =>
-  all.filter((c) => c.app === app && c.state === "rolledback" && c.prs.some((p) => prs.includes(p.n))).map((c) => ({ key: `again-${c.id}`, text: `It includes ${changeNumber(c.id)} again, which was rolled back. Check that its problem is gone.` }));
+  all.filter((c) => c.app === app && c.state === "rolledback" && c.prs.some((p) => prs.includes(p.n))).map((c) => ({ key: `again-${c.id}`, text: `It includes ${[nameOf(c), versionName(c)].filter(Boolean).join(", ")}, again, which was rolled back. Check that its problem is gone.` }));
 
 /** A rollback since this version was built. The version may contain what was just taken off the live site, so it mustn't go out by itself. */
 export const overtaken = (all: ChangeRow[], c: ChangeRow): Reason[] =>
   all
     .filter((x) => x.app === c.app && x.kind === "rollback" && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.stages.golive?.at ?? c.createdAt))
-    .map((x) => ({ key: `after-${x.id}`, text: `The live site was rolled back with ${changeNumber(x.id)} while this version was on its way, so it may still contain the problem.` }));
+    .map((x) => ({ key: `after-${x.id}`, text: `The live site was rolled back with ${nameOf(x)} while this version was on its way, so it may still contain the problem.` }));
 
 /* ---------------------------------------------------------------- what the pages show */
 
 /** Failed, and nothing newer has gone live since. */
-export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && x.id > c.id && (x.state === "live" || x.state === "past")));
+export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && (x.state === "live" || x.state === "past") && Date.parse(x.liveAt ?? x.createdAt) > Date.parse(c.updatedAt)));
 /** Something that ran beside the version visitors have now has failed: its automatic tests, or the check of the live site. */
 export const besideFailed = (c: ChangeRow) => c.state === "live" && (c.late?.status === "failed" || c.stages.live?.status === "failed");
 /** Does the full set of tests run beside this change, once it is live? */
@@ -247,5 +284,5 @@ export function appView(all: ChangeRow[], app: AppId) {
   const stuck = problems(mine);
   const order: State[] = ["held", "failed", "approved", "running", "proposed"];
   const active = mine.filter((c) => c.state === "proposed" || c.state === "held" || isMoving(c) || stuck.includes(c)).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || b.id - a.id);
-  return { active, live: mine.find((c) => c.state === "live"), recent: mine.filter((c) => !active.includes(c)).slice(0, 5), connected: mine.length > 0 };
+  return { active, live: mine.find((c) => c.state === "live"), connected: mine.length > 0 };
 }

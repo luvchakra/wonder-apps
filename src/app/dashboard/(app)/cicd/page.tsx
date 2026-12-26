@@ -4,7 +4,7 @@ import { Hand } from "lucide-react";
 import { Card, Empty } from "@/components/dashboard/parts";
 import { KeepFresh } from "@/components/dashboard/releases/client";
 import { ChangeLink, Flow } from "@/components/dashboard/releases/Flow";
-import { AppIndex, ChangeTable, RollbackPanel, TestModeLabel, TestSettingsPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
+import { AppIndex, ComingNext, GroupList, RollbackPanel, TestModeLabel, TestSettingsPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
@@ -13,7 +13,7 @@ import { readPlansOnce } from "@/lib/plans/store";
 import { sortTickets, ticketNumber } from "@/lib/plans/tickets";
 import { alertWords } from "@/lib/releases/alert-email";
 import { keyStates } from "@/lib/releases/hosting";
-import { APPS, appView, beforeSwitches, besideOpen, broke, changePath, isMoving, isStale, needAnswer, problems, settingsOf, STAGE, STATES, versionName, type AppId, type ChangeRow, type Settings } from "@/lib/releases/model";
+import { nameOf, groups, APPS, appView, beforeSwitches, besideOpen, broke, changePath, isMoving, isStale, needAnswer, problems, settingsOf, STAGE, STATES, versionName, type AppId, type ChangeRow, type Settings } from "@/lib/releases/model";
 import { watchAll } from "@/lib/releases/service";
 import { readReleasesOnce, readSettings } from "@/lib/releases/store";
 import { zonedDate } from "@/lib/dashboard/window";
@@ -41,7 +41,7 @@ function Active({ c, settings, timeZone, now }: { c: ChangeRow; settings: Settin
   return (
     <article aria-label={c.title} className="border-t pt-5 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-        <h3 className="min-w-0"><ChangeLink id={c.id}> {c.title}</ChangeLink></h3>
+        <h3 className="min-w-0"><ChangeLink c={c}> {c.title}</ChangeLink></h3>
         <p style={ink2}>{STATES[c.state]} · <Tickets ids={c.tickets} /></p>
       </div>
       <Flow change={c} settings={settings} timeZone={timeZone} />
@@ -52,10 +52,9 @@ function Active({ c, settings, timeZone, now }: { c: ChangeRow; settings: Settin
           {failed?.note ? <p className="mt-1.5">{failed.note}</p> : null}
           {failures.length ? <ul className="mt-1.5 list-disc pl-5">{failures.slice(0, 4).map((p, i) => <li key={i}>{p.title}</li>)}</ul> : null}
           {c.state === "held" ? <ul className="mt-1.5 list-disc pl-5">{c.reasons.map((r) => <li key={r.key}>{r.text}</li>)}</ul> : null}
-          <Link href={changePath(c.id)} className="mt-2.5 inline-block font-medium underline underline-offset-2" style={{ color: "#fff" }}>{c.state === "held" ? "Read what to test, then answer" : "Open the full details"}</Link>
+          <Link href={changePath(c)} className="mt-2.5 inline-block font-medium underline underline-offset-2" style={{ color: "#fff" }}>{c.state === "held" ? "Read what to test, then answer" : "Open the full details"}</Link>
         </div>
       ) : null}
-      {c.state === "proposed" && c.stages.checks?.status === "failed" ? <p className="mt-4 text-sm" style={ink2}>A check failed before the change was accepted. Claude fixes it; nothing is needed from you.</p> : null}
     </article>
   );
 }
@@ -94,7 +93,7 @@ export default async function CicdPage() {
               {waiting.map((c) => (
                 <li key={c.id} className="flex items-start gap-3 text-sm" style={ink2}>
                   <Hand className="mt-0.5 size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden />
-                  <span className="min-w-0"><ChangeLink id={c.id}> {c.title}</ChangeLink><span className="block">{APPS[c.app]} · <Tickets ids={c.tickets} /></span></span>
+                  <span className="min-w-0"><ChangeLink c={c}> {c.title}</ChangeLink><span className="block">{APPS[c.app]} · <Tickets ids={c.tickets} /></span></span>
                 </li>
               ))}
             </ul>
@@ -105,12 +104,13 @@ export default async function CicdPage() {
 
         {(Object.keys(APPS) as AppId[]).map((app) => {
           const v = appView(all, app);
+          const earlier = groups(all.filter((c) => c.app === app)).slice(0, 5);
           const mode = settingsOf(settings ?? [], app);
           const plan = plans.businesses.find((b) => b.id === app)?.golive;
           const dates = [["Safe for real users", plan?.safe], ["Starts charging", plan?.charge]].filter((d): d is [string, string] => !!d[1] && d[1] >= today);
           const working = sortTickets(plans.issues.filter((t) => t.app === app && t.status === "doing" && !t.parked && !v.active.some((c) => c.tickets.includes(t.id))));
           return (
-            <Card key={app} id={app} className="scroll-mt-20" title={APPS[app]} hint={v.live ? `Live now: ${versionName(v.live)} (CHG-${v.live.id}), since ${zoned(v.live.liveAt ?? v.live.updatedAt, timeZone)}` : undefined}>
+            <Card key={app} id={app} className="scroll-mt-20" title={APPS[app]} hint={v.live ? `Live now: ${versionName(v.live)} (${nameOf(v.live)}), since ${zoned(v.live.liveAt ?? v.live.updatedAt, timeZone)}` : undefined}>
               <div className="grid grid-cols-1 gap-6">
                 {settings ? <TestModeLabel settings={beforeSwitches(all, app) ? undefined : mode} /> : null}
                 {!v.connected ? (
@@ -118,14 +118,16 @@ export default async function CicdPage() {
                     <p className="mb-5 text-sm" style={ink2}>Not on the pipeline yet. Once it joins, its changes will go through these stages.</p>
                     <Flow settings={mode} timeZone={timeZone} />
                   </div>
-                ) : v.active.length ? (
-                  v.active.map((c) => <Active key={c.id} c={c} settings={mode} timeZone={timeZone} now={now} />)
+                ) : v.active.some((c) => c.state !== "proposed") ? (
+                  v.active.filter((c) => c.state !== "proposed").map((c) => <Active key={c.id} c={c} settings={mode} timeZone={timeZone} now={now} />)
                 ) : v.live ? (
                   <div>
-                    <p className="mb-4 text-sm" style={ink2}>Nothing on its way. The last change to go live: <ChangeLink id={v.live.id}> {v.live.title}</ChangeLink></p>
+                    <p className="mb-4 text-sm" style={ink2}>Nothing on its way. The last change to go live: <ChangeLink c={v.live}> {v.live.title}</ChangeLink></p>
                     <Flow change={v.live} timeZone={timeZone} />
                   </div>
                 ) : <Empty>Nothing on its way.</Empty>}
+
+                <ComingNext changes={v.active.filter((c) => c.state === "proposed")} timeZone={timeZone} />
 
                 <section className="border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
                   <h3 className="mb-1 text-sm font-semibold" style={{ color: "#fff" }}>Tests</h3>
@@ -152,10 +154,10 @@ export default async function CicdPage() {
                   ) : <p className="text-sm" style={ink3}>No date set and no ticket in progress.</p>}
                 </section>
 
-                {v.recent.length ? (
+                {earlier.length ? (
                   <details className="border-t pt-4 text-sm" style={{ borderColor: "var(--d-line)" }}>
-                    <summary className="cursor-pointer font-semibold" style={{ color: "#fff" }}>Earlier changes</summary>
-                    <div className="mt-2"><ChangeTable changes={v.recent} timeZone={timeZone} /></div>
+                    <summary className="cursor-pointer font-semibold" style={{ color: "#fff" }}>Change requests, one a day</summary>
+                    <div className="mt-2"><GroupList groups={earlier} timeZone={timeZone} /></div>
                   </details>
                 ) : null}
               </div>
