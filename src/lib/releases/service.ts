@@ -62,6 +62,12 @@ async function stopped(c: ChangeRow) {
   await alert(c);
 }
 
+/** The site was rolled back while this version was on its way, so it stays off. */
+async function keepOff(c: ChangeRow, rollback: ChangeRow, now: Date) {
+  const saved = await updateChange(c.id, (x) => (isMoving(x) ? stop(x, now, `The site was rolled back with ${nameOf(rollback)} while this version was on its way, so it was kept off.`) : null));
+  if (saved) await stopped(saved);
+}
+
 /** The app's settings for a release that starts now. If they can't be read, they are as the last release found them. */
 async function settingsNow(app: AppId, mine: ChangeRow[]): Promise<Settings> {
   let s: Settings;
@@ -187,7 +193,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
 
   switch (r.action) {
     case "base":
-      return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null });
+      return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null, holds: (await settingsNow(app, mine)).holds });
 
     // From a pull request: how its checks went, or whether it may be merged.
     case "checks":
@@ -224,7 +230,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const numbers = r.prs.map((p) => p.n);
       const at = now.toISOString();
       for (const c of mine.filter((x) => x.state === "proposed" && !x.mergedAt && x.prs.some((p) => numbers.includes(p.n)))) await updateChange(c.id, (x) => (x.state === "proposed" ? logged({ ...x, mergedAt: at, unbuilt: r.unbuilt }, now, r.unbuilt ? "Merged. It changes nothing on the site, so it has no release of its own and goes out with the next one." : "Merged. Its release should start in a few minutes.") : null));
-      return ok({ started: mine.some((c) => c.sha === r.sha && c.state !== "proposed") });
+      return ok({ started: mine.some((c) => c.sha === r.sha && c.state !== "proposed" && c.state !== "approved"), approved: mine.some((c) => c.sha === r.sha && c.state === "approved"), holds: (await settingsNow(app, mine)).holds });
     }
 
     case "open": {
@@ -287,8 +293,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       // Going on would undo a rollback made a moment ago. Nobody is asked: it goes out with the next release, or when it is started again.
       const undone = overtaken(changes, c);
       if (undone) {
-        const saved = await updateChange(c.id, (x) => (isMoving(x) ? stop(x, now, `The site was rolled back with ${nameOf(undone)} while this version was on its way, so it was kept off.`) : null));
-        if (saved) await stopped(saved);
+        await keepOff(c, undone, now);
         return ok({ go: false, stopped: true });
       }
       const reasons = openReasons(c, changes);
@@ -329,6 +334,12 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     case "promote": {
       const c = await readChange(r.id);
       if (!c || c.app !== app || !isMoving(c) || (c.stages.golive?.status !== "running" && c.stages.golive?.status !== "passed")) return no(409, "That change request may not go live.");
+      // The gate opens while the version is still being built. A rollback since then stands.
+      const undone = overtaken(changes, c);
+      if (undone) {
+        await keepOff(c, undone, now);
+        return ok({ done: false, stopped: true });
+      }
       const hosting = await hostingFor(app);
       return ok({ done: !!hosting && (await promote(hosting, c.sha)) });
     }
