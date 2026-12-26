@@ -80,8 +80,9 @@ Full guide: `docs/dashboard/README.md`.
 
 Full guide: `docs/releases.md`.
 
-- A merge to `main` is built but held off the live site until `release.yml` has tested it; then it goes live by itself with a change request (`CHG-n`) and version number. Never promote by hand to get round the gate.
-- Browser tests run beside a release and only alert, unless the founder switches "Browser tests can stop a release" on for the app (`/dashboard/cicd`; off by default). Unit tests and the final check always hold.
+- A merge to `main` is built, held off the live site by the "Release gate" until `release.yml` lets it through, then goes live by itself with a change request (`CHG-n`) and version number. Never promote by hand to get round the gate.
+- Tests around a release are the founder's switches per app on `/dashboard/cicd`: run automatic tests (off by default), tests can stop a release (off), check the live site (on). A failed build, a founder check and a database change that can lose data always hold.
+- Nothing may wait only for a signal from hosting or GitHub: give each wait a second way, a time limit, an alert and a test in which the signal never comes (`docs/releases.md`, Signals that don't come).
 - In a PR: `Fixes HUB-n` closes the ticket once live, `Refs HUB-n` only comments, `Founder check:` plus steps holds it for the founder. Ticket numbers only, never ticket text.
 - Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging.
 - `/api/releases` accepts only GitHub's signed token from the repositories in `src/lib/releases/oidc.ts`. Hosting keys are encrypted like Connections; never log or return one.

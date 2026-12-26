@@ -37,6 +37,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: write # the gate
+      actions: write # starts release-tests.yml
       id-token: write # proves to the portal which repository this is
     env:
       RELEASE_SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
@@ -69,45 +70,44 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs stage candidate failure --note "Vercel couldn't build this version."
 
+      # ---- Stages 2 and 3 only when the app's switches on the CI/CD page say its tests may stop a release.
+      # Otherwise the version goes live now, and release-tests.yml runs whatever is switched on beside it.
       # ---- Stage 2: the test environment. A fresh build on a temporary copy of the site and its database.
-      - if: env.SKIP == 'false'
+      - if: env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Unit tests
         id: unit
-        if: env.SKIP == 'false'
+        if: env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         continue-on-error: true
         env:
           NODE_OPTIONS: --test-reporter=junit --test-reporter-destination=unit.xml
         run: npm test --silent
-      # Only when the switch on the CI/CD page says they may stop a release. Otherwise release-browser-tests.yml runs them.
       - name: Browser tests
         id: e2e
-        if: env.SKIP == 'false' && env.BROWSER_TESTS == 'true'
+        if: env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         continue-on-error: true
         run: npx playwright test
       - name: Report the test stage
-        if: env.SKIP == 'false'
+        if: env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          OUTCOME: ${{ steps.unit.outcome == 'success' && (steps.e2e.outcome == 'success' || env.BROWSER_TESTS != 'true') && 'success' || 'failure' }}
-        run: |
-          if [ "$BROWSER_TESTS" = true ]; then more=(--suite "Browser tests=test-results/results.json"); else more=(--note "Browser tests run beside this release."); fi
-          node scripts/release.mjs stage test "$OUTCOME" --suite "Unit tests=unit.xml" "${more[@]}"
+          OUTCOME: ${{ steps.unit.outcome == 'success' && steps.e2e.outcome == 'success' && 'success' || 'failure' }}
+        run: node scripts/release.mjs stage test "$OUTCOME" --suite "Unit tests=unit.xml" --suite "Browser tests=test-results/results.json"
 
       # ---- Stage 3: the exact version that will go live, at its own address.
       - name: Final check starts
-        if: env.SKIP == 'false'
+        if: env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         run: node scripts/release.mjs stage candidate running --site "$CANDIDATE_URL"
       - name: Final check
         id: candidate
-        if: env.SKIP == 'false'
+        if: env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         continue-on-error: true
         env:
           SMOKE_URL: ${{ env.CANDIDATE_URL }}
           SMOKE_REPORT: test-results/candidate.json
         run: npx playwright test -c playwright.smoke.config.ts
       - name: Report the final check
-        if: env.SKIP == 'false'
+        if: env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs stage candidate "${{ steps.candidate.outcome }}" --site "$CANDIDATE_URL" --suite "Checks of the new version=test-results/candidate.json"
@@ -122,31 +122,24 @@ jobs:
         if: env.GO == 'true'
         run: node scripts/release.mjs await-live
 
-      # ---- Stage 5: the live site.
-      - name: Live check starts
+      - name: It is live
         if: env.GO == 'true'
-        run: node scripts/release.mjs stage golive success && node scripts/release.mjs stage live running
-      - name: Live check
-        id: live
-        if: env.GO == 'true'
-        continue-on-error: true
+        run: node scripts/release.mjs stage golive success
+
+      # ---- Stage 5 runs on its own, so the next release doesn't wait for it.
+      - name: Start what runs beside it
+        if: env.BESIDE == 'true'
         env:
-          SMOKE_URL: ${{ env.LIVE_URL }}
-          SMOKE_REPORT: test-results/live.json
-        run: npx playwright test -c playwright.smoke.config.ts
-      - name: Report the live check
-        if: env.GO == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/release.mjs stage live "${{ steps.live.outcome }}" --site "$LIVE_URL" --suite "Checks of the live site=test-results/live.json"
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-tests.yml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$RELEASE_SHA"
 
       - name: Say so if the run itself died
-        if: (failure() || cancelled()) && env.CHANGE_ID && env.SKIP == 'false' && env.REPORTED != 'true'
+        if: (failure() || cancelled()) && env.CHANGE_ID && env.SKIP == 'false' && env.REPORTED != 'true' && env.BESIDE == ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs abort
       - name: Keep the reports
-        if: always() && env.SKIP == 'false'
+        if: always() && env.SKIP == 'false' && env.TESTS_HOLD == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: release-CHG-${{ env.CHANGE_ID }}-${{ github.run_id }}-${{ github.run_attempt }}

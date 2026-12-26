@@ -6,13 +6,13 @@ import { z } from "zod";
  * what happens next are here, with no database or clock, so they can be tested.
  */
 export const APPS = {
+  hub: "WonderApps",
   home: "WonderHome",
   ark: "WonderArk",
   works: "WonderWorks",
   wise: "Ways of Wise",
   id: "WonderID",
   creator: "Wonder Creator",
-  hub: "WonderApps",
 } as const;
 export type AppId = keyof typeof APPS;
 
@@ -20,10 +20,10 @@ export const STAGES = ["checks", "test", "candidate", "golive", "live"] as const
 export type StageId = (typeof STAGES)[number];
 export const STAGE: Record<StageId, { label: string; what: string }> = {
   checks: { label: "Checks", what: "Unit tests, code checks and security checks, before the change is accepted." },
-  test: { label: "Test site", what: "The app’s own tests, with test data only. Browser tests are part of it only where they may stop a release." },
-  candidate: { label: "Final check", what: "The exact version that will go live, tested before visitors can reach it." },
-  golive: { label: "Go live", what: "Moves to the live address by itself, or waits for your answer when there is doubt." },
-  live: { label: "Live check", what: "The live site is tested and the tickets are closed." },
+  test: { label: "Test site", what: "Unit and browser tests, with test data only. Runs when you switch automatic tests on." },
+  candidate: { label: "Final check", what: "The exact version that will go live, tested before visitors can reach it. Only when tests may stop a release." },
+  golive: { label: "Go live", what: "Moves to the live address by itself, or waits for your answer when it was marked for you or could lose stored data." },
+  live: { label: "Live check", what: "A short check of the live site, just after going live. It never holds anything up." },
 };
 
 const text = (max: number) => z.string().trim().max(max);
@@ -46,6 +46,14 @@ export type Suite = z.infer<typeof suite>;
 const stageStatus = z.enum(["running", "passed", "failed", "waiting"]);
 const stage = z.object({ status: stageStatus, at: z.string(), ended: z.string().optional(), note: text(1000).optional(), suites: z.array(suite).max(12).optional(), run: link.optional(), site: link.optional() });
 export type Stage = z.infer<typeof stage>;
+
+/**
+ * What runs around an app's releases. `tests`: the automatic tests run at all. `holds`: they may stop a
+ * release; otherwise they run beside it. `live`: the live site is checked after going live, beside it.
+ */
+const settings = z.object({ tests: z.boolean(), holds: z.boolean(), live: z.boolean() });
+export type Settings = z.infer<typeof settings>;
+export const DEFAULTS: Settings = { tests: false, holds: false, live: true };
 
 const reason = z.object({ key: z.string().regex(/^[\w./-]{1,160}$/), text: text(500).min(1) });
 export type Reason = z.infer<typeof reason>;
@@ -81,11 +89,15 @@ export const change = z.object({
   /** Where to put the version before this one back. */
   rollback: link.optional(),
   stages: z.partialRecord(z.enum(STAGES), stage),
-  /** Whether browser tests could stop this release, as the app's switch stood when it started. Not set on changes from before the switch. */
-  browserTests: z.boolean().optional(),
-  /** The app holds a release only for a short set of browser tests, so its full suite runs beside the release whatever the switch says. */
+  /** The app's settings when this release started (`holds` only with `tests`). Not set on changes from before the settings, whose tests held. */
+  settings: settings.optional(),
+  /** The app holds a release only for a short set of browser tests, so its full suite runs beside the release too. */
   shortSet: z.boolean().optional(),
-  /** Browser tests that ran beside the release, because they may not stop it. */
+  /** When its pull request was merged. Its release must start soon after. */
+  mergedAt: z.string().optional(),
+  /** The founder was told that its answer hasn't been carried out yet. */
+  told: z.string().optional(),
+  /** The automatic tests that run beside the release. */
   late: stage.optional(),
   decision: z.object({ answer: z.enum(["approved", "rejected"]), by: text(200), at: z.string(), note: text(2000) }).optional(),
   liveAt: z.string().optional(),
@@ -112,14 +124,17 @@ export const report = z.discriminatedUnion("action", [
   z.object({ action: z.literal("dropped"), pr: z.number().int().min(1) }),
   // From the main branch.
   z.object({ action: z.literal("base") }),
-  z.object({ action: z.literal("open"), prs: z.array(pr).max(60), candidate: link.optional(), liveUrl: link.optional(), rollback: link.optional(), run: link.optional(), shortSet: z.boolean().default(false), ...about }),
+  // Asked again and again just after a merge: did the release of this version start?
+  z.object({ action: z.literal("merged"), sha, prs: z.array(pr).max(60) }),
+  z.object({ action: z.literal("open"), prs: z.array(pr).max(60), candidate: link.optional(), liveUrl: link.optional(), rollback: link.optional(), run: link.optional(), shortSet: z.boolean().default(false), settings: z.boolean().default(false), ...about }),
   z.object({ action: z.literal("stage"), id, stage: z.enum(STAGES), status: z.enum(["running", "passed", "failed"]), ...evidence }),
   z.object({ action: z.literal("gate"), id }),
   z.object({ action: z.literal("promote"), id }),
   z.object({ action: z.literal("abort"), id, note: text(1000).optional(), run: link.optional() }),
   z.object({ action: z.literal("next") }),
-  // Browser tests that run beside the release. "running" asks first whether they are wanted for this version.
-  z.object({ action: z.literal("late"), sha, status: z.enum(["running", "passed", "failed"]), ...evidence }),
+  // After going live: what should run beside this version? Then the results of the automatic tests.
+  z.object({ action: z.literal("beside"), sha, run: link.optional() }),
+  z.object({ action: z.literal("late"), id, status: z.enum(["passed", "failed"]), ...evidence }),
 ]);
 export type Report = z.infer<typeof report>;
 export const PR_ACTIONS: readonly Report["action"][] = ["checks", "dropped"];
@@ -131,6 +146,11 @@ const PIPELINE = "Release pipeline";
 export const STALE_MS = 90 * 60_000;
 /** Still moving, or stopped with the change not live. A newer version replaces all of these. */
 const UNFINISHED: readonly State[] = ["running", "held", "approved", "failed", "rejected"];
+
+/** What runs beside a live version should have started by now, or an approval been carried out. After this the portal does it itself. */
+export const START_MS = 10 * 60_000;
+/** A merged change whose release hasn't been heard of for this long never started. */
+export const MERGED_MS = 25 * 60_000;
 
 export const isMoving = (c: Pick<Change, "state">) => c.state === "running" || c.state === "approved";
 export const isStale = (c: Pick<ChangeRow, "state" | "updatedAt">, now: Date) => isMoving(c) && now.getTime() - Date.parse(c.updatedAt) > STALE_MS;
@@ -177,10 +197,10 @@ export function existing(all: ChangeRow[], app: AppId, versionSha: string, prs: 
 export const serving = (all: ChangeRow[], app: AppId) => all.find((c) => c.app === app && c.stages.golive?.status === "passed" && c.release && c.state !== "rolledback");
 export const nextRelease = (all: ChangeRow[], app: AppId) => Math.max(0, ...all.filter((c) => c.app === app).map((c) => c.release ?? 0)) + 1;
 
-/** The versions the live site can go back to, newest first: each one was live and passed its live check. */
+/** The versions the live site can go back to, newest first: each one was live, and its live check didn't fail. */
 export function rollbackTargets(all: ChangeRow[], app: AppId): ChangeRow[] {
   const now = serving(all, app);
-  return all.filter((c) => c.app === app && c.kind === "change" && (c.state === "live" || c.state === "past") && c.release && now?.release && c.release < now.release);
+  return all.filter((c) => c.app === app && c.kind === "change" && (c.state === "live" || c.state === "past") && c.stages.live?.status !== "failed" && c.release && now?.release && c.release < now.release);
 }
 /** What going back to `to` takes off the live site. */
 export const undoneBy = (all: ChangeRow[], to: ChangeRow) => all.filter((c) => c.app === to.app && c.kind === "change" && (c.release ?? 0) > to.release! && ["live", "past", "failed"].includes(c.state));
@@ -192,16 +212,33 @@ export const againReasons = (all: ChangeRow[], app: AppId, prs: number[]): Reaso
 /** A rollback since this version was built. The version may contain what was just taken off the live site, so it mustn't go out by itself. */
 export const overtaken = (all: ChangeRow[], c: ChangeRow): Reason[] =>
   all
-    .filter((x) => x.app === c.app && x.kind === "rollback" && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.createdAt))
+    .filter((x) => x.app === c.app && x.kind === "rollback" && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.stages.golive?.at ?? c.createdAt))
     .map((x) => ({ key: `after-${x.id}`, text: `The live site was rolled back with ${changeNumber(x.id)} while this version was on its way, so it may still contain the problem.` }));
 
 /* ---------------------------------------------------------------- what the pages show */
 
 /** Failed, and nothing newer has gone live since. */
 export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && x.id > c.id && (x.state === "live" || x.state === "past")));
-/** Its browser tests ran beside the release and failed, and visitors have it or are about to. */
-export const lateFailed = (c: ChangeRow) => c.late?.status === "failed" && (c.state === "live" || c.state === "held" || isMoving(c));
-export const runsLate = (c: Change) => c.kind === "change" && c.browserTests !== undefined && (!c.browserTests || !!c.shortSet);
+/** Something that ran beside the version visitors have now has failed: its automatic tests, or the check of the live site. */
+export const besideFailed = (c: ChangeRow) => c.state === "live" && (c.late?.status === "failed" || c.stages.live?.status === "failed");
+/** Does the full set of tests run beside this change, once it is live? */
+export const testsBeside = (c: Change) => c.kind === "change" && !!c.settings?.tests && (!c.settings.holds || !!c.shortSet);
+export const testsHold = (c: Change) => c.settings?.holds ?? true;
+/** Waiting to start, or running, beside the version. */
+export const besideOpen = (c: Change) => c.state === "live" && [c.late, c.stages.live].some((s) => s?.status === "running" || s?.status === "waiting");
+/** How the automatic tests stand to a release: not run, run beside it, or run first and able to stop it. */
+export type TestMode = "off" | "beside" | "required";
+export const testMode = (s: Settings | undefined): TestMode => (!s ? "required" : !s.tests ? "off" : s.holds ? "required" : "beside");
+/** What an app's switches say now. `saved` is newest first. */
+export const settingsOf = (saved: (Settings & { app: string })[], app: AppId): Settings => {
+  const s = saved.find((x) => x.app === app) ?? DEFAULTS;
+  return { tests: s.tests, holds: s.holds, live: s.live };
+};
+/** The app's last release ran its tests first whatever the switches say: its pipeline doesn't know them yet. */
+export const beforeSwitches = (all: ChangeRow[], app: AppId) => {
+  const last = all.find((c) => c.app === app && c.kind === "change" && c.state !== "proposed" && c.state !== "closed" && c.state !== "superseded");
+  return !!last && !last.settings;
+};
 export const needAnswer = (all: ChangeRow[]) => all.filter((c) => c.state === "held");
 export const broke = (c: Change): StageId | undefined => STAGES.find((s) => c.stages[s]?.status === "failed");
 /** For one app: the changes on their way (furthest along first), and what is live now. */

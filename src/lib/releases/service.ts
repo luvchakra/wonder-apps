@@ -5,8 +5,8 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { subjectStamp } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
-import { hostingFor, promote, rebuild, switchTo } from "./hosting";
-import { againReasons, changeNumber, existing, isMoving, isStale, lateFailed, logged, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, runsLate, serving, STAGE, STALE_MS, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
+import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
+import { againReasons, APPS, besideFailed, changeNumber, DEFAULTS, existing, isMoving, isStale, logged, MERGED_MS, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -60,20 +60,105 @@ async function stopped(c: ChangeRow) {
   await alert(c);
 }
 
-/** May browser tests stop this app's releases? Off until the founder switches it on. If the switch can't be read, it is as the last release found it. */
-async function browserTestsStop(app: AppId, mine: ChangeRow[]): Promise<boolean> {
+/** The app's settings for a release that starts now. If they can't be read, they are as the last release found them. */
+async function settingsNow(app: AppId, mine: ChangeRow[]): Promise<Settings> {
+  let s: Settings;
   try {
-    return (await readSettings()).find((s) => s.app === app)?.browser_tests ?? false;
+    s = settingsOf(await readSettings(), app);
   } catch {
-    console.error(`[releases] the ${app} setting couldn't be read, so the last known one is used`);
-    return mine.find((c) => c.browserTests !== undefined)?.browserTests ?? false;
+    console.error(`[releases] the ${app} settings couldn't be read, so the last known ones are used`);
+    s = mine.find((c) => c.settings)?.settings ?? DEFAULTS;
+  }
+  return { ...s, holds: s.tests && s.holds };
+}
+
+/** It is what visitors see now: numbered, live at once, and what runs beside it is waiting to start. */
+function nowLive(c: Change, release: number, now: Date, note?: string): Change {
+  const next = logged({ ...withStage(c, "golive", { status: "passed", ...(note && { note }) }, now), state: "live", release: c.release ?? release, liveAt: now.toISOString() }, now, "Live.");
+  const checked = c.settings?.live === false ? next : withStage(next, "live", { status: "waiting" }, now);
+  return testsBeside(c) ? withLate(checked, { status: "waiting" }, now) : checked;
+}
+
+/** What follows once a change is live: the version before it is an earlier one, and its tickets hear of it. */
+async function wentLive(saved: ChangeRow, others: ChangeRow[]) {
+  for (const c of others.filter((x) => x.state === "live" && x.id !== saved.id)) await updateChange(c.id, (x) => (x.state === "live" ? { ...x, state: "past" } : null));
+  if (saved.kind !== "change") return;
+  const wait = saved.late?.status === "waiting" && !testsHold(saved);
+  await tellTickets(saved.tickets, `Live with ${changeNumber(saved.id)} (${versionName(saved)}). ${wait ? "Its automatic tests run beside it; a ticket it fixes closes when they pass." : saved.settings?.tests === false ? "Automatic tests are switched off for this app." : "Its tests passed before it went live."}`);
+  if (!wait) await closeTickets(saved.fixes);
+}
+
+/** Something beside the live version failed. Nothing is undone; the founder and the tickets are told. */
+async function besideBroke(c: ChangeRow, what: string) {
+  if (!besideFailed(c)) return;
+  await tellTickets(c.tickets, `${what} of ${changeNumber(c.id)} failed. It is still live. The change request has the details.`);
+  await alert(c, "beside");
+}
+
+/** After the portal itself has switched the live version, it looks at the live site itself: hosting doesn't always tell the workflows about such a switch. */
+async function checkLive(c: ChangeRow) {
+  const suite = await probe(c.app, c.sha);
+  const now = new Date();
+  const status = suite.failed ? ("failed" as const) : ("passed" as const);
+  const saved = await updateChange(c.id, (x) => (x.stages.live && x.stages.live.status === c.stages.live?.status && !x.stages.live.ended ? logged(withStage(x, "live", { status, suites: [suite], note: "Checked by the portal." }, now), now, `Live check ${status}. ${resultText([suite])}`) : null));
+  if (saved) await besideBroke(saved, "The live check");
+}
+
+/**
+ * Nothing here may wait for ever on a signal from somewhere else: hosting and GitHub sometimes send none, or
+ * hours late. Each wait has a time limit; after it the portal does the step itself if it can, or says so.
+ * Called every 20 minutes by the clock (/api/cron/releases), by each app's own pipeline, and by the CI/CD page.
+ */
+async function watchApp(app: AppId, all: ChangeRow[], now: Date) {
+  const mine = all.filter((c) => c.app === app);
+  const age = (at: string) => now.getTime() - Date.parse(at);
+  const busy = mine.some((c) => c.state === "running" && !isStale(c, now));
+
+  // Merged, but no release started. While another one runs, it may only be waiting its turn.
+  for (const c of mine.filter((x) => x.state === "proposed" && x.mergedAt && age(x.mergedAt) > MERGED_MS && !busy)) {
+    const saved = await updateChange(c.id, (x) => (x.state === "proposed" ? stop(x, now, "It was merged, but its release never started.") : null));
+    if (saved) await stopped(saved);
+  }
+
+  // Approved, or a rollback, and not reported live: it may be live already, or the switch was missed.
+  for (const c of mine.filter((x) => isMoving(x) && (x.state === "approved" || x.kind === "rollback") && age(x.updatedAt) > START_MS)) {
+    const hosting = c.state === "approved" ? await hostingFor(app).catch(() => null) : null;
+    const there = async () => !!(await liveVersion(app).then((v) => v && c.sha.startsWith(v)).catch(() => false));
+    if ((await there()) || (hosting && (await promote(hosting, c.sha).catch(() => false)))) {
+      const live = await updateChange(c.id, (x) => (isMoving(x) ? nowLive(x, x.release ?? nextRelease(all, app), new Date(), "Noticed by the portal.") : null));
+      if (live) await wentLive(live, mine);
+    } else if (c.state === "approved" && !c.told) {
+      const saved = await updateChange(c.id, (x) => (x.state === "approved" && !x.told ? logged({ ...x, told: now.toISOString() }, now, "Approved, but not live yet. The founder was told.") : null));
+      if (saved) await alert(saved, "slow");
+    }
+  }
+
+  for (const c of mine.filter((x) => isStale(x, now) && (x.state === "running" || x.kind === "rollback"))) {
+    const saved = await updateChange(c.id, (x) => (isStale(x, now) ? stop(x, now, "The pipeline stopped reporting.") : null));
+    if (saved) await stopped(saved);
+  }
+
+  // Beside the live version: waiting too long to start, or started and never finished.
+  const quiet = (s: Stage | undefined) => (s?.status === "waiting" && age(s.at) > START_MS ? "It didn't start." : s?.status === "running" && age(s.at) > STALE_MS ? "It stopped without a result." : "");
+  for (const c of mine.filter((x) => x.state === "live")) {
+    if (quiet(c.stages.live)) await checkLive(c);
+    const why = quiet(c.late);
+    const saved = why && (await updateChange(c.id, (x) => (quiet(x.late) ? logged(withLate(x, { ...x.late, status: "failed", note: why }, now), now, `Automatic tests: ${why}`) : null)));
+    if (saved) await besideBroke(saved, "The automatic tests");
   }
 }
 
-async function lateStopped(c: ChangeRow) {
-  if (!lateFailed(c)) return;
-  await tellTickets(c.tickets, `The browser tests of ${changeNumber(c.id)} failed. They ran beside the release and didn't stop it. The change request has the details.`);
-  await alert(c, "late");
+/** Looks after every app. One that can't be looked after doesn't stop the others. */
+export async function watchAll(now = new Date()): Promise<{ ok: boolean }> {
+  const { state, changes } = await readReleases();
+  if (state !== "ok") return { ok: false };
+  let good = true;
+  for (const app of Object.keys(APPS) as AppId[])
+    await watchApp(app, changes, now).catch(() => {
+      good = false;
+      console.error(`[releases] ${app} couldn't be looked after`);
+    });
+  return { ok: good };
 }
 
 type Reply = { status: number; body: object };
@@ -110,66 +195,97 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       return ok();
     }
 
+    // A second way to start a release: the merge asks here, and starts it itself when nothing else has.
+    case "merged": {
+      const numbers = r.prs.map((p) => p.n);
+      const at = now.toISOString();
+      for (const c of mine.filter((x) => x.state === "proposed" && !x.mergedAt && x.prs.some((p) => numbers.includes(p.n)))) await updateChange(c.id, (x) => (x.state === "proposed" ? logged({ ...x, mergedAt: at }, now, "Merged. Its release should start in a few minutes.") : null));
+      return ok({ started: mine.some((c) => c.sha === r.sha && c.state !== "proposed") });
+    }
+
     case "open": {
       const numbers = r.prs.map((p) => p.n);
       const found = existing(changes, app, r.sha, numbers);
       // Built again without a new change (a changed setting, or a rollback): there is nothing to release.
       const known = mine.find((c) => c.sha === r.sha && (c.kind === "rollback" || ["live", "past", "rolledback"].includes(c.state)));
-      if (known) return ok({ id: known.id, skip: true, browserTests: false });
-      const browserTests = await browserTestsStop(app, mine);
-      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: [...r.reasons, ...againReasons(changes, app, numbers)], check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, browserTests, shortSet: r.shortSet, late: undefined };
+      if (known) return ok({ id: known.id, skip: true });
+      // A pipeline from before the switches runs its tests first whatever they say, so its releases are recorded that way.
+      const settings = r.settings ? await settingsNow(app, mine) : undefined;
+      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: [...r.reasons, ...againReasons(changes, app, numbers)], check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, settings, shortSet: r.shortSet, late: undefined };
       const start = (c: Change): Change => {
         // A second run of the same version keeps the answer it was given.
         const { checks } = c.stages;
-        return logged(withStage({ ...c, ...facts, state: "running", decision: c.sha === r.sha ? c.decision : undefined, stages: checks ? { checks } : {} }, "test", { status: "running", run: r.run }, now), now, "Accepted. The pipeline started.");
+        return logged(withStage({ ...c, ...facts, state: "running", decision: c.sha === r.sha ? c.decision : undefined, stages: checks ? { checks } : {} }, settings?.holds === false ? "golive" : "test", { status: "running", run: r.run }, now), now, "Accepted. The pipeline started.");
       };
       const id = found?.id ?? (await addChange(app, start({ kind: "change", ...facts, state: "running", stages: {}, log: [] })));
       if (found) await updateChange(found.id, start);
       for (const c of replacedBy(changes, app, id, numbers)) await updateChange(c.id, (x) => logged({ ...x, state: "superseded", replacedBy: id }, now, `Now part of ${changeNumber(id)}.`));
-      return ok({ id, skip: false, browserTests });
+      return ok({ id, skip: false, settings });
     }
 
     case "stage": {
-      const live = r.stage === "live" && r.status === "passed";
-      const saved = await updateChange(r.id, (c) => {
-        if (c.app !== app || !isMoving(c)) return null;
-        const words = r.status === "running" ? "started" : r.stage === "golive" && r.status === "passed" ? "done" : r.status;
-        const next = logged(withStage(c, r.stage, { status: r.status, suites: r.suites, note: r.note, run: r.run, site: r.site }, now), now, `${STAGE[r.stage].label} ${words}. ${[resultText(r.suites), r.note].filter(Boolean).join(". ")}`.trim());
-        const reached = r.stage === "golive" && r.status === "passed" && !c.release;
-        return { ...next, state: r.status === "failed" ? "failed" : live ? "live" : c.state, ...(reached && { release: nextRelease(changes, app) }), ...(live && { liveAt: now.toISOString() }) };
-      });
+      const before = await readChange(r.id);
+      if (!before || before.app !== app) return no(409, "That change request isn't in the pipeline.");
+      const beside = { live: before.settings?.live !== false, tests: testsBeside(before) };
+      const evidence = { suites: r.suites, note: r.note, run: r.run, site: r.site };
+      const words = (s: string) => `${STAGE[r.stage].label} ${s}. ${[resultText(r.suites), r.note].filter(Boolean).join(". ")}`.trim();
+
+      // The live check runs beside the version, so it changes nothing but its own result.
+      if (r.stage === "live") {
+        const saved = await updateChange(r.id, (c) => (["live", "past", "rolledback"].includes(c.state) ? logged(withStage(c, "live", { status: r.status, ...evidence }, now), now, words(r.status === "running" ? "started" : r.status)) : null));
+        if (!saved) return no(409, "That change request isn't live.");
+        if (r.status === "failed") await besideBroke(saved, "The live check");
+        return ok({ release: saved.release ?? null });
+      }
+      if (r.stage === "golive" && r.status === "passed") {
+        if (before.state === "live") return ok({ release: before.release ?? null, beside });
+        const saved = await updateChange(r.id, (c) => (isMoving(c) ? nowLive(c, nextRelease(changes, app), now, r.note) : null));
+        if (!saved) return no(409, "That change request isn't in the pipeline.");
+        await wentLive(saved, mine);
+        return ok({ release: saved.release ?? null, beside });
+      }
+      const saved = await updateChange(r.id, (c) => (isMoving(c) ? { ...logged(withStage(c, r.stage, { status: r.status, ...evidence }, now), now, words(r.status === "running" ? "started" : r.status)), state: r.status === "failed" ? "failed" : c.state } : null));
       if (!saved) return no(409, "That change request isn't in the pipeline.");
       if (saved.state === "failed") await stopped(saved);
-      if (live) {
-        for (const c of mine.filter((x) => x.state === "live" && x.id !== saved.id)) await updateChange(c.id, (x) => ({ ...x, state: "past" }));
-        if (saved.kind === "change") {
-          await tellTickets(saved.tickets, `Live with ${changeNumber(saved.id)} (${versionName(saved)}), tested before and after going live.`);
-          await closeTickets(saved.fixes);
-        }
-      }
       return ok({ release: saved.release ?? null });
     }
 
     case "gate": {
       const c = await readChange(r.id);
       if (!c || c.app !== app || !isMoving(c)) return no(409, "That change request isn't in the pipeline.");
-      if (c.stages.test?.status !== "passed" || c.stages.candidate?.status !== "passed") return no(409, "Its tests haven't passed.");
+      if (testsHold(c) && (c.stages.test?.status !== "passed" || c.stages.candidate?.status !== "passed")) return no(409, "Its tests haven't passed.");
       const reasons = openReasons({ ...c, reasons: [...c.reasons.filter((x) => !x.key.startsWith("after-")), ...overtaken(changes, c)] }, changes);
-      const saved = await updateChange(c.id, (x) => logged(withStage({ ...x, reasons, state: reasons.length ? "held" : "running" }, "golive", { status: reasons.length ? "waiting" : "running" }, now), now, reasons.length ? "Every test passed. Waiting for the founder’s answer." : "Every test passed. Going live."));
+      const saved = await updateChange(c.id, (x) => logged(withStage({ ...x, reasons, state: reasons.length ? "held" : "running" }, "golive", { status: reasons.length ? "waiting" : "running" }, now), now, `${testsHold(c) ? "Its tests passed. " : ""}${reasons.length ? "Waiting for the founder’s answer." : "Going live."}`));
       if (saved?.state === "held") {
-        await tellTickets(saved.tickets, `${changeNumber(saved.id)} passed its tests and waits for the founder’s answer before it goes live.`);
+        await tellTickets(saved.tickets, `${changeNumber(saved.id)} waits for the founder’s answer before it goes live.`);
         await alert(saved);
       }
       return ok({ go: !reasons.length });
     }
 
+    // What should run beside the version that just went live? Asked by a run that then does it, so only one run gets a yes.
+    case "beside": {
+      const c = mine.find((x) => x.sha === r.sha && x.state === "live");
+      const free = (s: Stage | undefined) => !!s && (s.status === "waiting" || s.status === "failed" || (s.status === "running" && now.getTime() - Date.parse(s.at) > STALE_MS));
+      let [tests, live] = [false, false];
+      const saved = c && (await updateChange(c.id, (x) => {
+        [tests, live] = [free(x.late), free(x.stages.live)];
+        if (!tests && !live) return null;
+        const a = live ? withStage(x, "live", { status: "running", run: r.run }, now) : x;
+        return tests ? withLate(a, { status: "running", run: r.run }, now) : a;
+      }));
+      return ok({ id: c?.id ?? null, tests: !!saved && tests, live: !!saved && live });
+    }
+
     case "late": {
-      // Not for a rollback, which puts back a version that was tested before, nor where the release itself waited for all of these tests.
-      const c = mine.find((x) => x.sha === r.sha && runsLate(x) && x.state !== "superseded");
-      if (!c || (r.status === "running" && c.late?.status === "passed")) return ok({ run: false });
-      const saved = await updateChange(c.id, (x) => logged(withLate(x, { status: r.status, suites: r.suites, note: r.note, run: r.run, site: r.site }, now), now, `Browser tests ${r.status === "running" ? "started beside the release" : r.status}. ${[resultText(r.suites), r.note].filter(Boolean).join(". ")}`.trim()));
-      if (saved) await lateStopped(saved);
-      return ok({ id: c.id, run: true });
+      const saved = await updateChange(r.id, (x) => (x.app === app && x.late ? logged(withLate(x, { status: r.status, suites: r.suites, note: r.note, run: r.run, site: r.site }, now), now, `Automatic tests beside the release ${r.status}. ${[resultText(r.suites), r.note].filter(Boolean).join(". ")}`.trim()) : null));
+      if (!saved) return no(409, "No tests run beside that change request.");
+      if (r.status === "failed") await besideBroke(saved, "The automatic tests");
+      else if (saved.state === "live" || saved.state === "past") {
+        await tellTickets(saved.fixes, `The automatic tests of ${changeNumber(saved.id)} passed.`);
+        await closeTickets(saved.fixes);
+      }
+      return ok();
     }
 
     // Vercel stops switching versions by itself after a rollback; this turns it back on.
@@ -190,17 +306,9 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     }
 
     case "next": {
-      for (const c of mine.filter((x) => isStale(x, now) && x.state === "running")) {
-        const saved = await updateChange(c.id, (x) => (isStale(x, now) ? stop(x, now, "The pipeline stopped reporting.") : null));
-        if (saved) await stopped(saved);
-      }
-      const quiet = (c: Change) => c.late?.status === "running" && now.getTime() - Date.parse(c.late.at) > STALE_MS;
-      for (const c of mine.filter(quiet)) {
-        const saved = await updateChange(c.id, (x) => (quiet(x) ? logged(withLate(x, { ...x.late, status: "failed", note: "The browser tests stopped without a result." }, now), now, "The browser tests stopped without a result.") : null));
-        if (saved) await lateStopped(saved);
-      }
-      // A rollback is checked once the site has switched; an approval may still need the pipeline to let it through.
-      return ok({ approved: mine.filter((c) => c.state === "approved" && (c.kind === "change" || c.stages.golive?.status === "passed")).map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)) });
+      await watchApp(app, changes, now);
+      // An approval may still need the pipeline to let it through.
+      return ok({ approved: mine.filter((c) => c.state === "approved" && c.kind === "change").map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)) });
     }
   }
 }
@@ -227,7 +335,15 @@ export async function answer(id: number, choice: "approved" | "rejected", note: 
     if (choice === "approved")
       after(async () => {
         const hosting = await hostingFor(saved.app).catch(() => null);
-        if (!hosting || (await promote(hosting, saved.sha).catch(() => false))) return;
+        if (!hosting) return;
+        if (await promote(hosting, saved.sha).catch(() => false)) {
+          const { changes } = await readReleases();
+          const live = await updateChange(id, (c) => (c.state === "approved" ? nowLive(c, nextRelease(changes, c.app), new Date()) : null));
+          if (!live) return;
+          await wentLive(live, changes.filter((c) => c.app === live.app));
+          if (live.stages.live) await checkLive(live);
+          return;
+        }
         const again = await rebuild(hosting, saved.sha).catch(() => null);
         console.error(`[releases] ${changeNumber(id)} not switched at once; ${again ? "it is being built again" : "the pipeline will do it on its next look"}`);
       });
@@ -240,7 +356,7 @@ export async function answer(id: number, choice: "approved" | "rejected", note: 
 
 /**
  * Puts an earlier version back on the live address. It gets a change request of its own; the switch runs
- * after the answer is sent, and the app's pipeline then runs the full live check.
+ * after the answer is sent, and the portal then checks the live site.
  */
 export async function rollBack(app: AppId, toId: number, note: string, by: string, now = new Date()): Promise<{ ok: true; id: number } | { ok: false; status: number; error: string }> {
   const { state, changes } = await readReleases();
@@ -254,7 +370,7 @@ export async function rollBack(app: AppId, toId: number, note: string, by: strin
 
   const undone = undoneBy(changes, to);
   const tickets = [...new Set(undone.flatMap((c) => c.tickets))].slice(0, 40);
-  let c: Change = { kind: "rollback", title: `Back to ${versionName(to)} from ${versionName(from)}`, state: "running", sha: to.sha, prs: to.prs, tickets, fixes: [], reasons: [], check: "", data: "none", release: to.release, liveUrl: to.liveUrl ?? from.liveUrl, rollback: from.rollback, stages: {}, log: [], decision: { answer: "approved", by, at: now.toISOString(), note } };
+  let c: Change = { kind: "rollback", title: `Back to ${versionName(to)} from ${versionName(from)}`, state: "running", sha: to.sha, prs: to.prs, tickets, fixes: [], reasons: [], check: "", data: "none", release: to.release, liveUrl: to.liveUrl ?? from.liveUrl, rollback: from.rollback, settings: { tests: false, holds: false, live: (await settingsNow(app, changes.filter((c) => c.app === app))).live }, stages: {}, log: [], decision: { answer: "approved", by, at: now.toISOString(), note } };
   c = logged(withStage(c, "golive", { status: "running" }, now), now, `Rollback asked for${note ? `: ${note}` : "."}`, by);
   let id: number;
   try {
@@ -271,10 +387,14 @@ export async function rollBack(app: AppId, toId: number, note: string, by: strin
       if (saved) await alert(saved);
       return;
     }
-    await updateChange(id, (x) => ({ ...logged(withStage(withStage(x, "golive", { status: "passed", note: done.instant ? "Switched to the version already built and tested." : "Built again from the same code, because only the latest earlier version is kept ready." }, at), "live", { status: "running" }, at), at, `${versionName(to)} is on the live address again.`), state: "approved" }));
+    const live = await updateChange(id, (x) => nowLive(x, to.release!, at, done.instant ? "Switched to the version already built and tested." : "Built again from the same code, because only the latest earlier version is kept ready."));
     for (const u of undone) {
       await updateChange(u.id, (x) => logged({ ...x, state: "rolledback", replacedBy: id }, at, `Rolled back with ${changeNumber(id)}.`, by));
       await reopenTickets(u.fixes, `Its fix was rolled back with ${changeNumber(id)}. Find what went wrong, fix it, and release it again.`);
+    }
+    if (live) {
+      await wentLive(live, changes.filter((c) => c.app === app && !undone.includes(c)));
+      if (live.stages.live) await checkLive(live);
     }
   });
   return { ok: true, id };

@@ -97,20 +97,32 @@ export function RollBack({ app, appName, now, targets }: { app: string; appName:
   );
 }
 
-/** Whether an app's browser tests may stop its releases. */
-export function BrowserTests({ app, on, shortSet, changed, history }: { app: string; on: boolean; shortSet: boolean; changed: string; history: string[] }) {
+type Settings = { tests: boolean; holds: boolean; live: boolean };
+
+/** What runs around an app's releases. Each switch saves at once. */
+export function TestSettings({ app, now, shortSet, changed, history }: { app: string; now: Settings; shortSet: boolean; changed: string; history: string[] }) {
   const { busy, send, note: error } = useSend();
+  const save = (patch: Partial<Settings>) => void send({ action: "settings", app, ...now, ...patch });
+  const rows: { key: keyof Settings; label: string; says: string; off?: boolean }[] = [
+    { key: "tests", label: "Run automatic tests", says: now.tests ? "On: unit and browser tests run for every release." : "Off: no unit or browser tests run for a release." },
+    { key: "holds", label: "Tests can stop a release", off: !now.tests, says: !now.tests ? "Only matters when automatic tests run." : now.holds ? (shortSet ? "On: a new version goes live only after a short set of tests passes. The full set runs alongside." : "On: a new version goes live only after its tests pass.") : "Off: a new version goes live at once. The tests run alongside, and you get an alert if they fail." },
+    { key: "live", label: "Check the live site after each release", says: now.live ? "On: a short check just after going live. It never stops a release." : "Off: the live site isn't checked." },
+  ];
   return (
-    <div className="grid grid-cols-1 gap-2 text-sm" style={ink2}>
-      <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={() => void send({ action: "browser-tests", app, on: !on })} className="flex min-h-11 items-center gap-3 text-left font-medium disabled:opacity-60" style={{ color: "#fff" }}>
-        <span aria-hidden className="relative h-6 w-10 shrink-0 rounded-full border" style={{ background: on ? "#3987e5" : "transparent", borderColor: on ? "#3987e5" : "rgba(255,255,255,0.45)" }}>
-          <span className={`absolute top-[3px] size-4 rounded-full bg-white motion-safe:transition-[left] ${on ? "left-[19px]" : "left-[3px]"}`} />
-        </span>
-        Browser tests can stop a release
-      </button>
-      <p>{on ? shortSet ? "On: a new version goes live only after a short set of browser tests passes. The full set runs beside the release, and you get an alert if it fails." : "On: a new version goes live only after its browser tests pass." : "Off: browser tests run beside the release. If they fail, you get an alert."} The next release follows this. Unit tests and the final check always stop a faulty version.</p>
-      <p className="text-xs" style={ink3}>{changed}</p>
-      {history.length > 1 ? <details className="text-xs" style={ink3}><summary className="cursor-pointer">Earlier changes to this switch</summary><ul className="mt-1.5 grid gap-1">{history.slice(1).map((h) => <li key={h}>{h}</li>)}</ul></details> : null}
+    <div className="grid grid-cols-1 gap-3 text-sm" style={ink2}>
+      {rows.map((r) => (
+        <div key={r.key}>
+          <button type="button" role="switch" aria-checked={now[r.key] && !r.off} disabled={busy || r.off} onClick={() => save({ [r.key]: !now[r.key] })} className="flex min-h-11 items-center gap-3 text-left font-medium disabled:opacity-50" style={{ color: "#fff" }}>
+            <span aria-hidden className="relative h-6 w-10 shrink-0 rounded-full border" style={{ background: now[r.key] && !r.off ? "#3987e5" : "transparent", borderColor: now[r.key] && !r.off ? "#3987e5" : "rgba(255,255,255,0.45)" }}>
+              <span className={`absolute top-[3px] size-4 rounded-full bg-white motion-safe:transition-[left] ${now[r.key] && !r.off ? "left-[19px]" : "left-[3px]"}`} />
+            </span>
+            {r.label}
+          </button>
+          <p className="pl-[52px]">{r.says}</p>
+        </div>
+      ))}
+      <p className="text-xs" style={ink3}>Changes apply from the next release. {changed}</p>
+      {history.length > 1 ? <details className="text-xs" style={ink3}><summary className="cursor-pointer">Earlier changes to these switches</summary><ul className="mt-1.5 grid gap-1">{history.slice(1).map((h, i) => <li key={i}>{h}</li>)}</ul></details> : null}
       {error}
     </div>
   );

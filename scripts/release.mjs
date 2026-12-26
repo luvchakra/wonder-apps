@@ -6,10 +6,11 @@
  *   node scripts/release.mjs checks   <running|finished>   from a pull request; NEEDS is the jobs' results
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
  *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true,
- *                                                      and BROWSER_TESTS=true when they may stop this release
+ *                                                      and TESTS_HOLD=true when its tests must pass first
  *   node scripts/release.mjs stage <stage> <outcome> [--suite "Name=report file"]… [--site URL] [--note text]
- *   node scripts/release.mjs late <running|outcome> [--suite …]   browser tests beside the release; "running"
- *                                                      writes RUN=false when this version doesn't need them
+ *   node scripts/release.mjs beside                    what runs beside the version that just went live: writes
+ *                                                      CHANGE_ID, RUN_TESTS and RUN_LIVE
+ *   node scripts/release.mjs late <outcome> [--suite …]   the result of the tests that ran beside it
  *   node scripts/release.mjs gate                      may it go live? Opens the gate, or leaves it waiting
  *   node scripts/release.mjs await-live                waits until the live address shows this version
  *   node scripts/release.mjs abort                     the run died: say so instead of going quiet
@@ -231,41 +232,68 @@ const commands = {
     const title = (prs.at(-1)?.title ?? git("log", "-1", "--format=%s", sha)) + (prs.length > 1 ? ` (and ${prs.length - 1} more)` : "");
     const site = env.LIVE_URL;
     const r = await portal({
-      action: "open", title: title.slice(0, 300), sha, prs: prs.map((p) => ({ n: p.number, title: p.title.slice(0, 300) })), ...facts, data: d.data, reasons: [...asked, ...d.reasons], run: run(),
+      action: "open", title: title.slice(0, 300), sha, prs: prs.map((p) => ({ n: p.number, title: p.title.slice(0, 300) })), ...facts, data: d.data, reasons: [...asked, ...d.reasons], run: run(), settings: true,
       ...(env.BROWSER_TESTS_SHORT_SET === "true" && { shortSet: true }),
       ...(env.CANDIDATE_URL && { candidate: env.CANDIDATE_URL }), ...(site && { liveUrl: site }), ...(env.ROLLBACK_URL && { rollback: env.ROLLBACK_URL }),
     });
     output("CHANGE_ID", r.id);
     output("SKIP", !!r.skip);
-    output("BROWSER_TESTS", r.browserTests ?? true); // a portal that doesn't know the switch yet: they hold it, as before
+    output("TESTS_HOLD", r.settings?.holds ?? true); // a portal that doesn't know the settings yet: they hold it, as before
     if (r.skip) await gate(sha, "success", `Tested before, as CHG-${r.id}`);
     else await gate(sha, "pending", `CHG-${r.id}: testing`);
+  },
+
+  /**
+   * After a merge: did the release of this version start? The hosting service's signal normally starts it. When
+   * that hasn't come, this says where the version was built, so the workflow can start the release itself.
+   */
+  async merged() {
+    const sha = env.RELEASE_SHA;
+    const prs = (await github(`commits/${sha}/pulls`)).map((p) => ({ n: p.number, title: p.title.slice(0, 300) }));
+    for (let s = 0; s < Number(env.WAIT_SECONDS || 720); s += 30) {
+      const { started } = await portal({ action: "merged", sha, prs });
+      if (started) return console.log(`Its release started within ${s} seconds.`);
+      await wait(30);
+    }
+    for (const d of await github(`deployments?sha=${sha}&environment=${encodeURIComponent(env.PRODUCTION_ENVIRONMENT || "Production")}`)) {
+      const [last] = await github(`deployments/${d.id}/statuses?per_page=1`);
+      if (last?.environment_url) return output("START_URL", last.environment_url);
+    }
+    throw new Error("Its release didn't start, and the hosting service shows no build of it.");
   },
 
   async stage(stage, outcome, ...flags) {
     const result = resultOf(outcome, flags);
     const r = await portal({ action: "stage", id: Number(env.CHANGE_ID), stage, ...result, run: run() });
     console.log(`CHG-${env.CHANGE_ID}: ${stage} ${result.status}`);
-    if (result.status === "failed") {
+    // The live check stops nothing: the version is live and stays live.
+    if (result.status === "failed" && stage === "live") process.exitCode = 1;
+    else if (result.status === "failed") {
       await gate(env.RELEASE_SHA, "failure", `CHG-${env.CHANGE_ID}: stopped`);
       process.exitCode = 1;
       output("REPORTED", true);
     }
     if (stage === "golive" && result.status === "passed" && r.release) output("RELEASE", `v${r.release}`);
+    if (stage === "golive" && result.status === "passed") output("BESIDE", !!(r.beside?.live || r.beside?.tests));
   },
 
-  /** Browser tests that may not stop a release. They report by version, because they run on their own. */
+  async beside() {
+    const r = await portal({ action: "beside", sha: env.RELEASE_SHA, run: run() });
+    output("CHANGE_ID", r.id ?? "");
+    output("RUN_TESTS", !!r.tests);
+    output("RUN_LIVE", !!r.live);
+  },
+
   async late(outcome, ...flags) {
     const result = resultOf(outcome, flags);
-    const r = await portal({ action: "late", sha: env.RELEASE_SHA, ...result, run: run() });
-    if (outcome === "running") return output("RUN", !!r.run);
-    console.log(`Browser tests ${result.status}`);
+    await portal({ action: "late", id: Number(env.CHANGE_ID), ...result, run: run() });
+    console.log(`CHG-${env.CHANGE_ID}: tests beside the release ${result.status}`);
     if (result.status === "failed") process.exitCode = 1;
   },
 
   async gate() {
     const { go } = await portal({ action: "gate", id: Number(env.CHANGE_ID) });
-    await gate(env.RELEASE_SHA, go ? "success" : "pending", `CHG-${env.CHANGE_ID}: ${go ? "tests passed" : "waiting for an answer"}`);
+    await gate(env.RELEASE_SHA, go ? "success" : "pending", `CHG-${env.CHANGE_ID}: ${go ? "may go live" : "waiting for an answer"}`);
     output("GO", go);
   },
 
