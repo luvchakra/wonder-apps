@@ -27,7 +27,7 @@ export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
   const stage = broke(c);
   if (c.state === "held") {
     const steps = c.check.split("\n").map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
-    return { what: `${testsHold(c) ? "Its tests passed. " : ""}It is waiting because it needs your eye before it goes live.`, steps: [...(steps.length ? steps : ["Read the reasons below, and open the new version to look at it."]), "Press Approve or Reject on the change request."] };
+    return { what: `${testsHold(c) ? "Its tests passed. " : ""}It is waiting because it changes stored data in a way a rollback can't undo.`, steps: [...(steps.length ? steps : ["Read the reasons below, and open the new version to look at it."]), "Press Approve or Reject on the change request."] };
   }
   if (stage === "live")
     return {

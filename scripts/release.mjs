@@ -39,7 +39,7 @@ export function ticketsIn(text) {
   return { tickets: unique(found(text, one)), fixes: unique(lists.flatMap((l) => found(l, one))) };
 }
 
-/** The steps under "Founder check:" in a pull request, up to the next blank line. Any text there holds the release for an answer. */
+/** The steps under "Founder check:" in a pull request, up to the next blank line. They are shown on the change request; the release goes live without waiting. */
 export function founderCheck(body) {
   const m = /^[ \t>#*]*founder check:?\**[ \t]*:?[ \t]*(.*(?:\r?\n(?!\s*\r?\n)(?!\s*$).+)*)/im.exec(body);
   const text = (m?.[1] ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
@@ -109,6 +109,22 @@ export function jobSuite(needs) {
   return { name: "Checks", passed: l.length - bad.length, failed: bad.length, problems: bad.map(([name, j]) => ({ title: name, error: `The ${name} check ended as ${j.result}.` })) };
 }
 
+/**
+ * Would hosting skip the build of this merge? Asks the app's own rule: `ignoreCommand` in vercel.json, which
+ * ends with 0 to skip. Any doubt means a build, so a release that never starts is still noticed.
+ */
+export function skipsBuild(config, cwd = process.cwd()) {
+  const command = JSON.parse(config).ignoreCommand;
+  if (!command) return false;
+  try {
+    const before = execFileSync("git", ["rev-parse", "HEAD^"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    execFileSync("bash", ["-c", command], { cwd, stdio: "ignore", timeout: 60_000, env: { PATH: env.PATH, HOME: env.HOME, VERCEL: "1", VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", VERCEL_GIT_PREVIOUS_SHA: before } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /* ------------------------------------------------------------ talking to GitHub and the portal */
 
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
@@ -175,7 +191,7 @@ function dataOf(base, sha) {
 function about(prs) {
   const all = prs.map((p) => `${p.title}\n${p.body ?? ""}`).join("\n\n");
   const checks = prs.map((p) => ({ n: p.number, text: founderCheck(p.body ?? "") })).filter((c) => c.text);
-  return { ...ticketsIn(all), check: checks.map((c) => c.text).join("\n").slice(0, 4000), asked: checks.map((c) => ({ key: `pr-${c.n}`, text: "It was marked for you to look at before it goes live." })) };
+  return { ...ticketsIn(all), check: checks.map((c) => c.text).join("\n").slice(0, 4000), asked: checks.map((c) => ({ key: `pr-${c.n}`, text: "It was marked for you to look at." })) };
 }
 
 /** A stage's outcome and its test reports, from the command line. A report that is missing counts as a failure. */
@@ -249,7 +265,15 @@ const commands = {
    */
   async merged() {
     const sha = env.RELEASE_SHA;
+    const start = (url) => {
+      output("START_URL", url);
+      output("START", true);
+    };
     const prs = (await github(`commits/${sha}/pulls`)).map((p) => ({ n: p.number, title: p.title.slice(0, 300) }));
+    if (skipsBuild(existsSync("vercel.json") ? readFileSync("vercel.json", "utf8") : "{}")) {
+      await portal({ action: "merged", sha, prs, unbuilt: true });
+      return console.log("Hosting builds nothing for this merge, so it has no release of its own.");
+    }
     for (let s = 0; s < Number(env.WAIT_SECONDS || 720); s += 30) {
       const { started } = await portal({ action: "merged", sha, prs });
       if (started) return console.log(`Its release started within ${s} seconds.`);
@@ -257,8 +281,11 @@ const commands = {
     }
     for (const d of await github(`deployments?sha=${sha}&environment=${encodeURIComponent(env.PRODUCTION_ENVIRONMENT || "Production")}`)) {
       const [last] = await github(`deployments/${d.id}/statuses?per_page=1`);
-      if (last?.environment_url) return output("START_URL", last.environment_url);
+      if (last?.environment_url) return start(last.environment_url);
     }
+    // A project can have GitHub deployments switched off. Its build then shows only as a status on the commit, without an address.
+    const { statuses } = await github(`commits/${sha}/status`);
+    if (statuses.some((s) => s.context.startsWith("Vercel") && s.state === "success" && /completed/i.test(s.description ?? ""))) return start("");
     throw new Error("Its release didn't start, and the hosting service shows no build of it.");
   },
 
@@ -267,7 +294,8 @@ const commands = {
     const r = await portal({ action: "stage", id: Number(env.CHANGE_ID), stage, ...result, run: run() });
     console.log(`CHG-${env.CHANGE_ID}: ${stage} ${result.status}`);
     // The live check stops nothing: the version is live and stays live.
-    if (result.status === "failed" && stage === "live") process.exitCode = 1;
+    if (r.overtaken) console.log("A newer version went live during this check, so its result doesn't count.");
+    else if (result.status === "failed" && stage === "live") process.exitCode = 1;
     else if (result.status === "failed") {
       await gate(env.RELEASE_SHA, "failure", `CHG-${env.CHANGE_ID}: stopped`);
       process.exitCode = 1;
@@ -292,8 +320,8 @@ const commands = {
   },
 
   async gate() {
-    const { go } = await portal({ action: "gate", id: Number(env.CHANGE_ID) });
-    await gate(env.RELEASE_SHA, go ? "success" : "pending", `CHG-${env.CHANGE_ID}: ${go ? "may go live" : "waiting for an answer"}`);
+    const { go, stopped } = await portal({ action: "gate", id: Number(env.CHANGE_ID) });
+    await gate(env.RELEASE_SHA, go ? "success" : stopped ? "failure" : "pending", `CHG-${env.CHANGE_ID}: ${go ? "may go live" : stopped ? "kept off, the site was rolled back" : "waiting for an answer"}`);
     output("GO", go);
   },
 

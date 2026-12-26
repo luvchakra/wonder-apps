@@ -6,7 +6,7 @@ import { subjectStamp, zonedDate } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
-import { againReasons, APPS, besideFailed, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
+import { APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -97,10 +97,23 @@ async function besideBroke(c: ChangeRow, what: string) {
   await alert(c, "beside");
 }
 
+/**
+ * Does the live site already show another version the portal knows? Then a check that found the wrong version
+ * found nothing wrong. The site switches a moment before the change is written down, so the record alone can't tell.
+ */
+async function overtakenLive(c: ChangeRow) {
+  const shown = await liveVersion(c.app).catch(() => undefined);
+  if (!shown || c.sha.startsWith(shown)) return false;
+  const { changes } = await readReleases();
+  return changes.some((x) => x.app === c.app && x.id > c.id && x.sha.startsWith(shown) && (isMoving(x) || x.state === "live"));
+}
+const dropLiveCheck = (id: number, now: Date) => updateChange(id, (x) => logged({ ...x, stages: Object.fromEntries(Object.entries(x.stages).filter(([s]) => s !== "live")) }, now, "Another version went live during the live check, so its result doesn’t count. The newer version has its own check."));
+
 /** After the portal itself has switched the live version, it looks at the live site itself: hosting doesn't always tell the workflows about such a switch. */
 async function checkLive(c: ChangeRow) {
   const suite = await probe(c.app, c.sha);
   const now = new Date();
+  if (suite.failed && (await overtakenLive(c))) return void (await dropLiveCheck(c.id, now));
   const status = suite.failed ? ("failed" as const) : ("passed" as const);
   const saved = await updateChange(c.id, (x) => (x.stages.live && x.stages.live.status === c.stages.live?.status && !x.stages.live.ended ? logged(withStage(x, "live", { status, suites: [suite], note: "Checked by the portal." }, now), now, `Live check ${status}. ${resultText([suite])}`) : null));
   if (saved) await besideBroke(saved, "The live check");
@@ -117,7 +130,7 @@ async function watchApp(app: AppId, all: ChangeRow[], now: Date) {
   const busy = mine.some((c) => c.state === "running" && !isStale(c, now));
 
   // Merged, but no release started. While another one runs, it may only be waiting its turn.
-  for (const c of mine.filter((x) => x.state === "proposed" && x.mergedAt && age(x.mergedAt) > MERGED_MS && !busy)) {
+  for (const c of mine.filter((x) => x.state === "proposed" && x.mergedAt && !x.unbuilt && age(x.mergedAt) > MERGED_MS && !busy)) {
     const saved = await updateChange(c.id, (x) => (x.state === "proposed" ? stop(x, now, "It was merged, but its release never started.") : null));
     if (saved) await stopped(saved);
   }
@@ -177,7 +190,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null });
 
     case "checks": {
-      const facts = { title: r.title, sha: r.sha, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons, check: r.check, data: r.data };
+      const facts = { title: r.title, sha: r.sha, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, data: r.data };
       const stage = { status: r.status, suites: r.suites, note: r.note, run: r.run };
       const line = r.status === "running" ? "Checks started." : `Checks ${r.status}. ${resultText(r.suites)}`.trim();
       const known = mine.find((c) => c.prs.some((p) => p.n === r.pr));
@@ -201,7 +214,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     case "merged": {
       const numbers = r.prs.map((p) => p.n);
       const at = now.toISOString();
-      for (const c of mine.filter((x) => x.state === "proposed" && !x.mergedAt && x.prs.some((p) => numbers.includes(p.n)))) await updateChange(c.id, (x) => (x.state === "proposed" ? logged({ ...x, mergedAt: at }, now, "Merged. Its release should start in a few minutes.") : null));
+      for (const c of mine.filter((x) => x.state === "proposed" && !x.mergedAt && x.prs.some((p) => numbers.includes(p.n)))) await updateChange(c.id, (x) => (x.state === "proposed" ? logged({ ...x, mergedAt: at, unbuilt: r.unbuilt }, now, r.unbuilt ? "Merged. It changes nothing on the site, so it has no release of its own and goes out with the next one." : "Merged. Its release should start in a few minutes.") : null));
       return ok({ started: mine.some((c) => c.sha === r.sha && c.state !== "proposed") });
     }
 
@@ -213,11 +226,12 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       if (known) return ok({ id: known.id, skip: true });
       // A pipeline from before the switches runs its tests first whatever they say, so its releases are recorded that way.
       const settings = r.settings ? await settingsNow(app, mine) : undefined;
-      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: [...r.reasons, ...againReasons(changes, app, numbers)], check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, settings, shortSet: r.shortSet, late: undefined };
+      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, settings, shortSet: r.shortSet, late: undefined };
+      const back = bringsBack(changes, app, numbers).map((c) => versionName(c) || nameOf(c)).join(", ");
       const start = (c: Change): Change => {
         // A second run of the same version keeps the answer it was given.
         const { checks } = c.stages;
-        return logged(withStage({ ...c, ...facts, state: "running", decision: c.sha === r.sha ? c.decision : undefined, stages: checks ? { checks } : {} }, settings?.holds === false ? "golive" : "test", { status: "running", run: r.run }, now), now, "Accepted. The pipeline started.");
+        return logged(withStage({ ...c, ...facts, state: "running", decision: c.sha === r.sha ? c.decision : undefined, stages: checks ? { checks } : {} }, settings?.holds === false ? "golive" : "test", { status: "running", run: r.run }, now), now, `Accepted. The pipeline started.${back ? ` It brings back ${back}, which was rolled back.` : ""}`);
       };
       const id = found?.id ?? (await addChange(app, start({ kind: "change", ...facts, state: "running", stages: {}, log: [] })));
       const group = found?.group ?? groupFor(changes, app, id, facts.reasons, now, dayOf);
@@ -235,6 +249,10 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
 
       // The live check runs beside the version, so it changes nothing but its own result.
       if (r.stage === "live") {
+        if (r.status === "failed" && (await overtakenLive(before))) {
+          await dropLiveCheck(r.id, now);
+          return ok({ overtaken: true, release: before.release ?? null });
+        }
         const saved = await updateChange(r.id, (c) => (["live", "past", "rolledback"].includes(c.state) ? logged(withStage(c, "live", { status: r.status, ...evidence }, now), now, words(r.status === "running" ? "started" : r.status)) : null));
         if (!saved) return no(409, "That change request isn't live.");
         if (r.status === "failed") await besideBroke(saved, "The live check");
@@ -257,7 +275,14 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const c = await readChange(r.id);
       if (!c || c.app !== app || !isMoving(c)) return no(409, "That change request isn't in the pipeline.");
       if (testsHold(c) && (c.stages.test?.status !== "passed" || c.stages.candidate?.status !== "passed")) return no(409, "Its tests haven't passed.");
-      const reasons = openReasons({ ...c, reasons: [...c.reasons.filter((x) => !x.key.startsWith("after-")), ...overtaken(changes, c)] }, changes);
+      // Going on would undo a rollback made a moment ago. Nobody is asked: it goes out with the next release, or when it is started again.
+      const undone = overtaken(changes, c);
+      if (undone) {
+        const saved = await updateChange(c.id, (x) => (isMoving(x) ? stop(x, now, `The site was rolled back with ${nameOf(undone)} while this version was on its way, so it was kept off.`) : null));
+        if (saved) await stopped(saved);
+        return ok({ go: false, stopped: true });
+      }
+      const reasons = openReasons(c, changes);
       const saved = await updateChange(c.id, (x) => logged(withStage({ ...x, reasons, state: reasons.length ? "held" : "running" }, "golive", { status: reasons.length ? "waiting" : "running" }, now), now, `${testsHold(c) ? "Its tests passed. " : ""}${reasons.length ? "Waiting for the founder’s answer." : "Going live."}`));
       if (saved?.state === "held") {
         await tellTickets(saved.tickets, `${nameOf(saved)} waits for the founder’s answer before it goes live.`);

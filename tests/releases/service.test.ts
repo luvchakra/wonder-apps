@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { alertWords, buildAlert } from "../../src/lib/releases/alert-email";
-import { againReasons, besideFailed, groupFor, groups, nameOf, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
+import { bringsBack, besideFailed, groupFor, groups, nameOf, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
 import { handleReport } from "../../src/lib/releases/service";
 import { readReleases } from "../../src/lib/releases/store";
 
@@ -115,7 +115,7 @@ test("a failure stops it, leaves the tickets open and says the live site wasn't 
 });
 
 test("doubt holds it for an answer; what was approved once isn't asked again", async () => {
-  const reasons = [{ key: "pr-1", text: "Look at the price." }];
+  const reasons = [{ key: "data/0009_x.sql", text: "It removes stored data." }];
   const first = await open({ reasons, check: "1. Open the page\n2. Read the price" });
   assert.equal((await tested(first.id)).go, false);
   const c = await row(first.id);
@@ -137,7 +137,7 @@ test("an app can't touch another app's tickets or change requests", async () => 
   assert.equal(r.status, 409);
 });
 
-test("rollback: the versions to choose from, what each undoes, and a second look when the change comes back", async () => {
+test("rollback: the versions to choose from, what each undoes, and the change coming back by itself", async () => {
   for (const [i, c] of ["a", "b", "c"].entries()) {
     const { id } = await open({ sha: sha(c), prs: [{ n: i + 1, title: c }], data: i === 2 ? "breaking" : "none" });
     await tested(id);
@@ -150,12 +150,13 @@ test("rollback: the versions to choose from, what each undoes, and a second look
   assert.deepEqual(l.map((c) => c.state), ["live", "past", "past"]);
 
   releases[2].data.state = "rolledback";
-  assert.deepEqual(againReasons(await all(), "home", [3]).map((r) => r.key), ["again-3"]);
+  assert.deepEqual(bringsBack(await all(), "home", [3]).map((c) => c.id), [3]);
   const again = await open({ sha: sha("d"), prs: [{ n: 3, title: "c" }, { n: 4, title: "d" }] });
-  assert.equal((await tested(again.id)).go, false);
+  assert.equal((await tested(again.id)).go, true);
+  assert.ok((await row(again.id)).log.some((x) => x.text.includes("brings back v3")));
 });
 
-test("a release on its way when the site is rolled back waits for an answer", async () => {
+test("a release on its way when the site is rolled back is kept off, and nobody is asked", async () => {
   const one = await open();
   await tested(one.id);
   await live(one.id);
@@ -166,7 +167,8 @@ test("a release on its way when the site is rolled back waits for an answer", as
   Object.assign(releases[1].data, { state: "running" });
   back.created_at = "2100-01-01T00:00:00Z";
   assert.equal((await tested(two.id)).go, false);
-  assert.deepEqual((await row(two.id)).reasons.map((r) => r.key), ["after-3"]);
+  assert.equal((await row(two.id)).state, "failed");
+  assert.match((await row(two.id)).stages.golive?.note ?? "", /rolled back/);
 });
 
 test("a version whose live check failed can be rolled back to the one before", async () => {
@@ -184,7 +186,7 @@ test("a version whose live check failed can be rolled back to the one before", a
 });
 
 test("an approved version built again keeps its answer and goes live once its tests pass again", async () => {
-  const reasons = [{ key: "pr-1", text: "Look at the price." }];
+  const reasons = [{ key: "data/0009_x.sql", text: "It removes stored data." }];
   const { id } = await open({ reasons });
   await tested(id);
   Object.assign(releases[0].data, { state: "approved", decision: { answer: "approved", by: "x", at, note: "" } });
@@ -214,9 +216,16 @@ test("tests switched off: it goes live without them, and only the live check run
   assert.deepEqual((await send({ action: "stage", id: two.id, stage: "golive", ...passed })).beside, { live: false, tests: false });
 });
 
-test("switched off or not, a founder check still holds it", async () => {
+test("only a change that can lose stored data waits; a founder check is a note", async () => {
   set(false, false);
-  const { id } = await open({ reasons: [{ key: "pr-1", text: "Look." }] });
+  const { id } = await open({ reasons: [{ key: "pr-1", text: "Look." }], check: "Open the page" });
+  assert.equal((await send({ action: "gate", id })).go, true);
+  assert.equal((await row1()).check, "Open the page");
+});
+
+test("switched off or not, a change that can lose stored data still waits", async () => {
+  set(false, false);
+  const { id } = await open({ reasons: [{ key: "data/0009_x.sql", text: "Look." }] });
   assert.equal((await send({ action: "gate", id })).go, false);
   assert.equal((await row1()).state, "held");
 });
@@ -313,7 +322,7 @@ test("no signal to start a release: the merge is told so, and the founder after 
 
 test("an approval nobody carried out: found on the live site, or said once", async () => {
   set(false, false);
-  const { id } = await open({ reasons: [{ key: "pr-1", text: "Look." }] });
+  const { id } = await open({ reasons: [{ key: "data/0009_x.sql", text: "Look." }] });
   await send({ action: "gate", id });
   releases[0].data.state = "approved"; // no hosting key, so only the pipeline can carry it out
   shows = "b";
@@ -342,7 +351,7 @@ test("one change request a day for an app, with every release of that day in it"
   await send({ action: "checks", pr: 9, status: "running", title: "Later", sha: sha("9"), tickets: [], fixes: [] });
   await go((await open()).id);
   await go((await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] })).id);
-  const asks = await open({ sha: sha("c"), prs: [{ n: 3, title: "C" }], reasons: [{ key: "pr-3", text: "Look." }] });
+  const asks = await open({ sha: sha("c"), prs: [{ n: 3, title: "C" }], reasons: [{ key: "data/0010_x.sql", text: "Look." }] });
   await send({ action: "gate", id: asks.id });
   const l = groups(await all());
   assert.deepEqual(l.map((g) => [g.id, g.releases.map((c) => c.release), g.state]).sort(), [[2, [2, 1], "Live now"], [4, [undefined], "Needs your answer"]]);
