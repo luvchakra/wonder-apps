@@ -60,7 +60,7 @@ beforeEach(() => {
 const sha = (c: string) => c.repeat(40);
 const send = async (r: object) => {
   const { status, body } = await handleReport("home", report.parse(r) as Report);
-  return { status, ...(body as { id: number; go: boolean; skip: boolean; beside: { live: boolean; tests: boolean }; live: boolean; tests: boolean; started: boolean; approved: unknown[]; recheck: number[]; sha: string; release: number }) };
+  return { status, ...(body as { id: number; go: boolean; skip: boolean; beside: { live: boolean; tests: boolean }; live: boolean; tests: boolean; started: boolean; holds: boolean; stopped: boolean; approved: unknown[]; recheck: number[]; sha: string; release: number }) };
 };
 const passed = { status: "passed", suites: [{ name: "Tests", passed: 9, failed: 0 }] };
 const open = (over: object = {}) => send({ action: "open", title: "A change", sha: sha("a"), prs: [{ n: 1, title: "A change" }], tickets: ["home-1", "home-2"], fixes: ["home-1"], settings: true, ...over });
@@ -169,6 +169,21 @@ test("a release on its way when the site is rolled back is kept off, and nobody 
   assert.equal((await tested(two.id)).go, false);
   assert.equal((await row(two.id)).state, "failed");
   assert.match((await row(two.id)).stages.golive?.note ?? "", /rolled back/);
+});
+
+test("the gate opens while a version is still being built, and a rollback since then still keeps it off", async () => {
+  set(false, false);
+  assert.equal((await send({ action: "base" })).holds, false);
+  const one = await open();
+  assert.deepEqual([(await send({ action: "gate", id: one.id })).go, (await send({ action: "merged", sha: sha("a"), prs: [] })).started], [true, true]);
+  await live(one.id);
+  const two = await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] });
+  assert.equal((await send({ action: "gate", id: two.id })).go, true);
+  releases.push({ ...releases[0], id: 3, created_at: "2100-01-01T00:00:00Z", data: { ...releases[0].data, kind: "rollback", state: "live" } });
+  assert.equal((await send({ action: "promote", id: two.id })).stopped, true);
+  assert.equal((await row(two.id)).state, "failed");
+  set(true, true);
+  assert.equal((await send({ action: "merged", sha: sha("c"), prs: [] })).holds, true);
 });
 
 test("a version whose live check failed can be rolled back to the one before", async () => {

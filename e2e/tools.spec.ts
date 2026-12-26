@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { degrees, PDFDocument } from "@cantoo/pdf-lib";
 import { expect, test as base, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { unzipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
+import { burn } from "@kenjiuno/msgreader/lib/Burner";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { isFixedSize, tools } from "../src/content/tools";
 
 /**
@@ -293,6 +295,116 @@ test("increases the size of a JPG and a PNG without touching the picture", async
   await status(page).filter({ hasText: "already" }).waitFor();
 });
 
+/** The words on each page, and how many pictures it draws. */
+async function read(bytes: Uint8Array) {
+  const doc = await getDocument({ data: new Uint8Array(bytes), useWasm: false, verbosity: 0 }).promise;
+  const pages = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const text = (await page.getTextContent()).items.map((t) => ("str" in t ? t.str : "")).join(" ").replace(/\s+/g, " ");
+    pages.push({ text, images: (await page.getOperatorList()).fnArray.filter((f) => f === 85).length });
+  }
+  return pages;
+}
+const utf8 = (text: string) => new TextEncoder().encode(text);
+
+test("turns an exported chat with photos into a PDF, however long", async ({ context }) => {
+  const lines = ["12/05/2024, 9:41\u202fpm - Messages and calls are end-to-end encrypted.", "12/05/2024, 9:42\u202fpm - Asha Rao: नमस्ते! See you soon 😀", "12/05/2024, 9:43\u202fpm - Ravi: IMG-1.jpg (file attached)", "The new sofa", "13/05/2024, 8:00\u202fam - Ravi: AUD-2.opus (file attached)", "13/05/2024, 8:01\u202fam - Ravi: IMG-9.jpg (file attached)"];
+  for (let i = 1; i <= 1500; i++) lines.push(`14/05/2024, 10:00\u202fam - ${i % 3 ? "Asha Rao" : "Ravi"}: Message number ${i}`);
+  lines.push(`14/05/2024, 10:05\u202fam - Asha Rao: ${"long story ".repeat(1200)}THE END`);
+  const zip = zipSync({
+    "WhatsApp Chat with Ravi.txt": utf8(lines.join("\n")),
+    "IMG-1.jpg": await picture(context, 800, 600),
+    "IMG-9.jpg": utf8("broken"),
+    "AUD-2.opus": utf8("sound"),
+    "notes.txt": utf8("Milk\nEggs"),
+  });
+  const page = await open(context, "/tools/whatsapp-chat-to-pdf");
+  await give(page, save("WhatsApp Chat with Ravi.zip", zip));
+  await expect(page.locator("[data-loaded]")).toHaveText("Ravi: 1,506 messages, 2 photos");
+  await expect(page.locator("[data-me]")).toHaveValue("Asha Rao");
+  const out = await saved(page, () => page.click("[data-go]"));
+  expect(out.name).toBe("Chat Ravi.pdf");
+  await status(page).filter({ hasText: "1 picture could not be opened" }).waitFor();
+  const pages = await read(out.bytes);
+  const all = pages.map((p) => p.text).join(" ");
+  // Hindi and the emoji are pictures; so is the photo.
+  expect(pages[0].images).toBe(3);
+  expect(pages[0].text).toContain("The new sofa");
+  expect(all).toContain("[Voice or audio: AUD-2.opus]");
+  for (const i of [1, 750, 1500]) expect(all).toContain(`Message number ${i} `);
+  expect(all).toContain("THE END");
+  expect(all.match(/\blong\b/g)).toHaveLength(1200);
+  await give(page, save("other.txt", "Milk\nEggs"));
+  await status(page).filter({ hasText: "doesn’t look like a chat" }).waitFor();
+});
+
+/** A small Outlook file with a subject, sender and body. */
+function msg() {
+  const field = (id: string, text: string) => {
+    const data = Buffer.from(text, "utf16le");
+    return { name: `__substg1.0_${id}001F`, type: 2, binaryProvider: () => Uint8Array.from(data), length: data.length };
+  };
+  const props = Buffer.alloc(32);
+  const fields = [{ name: "__properties_version1.0", type: 2, binaryProvider: () => Uint8Array.from(props), length: 32 }, field("001A", "IPM.Note"), field("0037", "Outlook quote"), field("0C1A", "Meera Shah"), field("5D01", "meera@example.invalid"), field("1000", "The quote is 4,500 rupees.")];
+  return burn([{ name: "Root Entry", type: 5, length: 0, children: fields.map((_, i) => i + 1) }, ...fields]);
+}
+
+test("joins emails by date with their attachments, and never fetches what an email links to", async ({ context }) => {
+  const attached = readFileSync(await pdf("invoice.pdf", 2)).toString("base64");
+  const photo = (await picture(context, 400, 300)).toString("base64");
+  const newer = [
+    "From: Asha Rao <asha@example.invalid>",
+    "To: Ravi <ravi@example.invalid>, sales@example.invalid",
+    "Subject: =?UTF-8?B?" + Buffer.from("Invoice für March").toString("base64") + "?=",
+    "Date: Tue, 05 Mar 2024 10:00:00 +0530",
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="b"',
+    "",
+    "--b",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    '<style>p{color:red}</style><p>Please find the <b>invoice</b>.</p><img src="https://tracker.example.invalid/open.gif"><table><tr><td>Total</td><td>900</td></tr></table>',
+    "--b",
+    'Content-Type: application/pdf; name="invoice.pdf"',
+    "Content-Transfer-Encoding: base64",
+    'Content-Disposition: attachment; filename="invoice.pdf"',
+    "",
+    attached.replace(/.{76}/g, "$&\r\n"),
+    "--b",
+    'Content-Type: image/jpeg; name="site.jpg"',
+    "Content-Transfer-Encoding: base64",
+    'Content-Disposition: attachment; filename="site.jpg"',
+    "",
+    photo.replace(/.{76}/g, "$&\r\n"),
+    "--b",
+    'Content-Type: application/msword; name="terms.doc"',
+    'Content-Disposition: attachment; filename="terms.doc"',
+    "",
+    "words",
+    "--b--",
+  ].join("\r\n");
+  const older = "From: ravi@example.invalid\r\nSubject: First email\r\nDate: Mon, 04 Mar 2024 09:00:00 +0530\r\n\r\nHello there";
+  const page = await open(context, "/tools/email-to-pdf");
+  await give(page, save("newer.eml", newer), save("quote.msg", msg()), save("older.eml", older));
+  const out = await saved(page, () => page.click("[data-go]"));
+  const pages = await read(out.bytes);
+  expect(pages.map((p) => p.text.slice(0, 13))).toEqual(["First email F", "Invoice für M", "Page 1", "Page 2", "Outlook quote"]);
+  expect(pages[1].text).toContain("Please find the invoice.");
+  expect(pages[1].text).toContain("Total 900");
+  expect(pages[1].text).not.toContain("color:red");
+  expect(pages[1].images).toBe(1);
+  expect(pages[4].text).toContain("Meera Shah <meera@example.invalid>");
+  expect(pages[4].text).toContain("The quote is 4,500 rupees.");
+  await expect(status(page)).toContainText("not added as pages: terms.doc");
+  await page.selectOption("[data-mode]", "each");
+  const zip = await saved(page, () => page.click("[data-go]"));
+  expect(Object.keys(unzipSync(zip.bytes))).toEqual(["older.pdf", "newer.pdf", "quote.pdf"]);
+  await give(page, save("bad.eml", "just words"));
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "bad.eml could not be read as an email" }).waitFor();
+});
+
 /** Where blue ink sits on the shown page, as fractions. */
 const inkBox = (page: Page) =>
   page.evaluate(() => {
@@ -382,7 +494,7 @@ test("the home page has every tool but the fixed sizes, and a card for each app"
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of listed) expect(xml).toContain(`${path}</loc>`);
   expect(await hosts(page.locator(".app-cards > li > a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".feature-strip a"))).toEqual([...["creator", "ark", "home", "works", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".feature-strip a"))).toEqual([...["creator", "ark", "home", "works", "works", "home"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
   const lines = await page.locator(".feature-strip a").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
 });

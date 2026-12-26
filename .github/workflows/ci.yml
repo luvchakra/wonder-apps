@@ -1,63 +1,24 @@
-# Fast checks on every pull request and every push to main. No browser tests here:
-# the end-to-end suite runs nightly (e2e-nightly.yml). See docs/testing.md for what runs where.
+# Fast checks on every pull request; when all are green it is merged by itself (docs/releases.md, Merging).
+# No browser tests here: the end-to-end suite runs nightly (e2e-nightly.yml). See docs/testing.md.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 env:
   NODE_VERSION: "24"
 
 jobs:
-  # Which files changed, and whether they change how everything is checked.
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    outputs:
-      full: ${{ steps.scope.outputs.full }}
-      lint_files: ${{ steps.scope.outputs.lint_files }}
-      base: ${{ steps.scope.outputs.base }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: scope
-        env:
-          EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            base=$(git merge-base "$PR_BASE" HEAD)
-          else
-            base="$PUSH_BEFORE"
-            git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-list --max-parents=0 HEAD | tail -1)
-          fi
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          changed=$(git diff --name-only --diff-filter=ACMR "$base" HEAD)
-          printf 'Changed files:\n%s\n' "$changed"
-
-          # Anything that changes how the whole repo is linted, typed or built: check all of it.
-          full=false
-          if [ "$EVENT" = "push" ] || echo "$changed" | grep -Eq '^(package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|postcss\.config\.mjs|playwright\.config\.ts|vercel\.json|\.github/)'; then
-            full=true
-          fi
-          echo "full=$full" >> "$GITHUB_OUTPUT"
-
-          lint_files=$(echo "$changed" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' | tr '\n' ' ' || true)
-          echo "lint_files=$lint_files" >> "$GITHUB_OUTPUT"
-          echo "Full check: $full"
-
-  typecheck:
+  # The build checks the types of the whole repository too.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -67,7 +28,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
+      - run: npm run build
 
   unit:
     runs-on: ubuntu-latest
@@ -82,82 +43,77 @@ jobs:
       - run: npm test
 
   lint:
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Lint (whole repo when config or CI changed, on main; otherwise the changed files)
+      - name: Lint (whole repo when config or CI changed, otherwise the changed files)
         env:
-          FULL: ${{ needs.changes.outputs.full }}
-          FILES: ${{ needs.changes.outputs.lint_files }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ "$FULL" = "true" ]; then
+          changed=$(git diff --name-only --diff-filter=ACMR "$PR_BASE...HEAD")
+          printf 'Changed files:\n%s\n' "$changed"
+          files=$(echo "$changed" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' | tr '\n' ' ' || true)
+          # Anything that changes how the whole repo is linted, typed or built: check all of it.
+          if echo "$changed" | grep -Eq '^(package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|postcss\.config\.mjs|playwright\.config\.ts|vercel\.json|\.github/)'; then
             npm run lint
-          elif [ -n "${FILES// /}" ]; then
+          elif [ -n "${files// /}" ]; then
             # shellcheck disable=SC2086
-            npx eslint --no-warn-ignored $FILES
+            npx eslint --no-warn-ignored $files
           else
             echo "No lintable files changed."
           fi
 
-  # Production dependencies must have no high or critical advisory. Dev-only tooling is
-  # reported in the job log but doesn't block (it never reaches visitors).
-  audit:
+  # Three short checks on one runner, because waiting for a runner can take longer than all of them. Each runs
+  # even when one before it failed.
+  safety:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+      # Production dependencies must have no high or critical advisory. Dev-only tooling is reported in the
+      # job log but doesn't block (it never reaches visitors).
       - name: Production dependencies (blocking)
         run: npm audit --omit=dev --audit-level=high
       - name: All dependencies (report only)
+        if: ${{ !cancelled() }}
         run: npm audit --audit-level=high || echo "::warning::Dev-only dependencies have advisories; see the log above."
-
-  # Workflow files are checked like code: a YAML or expression mistake here would otherwise only
-  # show up when the workflow is triggered (and a broken nightly says nothing at all).
-  workflows:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@v4
-      - name: actionlint
+      # Workflow files are checked like code: a YAML or expression mistake here would otherwise only
+      # show up when the workflow is triggered (and a broken nightly says nothing at all).
+      - name: Workflow files (actionlint)
+        if: ${{ !cancelled() }}
         run: |
           curl -sSfL -o actionlint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
           echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  actionlint.tgz" | sha256sum -c -
           tar xzf actionlint.tgz actionlint
           ./actionlint -color
-
-  secrets:
-    needs: changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Install gitleaks
+      - name: Secrets in the commits of this change (gitleaks)
+        if: ${{ !cancelled() }}
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz
           echo "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  gitleaks.tgz" | sha256sum -c -
           tar xzf gitleaks.tgz gitleaks
-      - name: Scan the commits in this change
-        env:
-          BASE: ${{ needs.changes.outputs.base }}
-        run: ./gitleaks git --no-banner --redact --log-opts="$BASE..HEAD" .
+          ./gitleaks git --no-banner --redact --log-opts="$PR_BASE..HEAD" .
 
   # Red while the pull request has a database change that can lose stored data and the founder hasn't approved it
   # in the portal. Never merge past it: a migration may reach the live database before the release asks.
   stored-data:
     name: Stored data
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -168,29 +124,49 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Show in the portal that the checks have started
+        run: node scripts/release.mjs checks running
+        continue-on-error: true
       - run: node scripts/release.mjs data
+
+  # Everything is green: merge, and start the release at once. A failed, skipped or missing check means no merge.
+  # Only for the owner's own pull requests from this repository: never a fork, another author or a bot.
+  # A draft is never merged, so that is how to hold one.
+  # Merged with the workflow's own token, GitHub starts no other workflow for it, so the release is started here.
+  # That token may not merge a change to .github/workflows, and a conflict stops it too: then merge by hand.
+  merge:
+    name: Merge
+    needs: [stored-data, build, unit, lint, safety]
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write # starts the release
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          leave() { echo "::notice::Not merged by itself: $1"; exit 0; }
+          pr=$(gh api "$api/pulls/$N")
+          [ "$(jq -r '.draft or .state != "open" or .base.ref != "main"' <<<"$pr")" = false ] || leave "it is a draft, closed, or not for main."
+          nightly=$(gh api "$api/actions/workflows/e2e-nightly.yml/runs?event=schedule&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // ""')
+          [ "$nightly" != failure ] || leave "the last nightly run failed. Fix that first."
+          sha=$(gh api -X PUT "$api/pulls/$N/merge" -f merge_method=squash -f sha="$HEAD" -f commit_title="$(jq -r '"\(.title) (#\(.number))"' <<<"$pr")" --jq .sha) || leave "GitHub refused; the line above says why."
+          echo "Merged as $sha"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$sha" -f early=true
+          gh workflow run release-start.yml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$sha"
 
   # Stage 1 of the release pipeline: the pull request's change request shows these checks
   # (docs/releases.md). Reporting never blocks a merge. Forks get no identity token, so they don't report.
-  report-start:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: node scripts/release.mjs checks running
-        continue-on-error: true
-
   report:
-    needs: [report-start, typecheck, unit, lint, audit, workflows, secrets]
+    needs: [stored-data, build, unit, lint, safety]
     # Not always(): a run cancelled by a newer push would be reported as failed checks.
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

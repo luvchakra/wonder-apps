@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { dataChange, founderCheck, isBuilt, jobSuite, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
+import { buildState, dataChange, founderCheck, jobSuite, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
 
 test("tickets: every one mentioned, and only those it says it fixes", () => {
   assert.deepEqual(ticketsIn("Fixes HUB-12, HUB-13 and hub-14.\nRefs HUB-20. See PR-9 and SHA-256."), { tickets: ["hub-12", "hub-13", "hub-14", "hub-20"], fixes: ["hub-12", "hub-13", "hub-14"] });
@@ -51,11 +51,13 @@ test("pull requests are found in squashed titles and in merge commits", () => {
   assert.deepEqual(pullsIn("Add a page (#12)\nMerge pull request #13 from x/y\nMentions #14 only\nAdd a page (#12)"), [12, 13]);
 });
 
-test("a build counts as made when it is done or held for the gate, not while it is being built", () => {
-  const says = (state: string, description: string) => isBuilt([{ context: "Vercel", state, description }]);
-  assert.equal(says("pending", "Waiting for checks to complete"), true);
-  assert.equal(says("success", "Deployment has completed"), true);
-  assert.equal(says("pending", "Vercel is deploying your app"), false);
-  assert.equal(says("failure", "Deployment has failed"), false);
-  assert.equal(isBuilt([{ context: "Release gate", state: "success", description: "completed" }]), false);
+test("a build is made when it is done or held for the gate; a dropped one isn't a failure", () => {
+  const says = (state: string, description: string, name?: string) => buildState([{ context: "Vercel", state, description }], name);
+  assert.equal(says("pending", "Waiting for checks to complete"), "built");
+  assert.equal(says("success", "Deployment has completed"), "built");
+  assert.equal(says("pending", "Vercel is deploying your app"), "building");
+  assert.equal(says("failure", "Deployment has failed"), "failed");
+  assert.equal(says("error", "Deployment was canceled"), "canceled");
+  assert.equal(says("failure", "Deployment has failed", "Vercel – live"), "building");
+  assert.equal(buildState([{ context: "Release gate", state: "success", description: "completed" }]), "building");
 });

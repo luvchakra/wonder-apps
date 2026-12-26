@@ -133,6 +133,26 @@ const art: Record<string, ReactNode> = {
       </text>
     </>
   ),
+  "whatsapp-chat-to-pdf": (
+    <>
+      <path d="M6 12h30a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H15l-6 6v-6H6a3 3 0 0 1-3-3V15a3 3 0 0 1 3-3z" className="art-paper" />
+      <path d="M10 20h22" className="art-line" />
+      <path d="M16 35h23a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-3v5l-6-5H16a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z" className="art-shade" />
+      <path d="M19 42.5h16" className="art-line" />
+      <Arrow x={48} />
+      <Page x={65} y={12} w={27} h={40} on lines={5} />
+    </>
+  ),
+  "email-to-pdf": (
+    <>
+      <rect x="4" y="9" width="34" height="22" rx="3" className="art-paper" />
+      <path d="m6 12 15 10 15-10" className="art-line" />
+      <rect x="10" y="33" width="34" height="22" rx="3" className="art-paper" />
+      <path d="m12 36 15 10 15-10" className="art-line" />
+      <Arrow x={49} />
+      <Page x={65} y={12} w={27} h={40} on lines={5} />
+    </>
+  ),
 };
 
 export function ToolArt({ slug, className = "" }: { slug: string; className?: string }) {

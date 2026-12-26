@@ -67,6 +67,11 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
       { tools: ["photo-with-name-and-date", "passport-photo-sheet"], app: "wonderworks", feature: "Photo ready? Search job boards and employers’ own career sites in one go." },
     ],
   },
+  {
+    id: "chats",
+    title: "Chats and emails",
+    rows: [{ tools: ["whatsapp-chat-to-pdf", "email-to-pdf"], app: "wonderhome", feature: "Family plans buried in the chat? Tell one assistant, by text or voice." }],
+  },
 ];
 /** The last thin advert, under the file box: no category fits it yet. */
 export const lastStrip: Strip = { app: "waysofwise", feature: "Paperwork done? Short animated stories for ages 2 to 16, with no ads." };
