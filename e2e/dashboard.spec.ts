@@ -199,7 +199,7 @@ test.describe("with a session", () => {
   test("the Marketing menu opens its pages and says why there is nothing to show", async ({ page }) => {
     await page.goto("/dashboard");
     await page.getByRole("button", { name: "Marketing" }).click();
-    for (const [link, path] of [["Marketing overview", ""], ["YouTube", "/youtube"], ["Instagram", "/instagram"], ["Activities", "/activities"], ["Analysis", "/analysis"], ["Controls", "/controls"]]) {
+    for (const [link, path] of [["Marketing overview", ""], ["Marketing plan", "/plan"], ["YouTube", "/youtube"], ["Instagram", "/instagram"], ["Activities", "/activities"], ["Analysis", "/analysis"], ["Controls", "/controls"]]) {
       await page.getByRole("link", { name: link, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/dashboard/marketing${path}$`));
       await expect(page.getByRole("heading", { name: "Marketing isn't available on this deployment" })).toBeVisible();

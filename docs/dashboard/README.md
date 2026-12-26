@@ -266,17 +266,19 @@ and this repository is public, so none of it is ever committed**, including in t
 
 ## Marketing
 
-`/dashboard/marketing` holds YouTube and Instagram for each app: an overview, a page per platform, Activities,
-Analysis and Controls. **It never posts anything.** Whoever posts (a person or Claude) does it on YouTube or
+`/dashboard/marketing` holds YouTube and Instagram for each app: an overview, the overall plan, a page per
+platform, Activities, Analysis and Controls. **It never posts anything.** Whoever posts (a person or Claude) does it on YouTube or
 Instagram, after checking the controls, and records it here.
 
 - Storage: `private.marketing_*` (migration `0018_marketing.sql`), written only by `src/lib/marketing/store.ts`.
-  Records are told apart by id: `controls`, `account-<platform>-<app>`, `activity-<id>`, `key-youtube` (one for all
+  Records are told apart by id: `controls`, `plan`, `account-<platform>-<app>`, `activity-<id>`, `key-youtube` (one for all
   apps) and `key-instagram-<app>`. Every version is kept, without keys. None of it is committed.
 - Controls: one switch that pauses everything, approval before anything goes out, posting hours and days, and per
   channel on/paused/off with a daily and weekly limit. The careful settings are the defaults. `heldBy()` in
   `rules.ts` is the one place that decides whether an activity may go out; the pages show its reasons. Course videos
   and changes to the channel itself don't count towards limits. Rules that can't be read count as paused.
+- Plan: the overall plan (Markdown, edited on the page) and the dates per channel. "Move dates" moves everything of one
+  channel that isn't out yet by whole days, and refuses if anything would land in the past. Approvals stay.
 - Approval is given with the Approve button, for the exact wording. Changing the wording, the type or where it goes
   sends the activity back to Planned (`settledStatus()`).
 - Numbers (`read.ts`) are public counts only, never who watched, followed or commented. They are read with the

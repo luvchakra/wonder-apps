@@ -81,6 +81,9 @@ export const activity = z.object({
 }).refine((a) => a.day || a.status === "idea" || a.status === "skipped", { error: "Pick a date. Only an idea can go without one.", path: ["day"] });
 export type Activity = z.infer<typeof activity>;
 
+/** The overall plan, in Markdown. */
+export const plan = z.object({ text: text(30_000).min(1, "The plan is empty.") });
+
 const version = z.number().int().min(0);
 const id = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const change = z.discriminatedUnion("action", [
@@ -90,6 +93,8 @@ export const change = z.discriminatedUnion("action", [
   z.object({ action: z.literal("activity"), id: id.nullable(), activity, version }),
   z.object({ action: z.literal("approve"), id, version }),
   z.object({ action: z.literal("key"), app: appId, platform, key: z.string().trim().min(10, "That key is too short.").max(1000).regex(/^[\w.|~-]+$/, "That doesn't look like a key.") }),
+  z.object({ action: z.literal("plan"), plan, version }),
+  z.object({ action: z.literal("shift"), app: appId, platform, days: z.number().int().min(-60).max(60).refine((d) => d !== 0, "Choose how many days.") }),
   z.object({ action: z.literal("collect") }),
 ]);
 export type Change = z.infer<typeof change>;

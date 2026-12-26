@@ -3,10 +3,11 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { zonedDate } from "@/lib/dashboard/window";
 import { APPS, isApp } from "@/lib/marketing/schema";
 import { readMarketing, type Marketing } from "@/lib/marketing/store";
-import { Activities, Analysis, analysisDays, AppPills, Channel, ControlsView, Overview } from "./views";
+import { Activities, Analysis, analysisDays, AppPills, Channel, ControlsView, Overview, PlanView } from "./views";
 
 export const VIEWS = {
   overview: { title: "Marketing.", text: "What is being done for each app on YouTube and Instagram, what comes next, and what it brings." },
+  plan: { title: "Plan.", text: "Who each app speaks to, how often it posts, what is measured, and the dates." },
   youtube: { title: "YouTube.", text: "Each app's channel: its numbers, videos, plan and limits." },
   instagram: { title: "Instagram.", text: "Each app's profile: its numbers, posts, plan and limits." },
   activities: { title: "Activities.", text: "Everything done and planned, with its wording, your approval and the link once it is out." },
@@ -23,7 +24,7 @@ const PROBLEM: Record<Exclude<Marketing["state"], "ok">, { title: string; hint: 
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-/** One frame for the six Marketing pages: heading, app choice and what is wrong, if anything. */
+/** One frame for the Marketing pages: heading, app choice and what is wrong, if anything. */
 export async function MarketingPage({ view, searchParams }: { view: View; searchParams: Search }) {
   const q = await searchParams;
   const m = await readMarketing();
@@ -44,8 +45,9 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
       {m.state !== "ok" ? <Card title={PROBLEM[m.state].title} hint={PROBLEM[m.state].hint}>{null}</Card> : (
         <>
           {m.controls.paused && view !== "controls" ? <p role="status" className="text-sm" style={{ color: "#ffd479" }}>All marketing is paused. Resume it under Controls.</p> : null}
-          {view === "overview" || view === "controls" ? null : <AppPills base={base} current={view === "activities" ? chosen : app} all={view === "activities"} extra={view === "analysis" ? `&days=${days}` : ""} />}
+          {view === "overview" || view === "plan" || view === "controls" ? null : <AppPills base={base} current={view === "activities" ? chosen : app} all={view === "activities"} extra={view === "analysis" ? `&days=${days}` : ""} />}
           {view === "overview" ? <Overview m={m} today={today} />
+            : view === "plan" ? <PlanView m={m} />
             : view === "controls" ? <ControlsView m={m} />
             : view === "activities" ? <Activities m={m} app={chosen} today={today} />
             : view === "analysis" ? <Analysis m={m} app={app} today={today} days={days} />

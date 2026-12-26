@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { TimeChart } from "@/components/dashboard/charts";
+import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
 import { best, byKind, byWeekday, growth, kept, overdue, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
 import { heldBy } from "@/lib/marketing/rules";
 import { APPS, KINDS, MODES, PLATFORMS, STATUSES, type AppId, type Platform } from "@/lib/marketing/schema";
 import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost } from "@/lib/marketing/store";
 import { addDays } from "@/lib/dashboard/window";
-import { AccountForm, ActivityActions, ControlsForm, KeyForm, NewActivity, PauseAll, ReadNow } from "./client";
+import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PlanEditor, ReadNow } from "./client";
 
 const ink2 = { color: "var(--d-ink-2)" };
 const soft = { color: "var(--d-ink-3)" };
@@ -265,6 +266,38 @@ export function Activities({ m, app, today }: Omit<Props, "app"> & { app: AppId 
       {ideas.length ? <Card title={`Ideas (${ideas.length})`}><ActivityList list={ideas} m={m} today={today} empty="" /></Card> : null}
       <Card title={`Done (${done.length})`}><ActivityList list={done} m={m} today={today} empty="Nothing has been done yet." /></Card>
       {skipped.length ? <Card title={`Skipped (${skipped.length})`}><ActivityList list={skipped} m={m} today={today} empty="" /></Card> : null}
+    </>
+  );
+}
+
+/** The overall plan, then every dated activity per channel in the order it goes out. */
+export function PlanView({ m }: { m: Marketing }) {
+  const channels = APPS.flatMap((a) => (Object.keys(PLATFORMS) as Platform[]).map((p) => ({ app: a, p, list: waitingOnes(m.activities.filter((x) => x.app === a.id && x.platform === p && x.day)) }))).filter((c) => c.list.length);
+  return (
+    <>
+      <Card title="Overall plan">
+        {m.plan.text ? <DevMarkdown markdown={m.plan.text} base="https://wonderapps.biz/dashboard/marketing/plan" openSections={1} /> : <Empty>No plan has been written yet.</Empty>}
+        <div className="mt-5"><PlanEditor stored={m.plan} /></div>
+      </Card>
+      {channels.map(({ app, p, list }) => (
+        <Card key={`${app.id}-${p}`} title={`${app.name} on ${PLATFORMS[p]}: dates`} hint="Times are India time. Open Activities to read the wording and approve it.">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead><tr className="text-xs" style={soft}><th className="py-2 pr-4 font-medium">When</th><th className="py-2 pr-4 font-medium">What</th><th className="py-2 font-medium">Status</th></tr></thead>
+              <tbody>
+                {list.map((a) => (
+                  <tr key={a.id} className="border-t" style={{ borderColor: "var(--d-line)" }}>
+                    <td className="whitespace-nowrap py-2 pr-4 tabular-nums" style={ink2}>{dayText(a.day)}{a.time ? `, ${a.time}` : ""}</td>
+                    <td className="py-2 pr-4">{a.title}</td>
+                    <td className="py-2" style={ink2}>{STATUSES[a.status]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-5"><MoveDates app={app.id} platform={p} count={list.length} /></div>
+        </Card>
+      ))}
     </>
   );
 }

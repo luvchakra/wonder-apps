@@ -4,7 +4,7 @@ import { best, byWeekday, growth, kept, overdue, postOf, trend, weekly } from "@
 import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
-import { shape, withKnown, type Day, type StoredActivity, type StoredPost } from "@/lib/marketing/store";
+import { moved, shape, withKnown, type Day, type StoredActivity, type StoredPost } from "@/lib/marketing/store";
 
 const UC = "UCaaaaaaaaaaaaaaaaaaaaaa";
 const act = (o: Partial<StoredActivity> = {}): StoredActivity => ({ id: "a", version: 1, app: "wonderworks", platform: "youtube", kind: "post", title: "T", text: "Words", where: "", day: "2026-12-28", time: "18:30", status: "approved", link: "", result: "", ...o });
@@ -145,4 +145,17 @@ test("best items, weekdays and an activity's own video", () => {
   assert.deepEqual(byWeekday(posts, "Asia/Kolkata"), [{ label: "Mon (3 posts)", value: 3 }]);
   assert.equal(postOf(act({ link: "https://www.youtube.com/watch?v=b" }), posts)?.id, "b");
   assert.equal(postOf(act({ link: "https://www.youtube.com/watch?v=someoneelse&lc=1" }), posts), undefined);
+});
+
+test("moving dates takes only what is still to go out on that channel, and never into the past", () => {
+  const all = [act({ id: "a" }), act({ id: "b", status: "planned", day: "2026-12-31" }), act({ id: "c", status: "done" }), act({ id: "d", platform: "instagram" }), act({ id: "e", status: "idea", day: "" })];
+  assert.deepEqual(moved(all, "wonderworks", "youtube", 1, "2026-12-29")?.map((x) => [x.a.id, x.day]), [["a", "2026-12-29"], ["b", "2027-01-01"]]);
+  assert.equal(moved(all, "wonderworks", "youtube", -1, "2026-12-28"), null);
+});
+
+test("the plan is read with its version, and one that doesn't fit is counted", () => {
+  const raw = (data: Record<string, unknown>) => shape({ records: [{ id: "plan", data, version: 3, updated_at: "" }], days: [], posts: [], readings: [] });
+  assert.deepEqual(raw({ text: "## Who" }).plan, { text: "## Who", version: 3 });
+  assert.equal(raw({}).unreadable, 1);
+  assert.equal(change.safeParse({ action: "shift", app: "wonderworks", platform: "instagram", days: 0 }).success, false);
 });

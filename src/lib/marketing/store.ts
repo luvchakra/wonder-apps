@@ -3,9 +3,9 @@ import { randomBytes } from "node:crypto";
 import { restRpc } from "@/lib/content/supabase";
 import { seal, unseal, vaultReady } from "@/lib/connections/vault";
 import { dashboardConfig } from "@/lib/dashboard/config";
-import { zonedDate } from "@/lib/dashboard/window";
+import { addDays, zonedDate } from "@/lib/dashboard/window";
 import { findChannelId, instagramName, readChannel, ReadProblem, renewInstagram, tryYoutubeKey, type Post, type Reading, type Totals } from "./read";
-import { account as accountShape, activity as activityShape, APPS, controls as controlsShape, defaultAccount, defaultControls, parseChannel, PLATFORMS, settledStatus, type Account, type Activity, type AppId, type Change, type Controls, type Platform } from "./schema";
+import { account as accountShape, activity as activityShape, APPS, controls as controlsShape, defaultAccount, defaultControls, parseChannel, plan as planShape, PLATFORMS, settledStatus, UNLIMITED, type Account, type Activity, type AppId, type Change, type Controls, type Platform } from "./schema";
 
 /**
  * Marketing rules, channels, activities and numbers (private.marketing_*, migration 0018). Server
@@ -19,6 +19,8 @@ export type LastReading = { app: AppId; platform: Platform; at: string; ok_at: s
 export type Marketing = {
   state: "ok" | "no_key" | "not_set_up" | "error";
   controls: Controls & { version: number };
+  /** The overall plan; empty text until one is written. */
+  plan: { text: string; version: number };
   accounts: StoredAccount[];
   activities: StoredActivity[];
   days: Day[];
@@ -42,6 +44,10 @@ export function shape(raw: Raw): Omit<Marketing, "state"> {
   const rules = c ? controlsShape.safeParse(c.data) : null;
   if (rules && !rules.success) unreadable++;
   const controls = { ...(rules?.success ? rules.data : { ...defaultControls, paused: !!c }), version: c?.version ?? 0 };
+  const p = byId.get("plan");
+  const written = p ? planShape.safeParse(p.data) : null;
+  if (written && !written.success) unreadable++;
+  const plan = { text: written?.success ? written.data.text : "", version: p?.version ?? 0 };
   const accounts = APPS.flatMap((a) =>
     (Object.keys(PLATFORMS) as Platform[]).map((platform): StoredAccount => {
       const r = byId.get(`account-${platform}-${a.id}`);
@@ -58,7 +64,7 @@ export function shape(raw: Raw): Omit<Marketing, "state"> {
   }
   if (unreadable) console.error(`[marketing] ${unreadable} records don't fit their shape`);
   const posts = raw.posts.map((p) => ({ ...p.data, id: p.post_id, app: p.app, platform: p.platform, readAt: p.at }));
-  return { controls, accounts, activities, days: raw.days.map(({ app, platform, day, data }) => ({ app, platform, day, data })), posts, readings: raw.readings, unreadable };
+  return { controls, plan, accounts, activities, days: raw.days.map(({ app, platform, day, data }) => ({ app, platform, day, data })), posts, readings: raw.readings, unreadable };
 }
 
 /** Never throws: a problem comes back as a state. */
@@ -115,6 +121,25 @@ async function saveKey(c: Extract<Change, { action: "key" }>, actor: string): Pr
   return save(id, { sealed: seal(`marketing:${id}`, Buffer.from(c.key)), since: new Date().toISOString() }, raw.records.find((r) => r.id === id)?.version ?? 0, actor);
 }
 
+/** Everything of one channel that is still to go out, moved by whole days. Refused when anything would land in the past. */
+export function moved(all: StoredActivity[], app: AppId, platform: Platform, days: number, today: string): { a: StoredActivity; day: string }[] | null {
+  const l = all.filter((a) => a.app === app && a.platform === platform && a.day && (a.status === "planned" || a.status === "approved")).map((a) => ({ a, day: addDays(a.day, days) }));
+  return l.some((x) => x.day < today) ? null : l;
+}
+
+async function shift(c: Extract<Change, { action: "shift" }>, actor: string): Promise<Saved> {
+  const l = moved(shape(await readRaw()).activities, c.app, c.platform, c.days, zonedDate(new Date(), dashboardConfig.timeZone()));
+  if (!l) return no(400, "That would put something in the past. Nothing was moved.");
+  if (!l.length) return no(400, "Nothing is planned there.");
+  let done = 0;
+  for (const { a, day } of l) {
+    const r = await save(`activity-${a.id}`, { day }, a.version, actor).catch(() => null);
+    if (!r?.ok) return no(409, `Only ${done} of ${l.length} were moved. Reload and check the dates.`);
+    done++;
+  }
+  return { ok: true, note: `Moved ${done} ${done === 1 ? "activity" : "activities"}.` };
+}
+
 /** Applies one change from the pages. A database that doesn't answer comes back as an error, never as "saved". */
 export async function apply(c: Exclude<Change, { action: "collect" }>, actor: string): Promise<Saved> {
   if (!writeKey()) return no(503, "Saving isn't available on this deployment.");
@@ -124,6 +149,10 @@ export async function apply(c: Exclude<Change, { action: "collect" }>, actor: st
         return await save("controls", c.controls, c.version, actor);
       case "pause":
         return await save("controls", c.version ? { paused: c.paused } : { ...defaultControls, paused: c.paused }, c.version, actor);
+      case "plan":
+        return await save("plan", c.plan, c.version, actor);
+      case "shift":
+        return await shift(c, actor);
       case "account":
         return await saveAccount(c, actor);
       case "key":
@@ -143,6 +172,7 @@ export async function apply(c: Exclude<Change, { action: "collect" }>, actor: st
         const before = shape(await readRaw()).activities.find((a) => a.id === c.id);
         if (!before || before.version !== c.version) return no(409, STALE);
         if (before.status !== "planned") return no(400, "Only a planned activity can be approved.");
+        if (!before.text && !UNLIMITED.has(before.kind)) return no(400, "Add the exact wording first, then approve it.");
         return await save(`activity-${c.id}`, { status: "approved" }, c.version, actor);
       }
     }

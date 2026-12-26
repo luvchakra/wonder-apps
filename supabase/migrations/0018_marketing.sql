@@ -1,13 +1,13 @@
 -- Marketing on the portal (/dashboard/marketing, 2026-12-27): YouTube and Instagram per app.
 --
--- marketing_records, told apart by id: 'controls' (the rules every post follows),
+-- marketing_records, told apart by id: 'controls' (the rules every post follows), 'plan' (the overall plan's text),
 -- 'account-<platform>-<app>' (the channel and its limits), 'activity-<id>' (done and planned work) and
 -- 'key-<platform>[-<app>]' (a read-only key, encrypted by the site before it gets here).
 -- marketing_days and marketing_posts hold public counts only: never who watched, liked or commented.
 -- Everything is private and needs the write key. Nothing is ever removed.
 
 create table private.marketing_records (
-  id text primary key check (id ~ '^(controls|account-(youtube|instagram)-[a-z]{2,20}|activity-[a-z0-9-]{1,40}|key-youtube|key-instagram-[a-z]{2,20})$'),
+  id text primary key check (id ~ '^(controls|plan|account-(youtube|instagram)-[a-z]{2,20}|activity-[a-z0-9-]{1,40}|key-youtube|key-instagram-[a-z]{2,20})$'),
   data jsonb not null check (jsonb_typeof(data) = 'object' and octet_length(data::text) <= 40000),
   version integer not null default 1,
   updated_at timestamptz not null default now(),

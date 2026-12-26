@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Briefcase, CalendarDays, Camera, ChartLine, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Megaphone, Plug, Presentation, SlidersHorizontal, SquarePlay, Ticket, Workflow } from "lucide-react";
+import { BarChart3, Briefcase, CalendarDays, Camera, ChartLine, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Map, Megaphone, Plug, Presentation, SlidersHorizontal, SquarePlay, Ticket, Workflow } from "lucide-react";
 
 export type NavApp = { slug: string; name: string; color: string };
 
@@ -60,6 +60,7 @@ function useSection({ name, icon, links, startsOpen }: Section) {
 
 const MARKETING = [
   ["/dashboard/marketing", "Marketing overview", Megaphone],
+  ["/dashboard/marketing/plan", "Marketing plan", Map],
   ["/dashboard/marketing/youtube", "YouTube", SquarePlay],
   ["/dashboard/marketing/instagram", "Instagram", Camera],
   ["/dashboard/marketing/activities", "Activities", CalendarDays],

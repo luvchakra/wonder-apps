@@ -253,6 +253,42 @@ export function NewActivity({ app, platform, today }: { app: AppId; platform: Pl
   );
 }
 
+/** Moves everything of one channel that isn't out yet, for when a start date slips. */
+export function MoveDates({ app, platform, count }: { app: AppId; platform: Platform; count: number }) {
+  const a = useAction();
+  const [days, setDays] = useState("1");
+  return (
+    <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void a.run({ action: "shift", app, platform, days: Number(days) }, "Moved."); }}>
+      <div className="w-56">
+        <Field name={`Move all ${count} by days`} hint="Use a minus to move them earlier.">{(id) => <input id={id} type="number" min={-60} max={60} step={1} required value={days} onChange={(e) => setDays(e.target.value)} className={field} style={fieldStyle} />}</Field>
+      </div>
+      <button type="submit" disabled={a.busy} className={`${btn} mb-6`} style={outline}>Move dates</button>
+      <span className="mb-8">{a.note}</span>
+    </form>
+  );
+}
+
+export function PlanEditor({ stored }: { stored: { text: string; version: number } }) {
+  const action = useAction();
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === null) return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className={btn} style={outline} onClick={() => { action.setMsg(null); setDraft(stored.text); }}>{stored.text ? "Edit the plan" : "Write the plan"}</button>
+      {action.note}
+    </div>
+  );
+  return (
+    <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); if (await action.run({ action: "plan", plan: { text: draft }, version: stored.version }, "Saved.")) setDraft(null); }}>
+      <Field name="Plan" hint="Start a line with ## for a heading and with - for a list.">{(id) => <textarea id={id} rows={24} maxLength={30000} required value={draft} onChange={(e) => setDraft(e.target.value)} className={field} style={fieldStyle} />}</Field>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={action.busy} className={btn} style={solid}>Save</button>
+        <button type="button" disabled={action.busy} className={btn} style={outline} onClick={() => { action.setMsg(null); setDraft(null); }}>Cancel</button>
+        {action.note}
+      </div>
+    </form>
+  );
+}
+
 /** The buttons under one activity, and its form when it is being changed. */
 export function ActivityActions({ stored, today }: { stored: StoredActivity; today: string }) {
   const action = useAction();
