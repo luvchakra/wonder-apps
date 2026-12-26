@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { site } from "@/content/site";
-import { toolPath, tools } from "@/content/tools";
+import { isFixedSize, toolPath, tools } from "@/content/tools";
 import type { Startup } from "@/content/types";
 import { waysOfWise } from "@/content/ways-of-wise";
 import type { SiteCopy } from "@/lib/content/schema";
@@ -35,7 +35,7 @@ export function Footer({ products: startups, copy, progressAsOf }: { products: P
           <div>
             <p className="eyebrow text-fg-subtle">Free tools</p>
             <ul className="mt-4 space-y-2.5 text-sm">
-              {tools.map((t) => (
+              {tools.filter((t) => !isFixedSize(t)).map((t) => (
                 <li key={t.slug}>
                   <Link href={toolPath(t.slug)} className="text-fg-muted transition-colors hover:text-fg">
                     {t.name}

@@ -25,7 +25,7 @@ export function BackToMain({ variant = "nav", onNavigate }: { variant?: "nav" | 
 
   const cls =
     variant === "nav"
-      ? "back-to-main inline-flex h-9 items-center gap-1 rounded-full bg-white/10 pl-2 pr-3.5 text-[13px] font-medium text-fg ring-1 ring-white/15 transition-colors hover:bg-white/15"
+      ? "back-to-main inline-flex h-9 items-center gap-1 rounded-full bg-[var(--tool)] pl-2 pr-3.5 text-sm font-semibold text-[var(--tool-ink)] transition-colors hover:bg-[var(--tool-deep)]"
       : "back-to-main inline-flex h-11 items-center gap-1.5 rounded-full bg-fg pl-3 pr-5 text-sm font-medium text-bg transition-opacity hover:opacity-85";
 
   return (

@@ -2,18 +2,19 @@ import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { OldHomeLinks } from "@/components/OldHomeLinks";
 import { AdStrip } from "@/components/AppAd";
+import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
 import { FileCounter } from "@/components/tools/FileCounter";
 import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolFinder } from "@/components/tools/ToolFinder";
 import { ToolLinks } from "@/components/tools/ToolLinks";
-import { adLink, lastStrip, toolGroups, type AdId } from "@/content/ads";
+import { adLink, categories, lastStrip, type AdId } from "@/content/ads";
 import { site } from "@/content/site";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { accentInk } from "@/lib/accent";
 import { getStartups } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
-const title = "Free PDF and image tools, and apps for the bigger jobs";
+const title = "Free online tools for photos, PDFs and forms";
 
 export const metadata: Metadata = {
   ...pageMeta({
@@ -28,34 +29,46 @@ export const metadata: Metadata = {
 export default async function Home() {
   const apps = [...(await getStartups()), waysOfWise];
   const appBySlug = (slug: AdId) => apps.find((s) => s.slug === slug)!;
-  const data = { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: site.url };
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", name: site.name, url: site.url },
+      { "@type": "Organization", name: site.name, url: site.url, logo: `${site.url}/apple-icon.png` },
+    ],
+  };
   return (
     <>
       <div data-home hidden />
       <OldHomeLinks />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
 
-      <section id="tools" className="theme-light bg-bg text-fg" aria-labelledby="tools-title">
-        <div className="container pt-[calc(var(--nav-h)+1.25rem)] pb-14 sm:pt-[calc(var(--nav-h)+2.5rem)] sm:pb-20">
-          <ToolFinder
-            intro={
-              <>
-                <h1 id="tools-title" className="mt-6 text-lg font-semibold">
-                  Free PDF and image tools
-                </h1>
-                <FilePromise short className="mt-1" />
-              </>
-            }
-          >
-            {toolGroups.map((g) => (
-              <div key={g.id} className="mt-4">
-                <ToolLinks slugs={g.tools} className="tool-links-cols" />
-                <AdStrip app={appBySlug(g.app)} feature={g.feature} page={`home-${g.id}`} />
-              </div>
+      <section id="tools" className="theme-light bg-bg pt-[var(--nav-h)] text-fg" aria-labelledby="tools-title">
+        <CategoryRibbon />
+        <div className="container pt-5 pb-14 sm:pt-10 sm:pb-20">
+          <h1 id="tools-title" className="sr-only">
+            Free online tools
+          </h1>
+          <ToolFinder intro={<FilePromise short className="mt-3" />}>
+            {categories.map((c) => (
+              <section key={c.id} id={c.id} aria-labelledby={`${c.id}-title`} className="mt-8 scroll-mt-[calc(var(--nav-h)+1rem)]">
+                <h2 id={`${c.id}-title`} className="title mb-3 text-2xl">
+                  {c.title}
+                </h2>
+                <div className="grid gap-3">
+                  {c.rows.map((r, i) => (
+                    <div key={r.feature}>
+                      <ToolLinks slugs={r.tools} className="tool-links-cols" />
+                      <AdStrip app={appBySlug(r.app)} feature={r.feature} page={`home-${c.id}-${i + 1}`} />
+                    </div>
+                  ))}
+                </div>
+              </section>
             ))}
           </ToolFinder>
           <FileCounter />
-          <AdStrip app={appBySlug(lastStrip.app)} feature={lastStrip.feature} page={`home-${lastStrip.id}`} />
+          <div className="mt-4">
+            <AdStrip app={appBySlug(lastStrip.app)} feature={lastStrip.feature} page="home-last" />
+          </div>
         </div>
       </section>
 

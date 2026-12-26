@@ -285,14 +285,34 @@ test("a file chosen on the home page goes along to the tool the visitor picks", 
 
 const hosts = (links: Locator) => links.evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).hostname));
 
-test("the home page has every tool and a card for each app", async ({ page }) => {
+test("the home page has every tool but the fixed sizes, and a card for each app", async ({ page }) => {
   await page.goto("/");
   const tools = await page.locator(".tool-links a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-  expect(new Set(tools).size).toBe(10);
+  expect(new Set(tools).size).toBe(7);
+  expect(tools.filter((t) => /kb$/.test(t!))).toEqual([]);
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of tools) expect(xml).toContain(`${path}</loc>`);
   expect(await hosts(page.locator(".app-cards a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["works", "creator", "ark", "home"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["creator", "ark", "home", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  const lines = await page.locator(".ad-strip a").allInnerTexts();
+  expect(new Set(lines).size, "no advert twice").toBe(lines.length);
+});
+
+test("the category ribbon jumps on the home page and leads back from a tool", async ({ page }) => {
+  await page.goto("/");
+  const ribbon = page.getByRole("navigation", { name: "Tool categories" });
+  const title = (name: string) => page.getByRole("heading", { level: 2, name, exact: true });
+  for (const name of await ribbon.getByRole("link").allInnerTexts()) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    // A search hides the categories; choosing one brings them back.
+    await page.getByRole("searchbox").fill("sign");
+    await ribbon.getByRole("link", { name, exact: true }).click();
+    await expect(title(name)).toBeInViewport();
+  }
+  await page.goto("/tools/merge-pdf");
+  await expect(ribbon.locator("[aria-current]")).toHaveText("PDF");
+  await ribbon.getByRole("link", { name: "Forms and signatures" }).click();
+  await expect(title("Forms and signatures")).toBeInViewport();
 });
 
 test("the search box finds a tool from everyday words, and what is typed goes nowhere", async ({ page }) => {
@@ -305,7 +325,7 @@ test("the search box finds a tool from everyday words, and what is typed goes no
   await expect(page.getByText("No exact match. These are the closest:")).toBeVisible();
   expect(await names.count()).toBeGreaterThan(0);
   await box.fill("");
-  await expect(names).toHaveCount(10);
+  await expect(names).toHaveCount(7);
   const asked: string[] = [];
   page.on("request", (r) => asked.push(r.url()));
   await box.fill("reduce photo size");
@@ -316,8 +336,8 @@ test("the search box finds a tool from everyday words, and what is typed goes no
 
 test("each tool page has one ad, and none is for WonderID", async ({ page }) => {
   const seen = new Set<string>();
-  await page.goto("/");
-  const tools = await page.locator(".tool-links a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!));
+  const xml = await (await page.request.get("/sitemap.xml")).text();
+  const tools = [...xml.matchAll(/<loc>([^<]+)/g)].map((m) => new URL(m[1]).pathname).filter((p) => p.startsWith("/tools/"));
   for (const path of tools) {
     await page.goto(path);
     const [host, ...more] = await hosts(page.locator("aside.app-ad .app-ad-cta"));

@@ -8,7 +8,8 @@ and advertise our own apps. There is no outside ad network.
 - `src/content/tools.ts`: one entry per page (title, description, steps, questions, related tools, which app is advertised). The sitemap and footer follow it.
 - `src/components/tools/screens.tsx`: the controls, rendered on the server, found by their `data-*` hooks.
 - `src/lib/tools/<tool>.ts`: the work, loaded by `ToolMount`. `image.ts`, `pdf.ts` and `ui.ts` are shared.
-- `ToolFinder` is the home page: a search box (`src/lib/tools/search.ts`, which knows everyday words for each job) over every tool. A new tool needs its slug in `toolGroups` (`src/content/ads.ts`), its picture in `ToolArt.tsx` and its words in `search.ts`.
+- `ToolFinder` is the home page: a search box (`src/lib/tools/search.ts`, which knows everyday words for each job) over every tool. A new tool needs its slug in `categories` (`src/content/ads.ts`), its picture in `ToolArt.tsx` and its words in `search.ts`.
+- `CategoryRibbon` lists the categories under the header, on the home page and every tool page.
 - `FileCounter` below it takes a file and passes it to the chosen tool in memory (`handoff.ts`).
 - `scripts/copy-pdfjs.mjs` copies pdf.js's run-time files to `public/pdfjs/` after every install; they are not committed.
 
@@ -17,9 +18,18 @@ isn't a page load, or anything kept in browser storage. `FilePromise` says it be
 Opening a tool, adding a file and saving a result are counted as daily totals with nothing about
 the file; `e2e/usage.spec.ts` checks the exact messages. If that ever changes, change the privacy page first.
 
+## Being found in search
+
+- Fixed-size pages ("Compress image to 50 KB") are for search only: the home page, ribbon and footer leave them out (`isFixedSize`), and "Compress image to a set size" links to them.
+- One page per real need, with something only that page has. Google treats near-identical pages that differ only in a number as doorway pages, so a new size page needs its own facts.
+- `src/content/asked-sizes.ts`: sizes real forms ask for, each read in the publisher's own document.
+- Titles use the words people type ("compress or resize image to 50 KB"), up to 65 characters.
+- No FAQ or how-to markup for search: Google stopped showing both. No star ratings: we have no reviews.
+- The sitemap follows `tools.ts`. Google Search Console shows which searches find us; let it decide the next tool.
+
 ## Ads
 
-- `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each group of tools is followed by one thin advert for a feature that fits (`toolGroups`), and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
+- `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each row of up to three tools is followed by one thin advert for a live feature that fits those tools (`categories`), never the same one twice, and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
 - Tools are yellow (`--tool`), ads take the app's colour and always say whose app it is, so an ad never looks like a tool's button. On a tool page the ad comes after the tool and its result.
 - The Ways of the Wise has no `startup` document (no deck or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`. Its links carry no tags, because its site promises families no tracking.
 - WonderID has no ad while its marketing is on hold; the home page's card shows only its name and tagline.
