@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { alertWords, buildAlert } from "../../src/lib/releases/alert-email";
-import { bringsBack, besideFailed, groupFor, groups, nameOf, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
-import { handleReport } from "../../src/lib/releases/service";
+import { bringsBack, besideFailed, groupFor, groups, nameOf, needAnswer, problems, report, rollbackTargets, serving, undoneBy, waits, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
+import { answer, handleReport } from "../../src/lib/releases/service";
 import { readReleases } from "../../src/lib/releases/store";
 
 /** The database, as its functions behave, in memory. */
@@ -60,7 +60,7 @@ beforeEach(() => {
 const sha = (c: string) => c.repeat(40);
 const send = async (r: object) => {
   const { status, body } = await handleReport("home", report.parse(r) as Report);
-  return { status, ...(body as { id: number; go: boolean; skip: boolean; beside: { live: boolean; tests: boolean }; live: boolean; tests: boolean; started: boolean; approved: unknown[]; sha: string; release: number }) };
+  return { status, ...(body as { id: number; go: boolean; skip: boolean; beside: { live: boolean; tests: boolean }; live: boolean; tests: boolean; started: boolean; approved: unknown[]; recheck: number[]; sha: string; release: number }) };
 };
 const passed = { status: "passed", suites: [{ name: "Tests", passed: 9, failed: 0 }] };
 const open = (over: object = {}) => send({ action: "open", title: "A change", sha: sha("a"), prs: [{ n: 1, title: "A change" }], tickets: ["home-1", "home-2"], fixes: ["home-1"], settings: true, ...over });
@@ -387,4 +387,39 @@ test("which version is live, and which to go back to, follow when they went live
   assert.deepEqual([serving(await all(), "home")?.release, serving(await all(), "home")?.id], [2, 1]);
   await go({ sha: sha("c"), prs: [{ n: 3, title: "C" }] });
   assert.deepEqual(rollbackTargets(await all(), "home").map((c) => c.release), [2, 1]);
+});
+
+test("a pull request that can lose stored data asks before it is merged, and its release then asks nothing", async () => {
+  set(false, false);
+  const reasons = [{ key: "data/0009_x.sql-aaaaaaaaaaaa", text: "It removes stored data." }];
+  const ask = (over = {}) => send({ action: "data", pr: 1, title: "A", sha: sha("1"), tickets: [], fixes: [], reasons, data: "breaking", ...over });
+  assert.equal((await ask()).approved, false);
+  assert.ok(waits(await row1()));
+  assert.deepEqual(needAnswer(await all()).map((c) => c.id), [1]);
+  assert.match(alertWords(await row1()).what, /Nothing has been changed yet/);
+  assert.deepEqual((await send({ action: "next" })).recheck, []);
+
+  assert.deepEqual(await answer(1, "approved", "", "x"), { ok: true });
+  assert.equal((await row1()).state, "proposed");
+  assert.deepEqual((await send({ action: "next" })).recheck, [1]);
+  assert.equal((await ask()).approved, true);
+  assert.deepEqual((await send({ action: "next" })).recheck, []);
+
+  const { id } = await open({ reasons, data: "breaking" });
+  assert.equal(id, 1);
+  assert.equal((await send({ action: "gate", id })).go, true);
+});
+
+test("the answer covers only the file it was given for, and a no isn't asked again", async () => {
+  set(false, false);
+  const ask = (hash: string) => send({ action: "data", pr: 1, title: "A", sha: sha("1"), tickets: [], fixes: [], reasons: [{ key: `data/0009_x.sql-${hash}`, text: "It removes stored data." }], data: "breaking" });
+  await ask("a");
+  await answer(1, "approved", "", "x");
+  assert.equal((await ask("b")).approved, false, "edited since");
+  assert.ok(waits(await row1()));
+  await answer(1, "rejected", "", "x");
+  assert.equal((await ask("b")).approved, false);
+  assert.ok(!waits(await row1()));
+  const { id } = await open({ reasons: [{ key: "data/0009_x.sql-b", text: "It removes stored data." }], data: "breaking" });
+  assert.equal((await send({ action: "gate", id })).go, false, "merged anyway, it still doesn't go live");
 });

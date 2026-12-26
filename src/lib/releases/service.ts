@@ -6,7 +6,7 @@ import { subjectStamp, zonedDate } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
-import { APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
+import { APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, waits, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -189,19 +189,28 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     case "base":
       return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null });
 
-    case "checks": {
+    // From a pull request: how its checks went, or whether it may be merged.
+    case "checks":
+    case "data": {
       const facts = { title: r.title, sha: r.sha, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, data: r.data };
-      const stage = { status: r.status, suites: r.suites, note: r.note, run: r.run };
-      const line = r.status === "running" ? "Checks started." : `Checks ${r.status}. ${resultText(r.suites)}`.trim();
       const known = mine.find((c) => c.prs.some((p) => p.n === r.pr));
       // Merged already: the pipeline has it now, so a late report from the pull request changes nothing.
-      if (known && known.state !== "proposed" && known.state !== "closed") return ok({ id: known.id });
-      const next = (c: Change) => logged(withStage({ ...c, ...facts, state: "proposed", prs: [{ n: r.pr, title: r.title }] }, "checks", stage, now), now, line);
-      if (known) {
-        await updateChange(known.id, next);
-        return ok({ id: known.id });
+      if (known && known.state !== "proposed" && known.state !== "closed") return ok({ id: known.id, approved: true });
+      const next = (c: Change): Change => {
+        // An answer counts for the very files it was given for. Edited since, it is asked again.
+        const same = !!c.decision && facts.reasons.every((x) => c.decision!.keys?.includes(x.key));
+        const open = openReasons({ ...(c as ChangeRow), ...facts, app }, changes).length > 0;
+        const a: Change = { ...c, ...facts, state: "proposed", prs: [{ n: r.pr, title: r.title }], decision: same ? c.decision : undefined, asks: open && !(same && c.decision?.answer === "rejected") };
+        if (r.action === "data") return { ...a, recheck: undefined };
+        const line = r.status === "running" ? "Checks started." : `Checks ${r.status}. ${resultText(r.suites)}`.trim();
+        return logged(withStage(a, "checks", { status: r.status, suites: r.suites, note: r.note, run: r.run }, now), now, line);
+      };
+      const saved = known ? await updateChange(known.id, next) : await readChange(await addChange(app, next({ kind: "change", ...facts, state: "proposed", prs: [], stages: {}, log: [] })));
+      if (saved?.asks && !known?.asks) {
+        await tellTickets(saved.tickets, "It can lose stored data, so it waits for the founder’s answer before it is merged.");
+        await alert(saved);
       }
-      return ok({ id: await addChange(app, next({ kind: "change", ...facts, state: "proposed", prs: [], stages: {}, log: [] })) });
+      return ok({ id: saved?.id ?? known?.id, approved: !!saved && !openReasons(saved, [...changes, saved]).length });
     }
 
     case "dropped": {
@@ -226,12 +235,12 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       if (known) return ok({ id: known.id, skip: true });
       // A pipeline from before the switches runs its tests first whatever they say, so its releases are recorded that way.
       const settings = r.settings ? await settingsNow(app, mine) : undefined;
-      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, settings, shortSet: r.shortSet, late: undefined };
+      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, settings, shortSet: r.shortSet, late: undefined, asks: undefined, recheck: undefined };
       const back = bringsBack(changes, app, numbers).map((c) => versionName(c) || nameOf(c)).join(", ");
       const start = (c: Change): Change => {
-        // A second run of the same version keeps the answer it was given.
+        // A second run of the same version keeps the answer it was given, and so does a merged pull request.
         const { checks } = c.stages;
-        return logged(withStage({ ...c, ...facts, state: "running", decision: c.sha === r.sha ? c.decision : undefined, stages: checks ? { checks } : {} }, settings?.holds === false ? "golive" : "test", { status: "running", run: r.run }, now), now, `Accepted. The pipeline started.${back ? ` It brings back ${back}, which was rolled back.` : ""}`);
+        return logged(withStage({ ...c, ...facts, state: "running", decision: c.sha === r.sha || (c.state === "proposed" && c.decision?.answer === "approved") ? c.decision : undefined, stages: checks ? { checks } : {} }, settings?.holds === false ? "golive" : "test", { status: "running", run: r.run }, now), now, `Accepted. The pipeline started.${back ? ` It brings back ${back}, which was rolled back.` : ""}`);
       };
       const id = found?.id ?? (await addChange(app, start({ kind: "change", ...facts, state: "running", stages: {}, log: [] })));
       const group = found?.group ?? groupFor(changes, app, id, facts.reasons, now, dayOf);
@@ -336,7 +345,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     case "next": {
       await watchApp(app, changes, now);
       // An approval may still need the pipeline to let it through.
-      return ok({ approved: mine.filter((c) => c.state === "approved" && c.kind === "change").map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)) });
+      return ok({ approved: mine.filter((c) => c.state === "approved" && c.kind === "change").map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)), recheck: mine.filter((c) => c.state === "proposed" && c.recheck).flatMap((c) => c.prs.map((p) => p.n)) });
     }
   }
 }
@@ -352,15 +361,17 @@ export type Answer = { ok: true } | { ok: false; status: number; error: string }
 export async function answer(id: number, choice: "approved" | "rejected", note: string, by: string, now = new Date()): Promise<Answer> {
   try {
     const saved = await updateChange(id, (c) => {
-      if (c.state !== "held") return null;
+      if (!waits(c)) return null;
       const words = `${choice === "approved" ? "Approved" : "Rejected"}${note ? `: ${note}` : "."}`;
-      const next = logged({ ...c, state: choice, decision: { answer: choice, by, at: now.toISOString(), note } }, now, words, by);
+      const next = logged({ ...c, state: choice, decision: { answer: choice, by, at: now.toISOString(), note, keys: c.reasons.map((r) => r.key) } }, now, words, by);
+      // Not merged yet: a yes lets it be merged, and its release then asks nothing.
+      if (c.state === "proposed") return { ...next, state: "proposed", asks: undefined, recheck: choice === "approved" };
       return choice === "approved" ? withStage(next, "golive", { status: "running" }, now) : withStage(next, "golive", { status: "failed", note: "Rejected by the founder." }, now);
     });
     if (!saved) return { ok: false, status: 409, error: "This change isn't waiting for an answer any more. Reload the page." };
     // With a hosting key it goes live now, or is built again, which sends it through the pipeline with this
     // answer. Without one, the pipeline lets it through on its next look.
-    if (choice === "approved")
+    if (saved.state === "approved")
       after(async () => {
         const hosting = await hostingFor(saved.app).catch(() => null);
         if (!hosting) return;
@@ -375,7 +386,7 @@ export async function answer(id: number, choice: "approved" | "rejected", note: 
         const again = await rebuild(hosting, saved.sha).catch(() => null);
         console.error(`[releases] ${nameOf(saved)} not switched at once; ${again ? "it is being built again" : "the pipeline will do it on its next look"}`);
       });
-    await tellTickets(saved.tickets, `${nameOf(saved)} was ${choice} by the founder${note ? `: ${note}` : "."}`);
+    await tellTickets(saved.tickets, `${nameOf(saved) || "This change"} was ${choice} by the founder${note ? `: ${note}` : "."}`);
     return { ok: true };
   } catch {
     return { ok: false, status: 502, error: "The database didn't save that. Try again." };
