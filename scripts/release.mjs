@@ -6,6 +6,8 @@
  *   node scripts/release.mjs checks   <running|finished>   from a pull request; NEEDS is the jobs' results
  *   node scripts/release.mjs data                      from a pull request: may it be merged? Fails while a change that
  *                                                      can lose stored data has no yes in the portal
+ *   node scripts/release.mjs may-migrate               first step of a workflow that applies migrations after a
+ *                                                      merge: fails unless that check was green
  *   node scripts/release.mjs dropped                   the pull request was closed without merging
  *   node scripts/release.mjs open                      main has a new version; writes CHANGE_ID, or SKIP=true,
  *                                                      and TESTS_HOLD=true when its tests must pass first
@@ -244,6 +246,17 @@ const commands = {
     if (approved) return;
     for (const r of d.reasons) console.log(`- ${r.text}`);
     throw new Error(`This can lose stored data, so don't merge it or run it on a live database before the founder has approved it: ${new URL(`/dashboard/tickets/changes/${id}`, PORTAL)}. After a yes this check runs again by itself.`);
+  },
+
+  async "may-migrate"() {
+    const sha = env.RELEASE_SHA || env.GITHUB_SHA;
+    const prs = (await github(`commits/${sha}/pulls`)).filter((p) => p.merged_at);
+    if (!prs.length) throw new Error("This commit came from no pull request, so nobody was asked. The migration doesn't run.");
+    for (const p of prs) {
+      const { check_runs: runs } = await github(`commits/${p.head.sha}/check-runs?check_name=${encodeURIComponent("Stored data")}&filter=latest`);
+      if (!runs.length || runs.some((r) => r.conclusion !== "success")) throw new Error(`The "Stored data" check of #${p.number} isn't green, so the migration doesn't run. Once it is approved in the portal and green, run this again.`);
+    }
+    console.log("Nothing that can lose stored data is waiting for an answer.");
   },
 
   async dropped() {

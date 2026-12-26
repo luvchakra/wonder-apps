@@ -64,8 +64,10 @@ rollback: nobody is asked, and it goes out with the next release or when `releas
 It asks before the merge, because an app's migrations can reach the live database at the merge or even before it:
 the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.
 **Never merge past it, and never run such a migration on a live database before it is green**, by hand either:
-open the pull request first, and look at that check before running the SQL. GitHub doesn't enforce any of this
-while the main branch has no protection. After a yes `release-approved.yml` runs the check again (or run it
+open the pull request first, and look at that check before running the SQL. A workflow
+that applies migrations after a merge starts with `release.mjs may-migrate` (needs `pull-requests: read` and
+`checks: read`), which stops it unless that check was green. GitHub holds the merge itself only where main requires
+the check, by name or through a job that needs it; here it doesn't. After a yes `release-approved.yml` runs the check again (or run it
 again by hand), and the release asks nothing more. The answer covers those very files: edited since, it is asked
 again. If one is merged anyway, its release still waits. For any of these the founder gets an email and an alert on every portal page, with the
 steps, links, ticket numbers and the Approve and Reject buttons. What was approved once is not asked again.
