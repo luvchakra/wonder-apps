@@ -1,6 +1,6 @@
 # WonderApps
 
-Investor portfolio site for five AI-native startups: WonderHome, WonderWorks (formerly WonderJobs), Wonder Creator,
+Home of free browser tools that advertise five AI-native startups, and their investor portfolio: WonderHome, WonderWorks (formerly WonderJobs), Wonder Creator,
 WonderArk, WonderID (formerly WonderAgent). Next.js 16, React 19, TypeScript, Tailwind 4,
 Framer Motion, zod, nodemailer (GoDaddy SMTP), Supabase over REST. Pages pre-render from
 Supabase every five minutes. System font stack on purpose.
@@ -20,15 +20,16 @@ Scripts: `package.json`. Gate `npm run check`; E2E `npm run e2e -- [specs]`; dec
 ## Layout
 
 Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, read by `src/lib/content/` (`schema.ts` validates). Snapshots: `src/lib/progress/`. Shared code: `src/content/`. Tracker: `src/lib/tracker-parsers.ts`. Mail: `src/lib/mailer.ts`.
+- Free tools (`/tools/<slug>`): pages in `src/content/tools.ts`, controls in `src/components/tools/`, work in `src/lib/tools/`. Ads for our own apps: `src/content/ads.ts`. Guide: `docs/tools.md`.
 - Never hand-edit `docs/progress.md` (generated). Schema: `supabase/migrations/`. `supabase/seed/content.json` is a backup; the database is the source of truth.
 
 ## Decks, figures and copy
 
 - A deck is an embedded `DeckViewer` plus a committed PDF in `public/decks/` (`DeckSlides.tsx`, 1920x1080). After changing a deck's inputs (`startup` or `deck_copy` documents, live traction, slide components), run `npm run build && npm run decks && npm run build` and commit the PDFs. Next serves only `public/` files that existed at build.
 - Each `market.figures` entry needs a publisher URL you opened and a quote you matched on the page. Label forecasts with base year and CAGR window. Where publishers disagree, cite one with its definition; never blend or average. Keep dated figures dated.
-- Startups stand alone: no copy implying a shared platform, chassis, customers or team. The per-product legal security paragraph is deliberate; only the tracker and footer show them together.
+- Startups stand alone: no copy implying a shared platform, chassis, customers or team. The per-product legal security paragraph is deliberate; only the home page, the archived `/portfolio`, the tracker and footer show them together.
 - No internal tech stack in public pages, decks or legal text: no database, framework, cloud, payment or model-vendor names, no test-framework or route/migration counts. Third-party product features (WhatsApp, Alexa, Greenhouse, Okta) are fine. The dashboard is exempt.
-- Outbound links only: "Open the live product" (deep-dive hero), figure sources. No public page, page source or API answer names the code host, a repository or a person; tracker text passes through `src/lib/scrub.ts` on the server. Help centres (`<product>/help`) are public; `helpUrl` is data, never rendered.
+- Outbound links only: "Open the live product" (deep-dive hero), our own ads and the home page's app list, figure sources. No public page, page source or API answer names the code host, a repository or a person; tracker text passes through `src/lib/scrub.ts` on the server. Help centres (`<product>/help`) are public; `helpUrl` is data, never rendered.
 - Product `url`/`helpUrl` use custom domains (`home.`, `works.` (WonderWorks), `creator.`, `ark.`, `id.`, all `.wonderapps.biz`). If one isn't cut over, that is infrastructure: don't revert copy; verify with a request first. `jobs.wonderapps.biz` is on this project only to forward old WonderJobs links to `works.` (`next.config.ts`).
 - `site.contactEmail` (`connect@wonderapps.biz`) is the one address for every product; only the business name beside it changes. Every `mailto:` goes through `enquiryMailto()` (`src/lib/mailto.ts`).
 - Free to use until 31 March 2027 (founder's decision, 2026-12-26): no plan prices on public pages or in decks until the founder publishes payment plans. The message stays subtle: one small footer line (`freeUse` in the `site/main` document; removing it there takes it down), never a banner or mid-page notice.
@@ -40,6 +41,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 ## Pages and components
 
+- The home page (`/`) is the free tools with an ad per app. The investor home page it replaced is archived whole at `/portfolio` (not indexed). Files opened in a tool never leave the browser: no upload, no analytics, no outside ad network. No ad for WonderID while its marketing is on hold.
 - Device frames, screenshots, the way back to `/` (`BackToMain`, `ScrollMemory`) and theme details: `docs/ui.md`. Rules: one phone capture per startup; devices never overlap or get hand-cropped; WonderID shows public pages only; the way back returns to `/` at the scroll position left; dark and light bands use `.theme-dark` and `.theme-light`; colours are CSS variables; motion respects `prefers-reduced-motion`.
 - `startups/[slug]` is pre-rendered, so a new product needs a build.
 

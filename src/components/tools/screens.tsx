@@ -1,0 +1,266 @@
+import "@fontsource/caveat/latin-600.css";
+import type { ToolPage } from "@/content/tools";
+
+/**
+ * Each tool's controls. Plain server-rendered markup: src/lib/tools/<tool>.ts finds the data-* hooks and
+ * does the work, so React never re-renders these elements and never sees the visitor's file.
+ */
+const IMAGES = "image/*,.heic,.heif";
+const PDFS = "application/pdf,.pdf";
+
+function Drop({ label, hint, accept, multiple = false }: { label: string; hint: string; accept: string; multiple?: boolean }) {
+  return (
+    <label className="drop" data-drop>
+      <input type="file" accept={accept} multiple={multiple} />
+      <span className="drop-button">{label}</span>
+      <span>{hint}</span>
+    </label>
+  );
+}
+
+const Status = () => <p className="status" data-status role="status" />;
+
+function Compress({ targetKb }: { targetKb: number }) {
+  return (
+    <>
+      <div className="options first">
+        <label>
+          Size limit
+          <span className="unit">
+            <input type="number" data-target defaultValue={targetKb} min="3" max="20000" inputMode="numeric" /> KB
+          </span>
+        </label>
+      </div>
+      <Drop label="Choose images" hint="or drop JPG, PNG or WebP files here" accept={IMAGES} multiple />
+      <ul className="files" data-list />
+      <div className="options" data-all hidden>
+        <button className="go" type="button" data-zip>
+          Download all
+        </button>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+function ImagesToPdf() {
+  return (
+    <>
+      <Drop label="Choose images" hint="or drop JPG, PNG or WebP files here" accept={IMAGES} multiple />
+      <div data-work hidden>
+        <ol className="files" data-list />
+        <div className="options">
+          <label>
+            Page size
+            <select data-paper>
+              <option value="a4">A4</option>
+              <option value="letter">Letter</option>
+              <option value="image">Same as image</option>
+            </select>
+          </label>
+          <label>
+            Margin
+            <select data-margin defaultValue="18">
+              <option value="0">None</option>
+              <option value="18">Small</option>
+              <option value="45">Wide</option>
+            </select>
+          </label>
+          <button className="go" type="button" data-go>
+            Create PDF
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+function Merge() {
+  return (
+    <>
+      <Drop label="Choose PDFs" hint="or drop two or more PDF files here" accept={PDFS} multiple />
+      <div data-work hidden>
+        <ol className="files" data-list />
+        <div className="options">
+          <button className="go" type="button" data-go>
+            Merge PDFs
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+function Split() {
+  return (
+    <>
+      <Drop label="Choose a PDF" hint="or drop one PDF file here" accept={PDFS} />
+      <form data-work hidden>
+        <p className="loaded" data-loaded />
+        <fieldset className="choices">
+          <legend>What do you want to save?</legend>
+          <label>
+            <input type="radio" name="mode" value="pages" defaultChecked /> Chosen pages as one PDF
+          </label>
+          <label>
+            <input type="radio" name="mode" value="each" /> Every page as its own PDF
+          </label>
+        </fieldset>
+        <div className="options">
+          <label data-range>
+            Pages <input type="text" data-pages placeholder="1-3, 5" autoComplete="off" />
+          </label>
+          <button className="go" type="submit" data-go>
+            Split PDF
+          </button>
+        </div>
+      </form>
+      <Status />
+    </>
+  );
+}
+
+/** Value: width, height, minimum KB, maximum KB. */
+const PRESETS = {
+  photo: [
+    ["413,531,0,300", "35 × 45 mm passport photo"],
+    ["600,600,0,240", "2 × 2 inch passport photo"],
+    ["200,230,20,50", "Form photo, 200 × 230, 20–50 KB"],
+  ],
+  signature: [
+    ["140,60,10,20", "Form signature, 140 × 60, 10–20 KB"],
+    ["300,100,0,50", "Wide signature, 300 × 100, up to 50 KB"],
+  ],
+};
+
+function Resize({ preset }: { preset: "photo" | "signature" }) {
+  const presets = PRESETS[preset];
+  const [width, height, min, max] = presets[0][0].split(",");
+  const number = (label: string, hook: string, value: string, least: number, most: number, unit: string) => (
+    <label>
+      {label}{" "}
+      <span className="unit">
+        <input type="number" {...{ [`data-${hook}`]: "" }} defaultValue={value} min={least} max={most} /> {unit}
+      </span>
+    </label>
+  );
+  return (
+    <>
+      <Drop label={`Choose a ${preset === "photo" ? "photo" : "signature photo"}`} hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
+      <div className="split">
+        <div className="stage" data-stage hidden>
+          <canvas data-view tabIndex={0} role="img" aria-label="Crop preview. Drag, or use the arrow keys, to move the picture." />
+          <label className="zoom">
+            Zoom <input type="range" data-zoom min="0" max="1" step="0.005" />
+          </label>
+          {preset === "signature" ? (
+            <label className="check">
+              <input type="checkbox" data-whiten defaultChecked /> Whiten the paper
+            </label>
+          ) : null}
+        </div>
+        <div className="fields">
+          <label className="wide">
+            Size
+            <select data-preset>
+              {presets.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+              <option value="">My own size</option>
+            </select>
+          </label>
+          {number("Width", "width", width, 16, 4000, "px")}
+          {number("Height", "height", height, 16, 4000, "px")}
+          {number("Minimum", "min", min, 0, 10000, "KB")}
+          {number("Maximum", "max", max, 3, 10000, "KB")}
+          <button className="go wide" type="button" data-go disabled>
+            Download JPG
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+function Sign() {
+  return (
+    <>
+      <Drop label="Choose a PDF" hint="or drop one PDF file here" accept={PDFS} />
+      <div className="signing" data-work hidden>
+        <div className="maker">
+          <fieldset className="choices tabs">
+            <legend>Your signature</legend>
+            <label>
+              <input type="radio" name="how" value="draw" defaultChecked /> Draw
+            </label>
+            <label>
+              <input type="radio" name="how" value="type" /> Type
+            </label>
+            <label>
+              <input type="radio" name="how" value="photo" /> Photo
+            </label>
+          </fieldset>
+          <div data-how="draw">
+            <canvas className="pad" data-pad width="800" height="320" aria-label="Draw your signature here" />
+            <button className="link" type="button" data-clear>
+              Clear
+            </button>
+          </div>
+          <div data-how="type" hidden>
+            <label>
+              Your name <input className="typed" type="text" data-name autoComplete="name" />
+            </label>
+          </div>
+          <div data-how="photo" hidden>
+            <label>
+              Photo of your signature on white paper <input type="file" data-photo accept="image/*" />
+            </label>
+          </div>
+          <button className="go" type="button" data-add>
+            Add to this page
+          </button>
+        </div>
+        <div className="viewer">
+          <div className="pager">
+            <button className="icon" type="button" data-prev aria-label="Previous page">
+              ←
+            </button>
+            <span data-where />
+            <button className="icon" type="button" data-next aria-label="Next page">
+              →
+            </button>
+          </div>
+          <div className="sheet" data-sheet>
+            <canvas data-page />
+          </div>
+          <button className="go" type="button" data-go disabled>
+            Save signed PDF
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+export function ToolScreen({ page }: { page: ToolPage }) {
+  switch (page.tool) {
+    case "images-to-pdf":
+      return <ImagesToPdf />;
+    case "compress":
+      return <Compress targetKb={page.targetKb!} />;
+    case "resize":
+      return <Resize preset={page.preset!} />;
+    case "merge":
+      return <Merge />;
+    case "split":
+      return <Split />;
+    case "sign":
+      return <Sign />;
+  }
+}

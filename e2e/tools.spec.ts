@@ -1,0 +1,314 @@
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { degrees, PDFDocument } from "@cantoo/pdf-lib";
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
+import { unzipSync } from "fflate";
+
+/**
+ * Uses every free tool in a real browser and checks the files it saves. Each test also fails if a tool
+ * page logs an error or sends anything anywhere: the site promises that files never leave the browser.
+ */
+const test = base.extend<{ quiet: void }>({
+  quiet: [
+    async ({ context, baseURL }, use) => {
+      const problems: string[] = [];
+      context.on("weberror", (e) => problems.push(e.error().message));
+      context.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+      context.on("request", (r) => {
+        if (r.method() !== "GET" || (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseURL!))) problems.push(`unexpected request ${r.method()} ${r.url()}`);
+      });
+      await use();
+      expect(problems).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+const dir = mkdtempSync(join(tmpdir(), "tools-"));
+const save = (name: string, bytes: Uint8Array | string) => (writeFileSync(join(dir, name), bytes), join(dir, name));
+
+async function open(context: BrowserContext, path: string) {
+  const page = await context.newPage();
+  await page.goto(path);
+  await page.locator(".tool[data-ready]").waitFor();
+  return page;
+}
+const give = (page: Page, ...files: string[]) => page.setInputFiles("[data-drop] input", files);
+async function saved(page: Page, act: () => Promise<void>) {
+  const [file] = await Promise.all([page.waitForEvent("download"), act()]);
+  return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
+}
+/** Ink on unevenly lit paper, as a phone would photograph it. */
+async function signaturePhoto(maker: Page) {
+  const data = await maker.evaluate(() => {
+    const c = Object.assign(document.createElement("canvas"), { width: 1400, height: 600 });
+    const x = c.getContext("2d")!;
+    const g = x.createLinearGradient(0, 0, 1400, 600);
+    g.addColorStop(0, "#d8d4cc");
+    g.addColorStop(1, "#8f8b84");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 1400, 600);
+    x.strokeStyle = "#1a2450";
+    x.lineWidth = 16;
+    x.beginPath();
+    x.moveTo(200, 400);
+    x.bezierCurveTo(500, 0, 700, 700, 1200, 200);
+    x.stroke();
+    return c.toDataURL("image/jpeg").split(",")[1];
+  });
+  return Buffer.from(data, "base64");
+}
+const status = (page: Page) => page.locator("[data-status]");
+
+/** A noisy picture, which is hard to compress. */
+async function picture(context: BrowserContext, width: number, height: number, type = "image/jpeg") {
+  const page = await context.newPage();
+  const data = await page.evaluate(
+    ([w, h, t]) => {
+      const c = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      const x = c.getContext("2d")!;
+      for (let i = 0; i < 6000; i++) {
+        x.fillStyle = `hsl(${(i * 47) % 360} 70% 50%)`;
+        x.fillRect((i * 7919) % w, (i * 104729) % h, w / 25, h / 25);
+      }
+      return c.toDataURL(t, 0.95).split(",")[1];
+    },
+    [width, height, type] as [number, number, string],
+  );
+  await page.close();
+  return Buffer.from(data, "base64");
+}
+function jpegSize(b: Buffer) {
+  for (let i = 2; i < b.length; i += 2 + b.readUInt16BE(i + 2)) if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+  return [0, 0];
+}
+async function pdf(name: string, pages: number, prepare?: (doc: PDFDocument) => void) {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage([300 + i, 400]).drawText(`Page ${i + 1}`, { x: 20, y: 350 });
+  prepare?.(doc);
+  return save(name, await doc.save());
+}
+
+test("images become a PDF in the chosen order, upright", async ({ context }) => {
+  const wide = await picture(context, 800, 400);
+  // The same picture stored sideways: EXIF orientation 6.
+  const exif = Buffer.from("ffe1002245786966000049492a00080000000100120103000100000006000000000000000000", "hex").subarray(0, 36);
+  const page = await open(context, "/tools/jpg-to-pdf");
+  await give(
+    page,
+    save("wide.jpg", wide),
+    save("turned.jpg", Buffer.concat([wide.subarray(0, 2), exif, wide.subarray(2)])),
+    save("p.png", await picture(context, 300, 300, "image/png")),
+    save("w.webp", await picture(context, 200, 100, "image/webp")),
+  );
+  await page.getByRole("button", { name: "Move turned.jpg up" }).click();
+  await page.selectOption("[data-paper]", "image");
+  await page.selectOption("[data-margin]", "0");
+  const out = await saved(page, () => page.click("[data-go]"));
+  const sizes = (await PDFDocument.load(out.bytes)).getPages().map((p) => [p.getWidth(), p.getHeight()]);
+  expect(sizes).toEqual([
+    [300, 600],
+    [600, 300],
+    [225, 225],
+    [150, 75],
+  ]);
+  await page.selectOption("[data-paper]", "a4");
+  const a4 = await saved(page, () => page.click("[data-go]"));
+  expect((await PDFDocument.load(a4.bytes)).getPages().map((p) => Math.round(p.getWidth()))).toEqual([595, 842, 595, 842]);
+});
+
+for (const kb of [20, 50, 100]) {
+  test(`compresses under ${kb} KB`, async ({ context }) => {
+    const page = await open(context, `/tools/compress-image-to-${kb}kb`);
+    await give(page, save("big.jpg", await picture(context, 2400, 1800)));
+    const out = await saved(page, () => page.getByRole("button", { name: /^Download big/ }).click());
+    expect(out.bytes.length <= kb * 1000 && out.bytes.length > kb * 600, `${out.bytes.length} bytes`).toBe(true);
+    expect(jpegSize(out.bytes)[0] > 100).toBe(true);
+  });
+}
+
+test("compresses several, zips them, and reports a broken image", async ({ context }) => {
+  const page = await open(context, "/tools/compress-image");
+  await give(page, save("a.jpg", await picture(context, 900, 900)), save("a.png", await picture(context, 700, 700, "image/png")), save("bad.jpg", "nope"));
+  await status(page).filter({ hasText: "2 images are ready" }).waitFor();
+  expect(await page.locator("[data-list]").innerText()).toMatch(/bad\.jpg could not be opened/);
+  const out = await saved(page, () => page.click("[data-zip]"));
+  expect(Object.keys(unzipSync(out.bytes))).toEqual(["a-100kb.jpg", "a-100kb (2).jpg"]);
+});
+
+test("photo resizer gives exact pixels inside the KB range", async ({ context }) => {
+  const page = await open(context, "/tools/photo-resizer");
+  await give(page, save("me.jpg", await picture(context, 1500, 2000)));
+  await page.selectOption("[data-preset]", "200,230,20,50");
+  const out = await saved(page, () => page.click("[data-go]"));
+  expect(jpegSize(out.bytes)).toEqual([200, 230]);
+  expect(out.bytes.length >= 20480 && out.bytes.length <= 50000, `${out.bytes.length}`).toBe(true);
+  expect(out.bytes.readUInt16BE(14)).toBe(300);
+  await page.fill("[data-max]", "5");
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "minimum KB must be lower" }).waitFor();
+});
+
+test("signature resizer whitens paper and reaches the minimum size", async ({ context }) => {
+  const maker = await context.newPage();
+  const photo = await signaturePhoto(maker);
+  const page = await open(context, "/tools/signature-resizer");
+  await give(page, save("sig.jpg", photo));
+  const out = await saved(page, () => page.click("[data-go]"));
+  expect(jpegSize(out.bytes)).toEqual([140, 60]);
+  expect(out.bytes.length >= 10240 && out.bytes.length <= 20000, `${out.bytes.length}`).toBe(true);
+  const [white, dark] = await maker.evaluate(async (b64) => {
+    const img = Object.assign(new Image(), { src: `data:image/jpeg;base64,${b64}` });
+    await img.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: 140, height: 60 });
+    const x = c.getContext("2d")!;
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, 140, 60).data;
+    let [w, k] = [0, 0];
+    for (let i = 0; i < d.length; i += 4) (d[i] > 240 && w++, d[i] < 110 && k++);
+    return [w / 8400, k / 8400];
+  }, out.bytes.toString("base64"));
+  expect(white > 0.8 && dark > 0.01, `white ${white}, dark ${dark}`).toBe(true);
+});
+
+test("merges PDFs in order, keeps form answers, refuses a protected file", async ({ context }) => {
+  const form = await pdf("form.pdf", 1, (doc) => {
+    const field = doc.getForm().createTextField("name");
+    field.setText("Asha");
+    field.addToPage(doc.getPage(0), { x: 20, y: 100 });
+  });
+  const page = await open(context, "/tools/merge-pdf");
+  await give(page, await pdf("three.pdf", 3), form);
+  await page.getByRole("button", { name: "Move form.pdf up" }).click();
+  const out = await saved(page, () => page.click("[data-go]"));
+  const doc = await PDFDocument.load(out.bytes);
+  expect(doc.getPages().map((p) => p.getWidth())).toEqual([300, 300, 301, 302]);
+  expect(doc.getForm().getFields().length).toBe(0);
+  expect(doc.getPage(0).node.Resources()!.toString().includes("/XObject")).toBe(true);
+  await give(page, await pdf("locked.pdf", 1, (d) => d.encrypt({ userPassword: "x", ownerPassword: "y" })));
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "password-protected" }).waitFor();
+});
+
+test("splits by range and into single pages", async ({ context }) => {
+  const page = await open(context, "/tools/split-pdf");
+  await give(page, await pdf("ten.pdf", 10));
+  await page.fill("[data-pages]", "8-10, 1");
+  const out = await saved(page, () => page.click("[data-go]"));
+  expect((await PDFDocument.load(out.bytes)).getPages().map((p) => p.getWidth())).toEqual([307, 308, 309, 300]);
+  await page.fill("[data-pages]", "9-12");
+  await page.click("[data-go]");
+  await status(page).filter({ hasText: "which has 10 pages" }).waitFor();
+  await page.getByLabel("Every page as its own PDF").check();
+  const zip = await saved(page, () => page.click("[data-go]"));
+  const names = Object.keys(unzipSync(zip.bytes));
+  expect(names.length).toBe(10);
+  expect(names[0]).toBe("ten-page-01.pdf");
+});
+
+/** Where blue ink sits on the shown page, as fractions. */
+const inkBox = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>("[data-page]")!;
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let [l, t, r, b] = [1e9, 1e9, -1, -1];
+    for (let y = 0; y < c.height; y++)
+      for (let x = 0; x < c.width; x++) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] < 90 && d[i + 2] > d[i] + 30) [l, t, r, b] = [Math.min(l, x), Math.min(t, y), Math.max(r, x), Math.max(b, y)];
+      }
+    return [l / c.width, t / c.height, r / c.width, b / c.height];
+  });
+
+for (const turn of [0, 90, 180, 270]) {
+  test(`signature lands where it was placed on a page turned ${turn}°`, async ({ context }) => {
+    const file = await pdf(`t${turn}.pdf`, 2, (doc) => {
+      doc.getPage(1).setRotation(degrees(turn));
+      doc.getPage(1).setCropBox(30, 50, 220, 300);
+    });
+    const page = await open(context, "/tools/sign-pdf");
+    await give(page, file);
+    await page.click("[data-next]");
+    await page.getByText("Page 2 of 2").waitFor();
+    const box = (await page.locator("[data-pad]").boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 80);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 150, box.y + 20, { steps: 5 });
+    await page.mouse.move(box.x + 220, box.y + 90, { steps: 5 });
+    await page.mouse.up();
+    await page.locator('[data-shown="2"]').waitFor();
+    await page.click("[data-add]");
+    const placed = page.locator(".placed");
+    const at = (await placed.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(at.x - 80, at.y - 100, { steps: 4 });
+    await page.mouse.up();
+    const want = await page.evaluate(() => {
+      const s = document.querySelector<HTMLCanvasElement>("[data-page]")!.getBoundingClientRect();
+      const p = document.querySelector(".placed img")!.getBoundingClientRect();
+      return [(p.left - s.left) / s.width, (p.top - s.top) / s.height, (p.right - s.left) / s.width, (p.bottom - s.top) / s.height];
+    });
+    const out = await saved(page, () => page.click("[data-go]"));
+    await give(page, save(`signed${turn}.pdf`, out.bytes));
+    await page.locator('[data-shown="1"]').waitFor();
+    await page.click("[data-next]");
+    await page.locator('[data-shown="2"]').waitFor();
+    const got = await inkBox(page);
+    got.forEach((v, i) => expect(Math.abs(v - want[i]) < 0.015, `want ${want}, got ${got}`).toBe(true));
+  });
+}
+
+test("typed and photographed signatures can be placed", async ({ context }) => {
+  const page = await open(context, "/tools/sign-pdf");
+  await give(page, await pdf("doc.pdf", 1));
+  await page.getByLabel("Type", { exact: true }).check();
+  await page.fill("[data-name]", "Asha Rao");
+  await page.click("[data-add]");
+  await page.getByLabel("Photo", { exact: true }).check();
+  await page.setInputFiles("[data-photo]", save("photo.jpg", await signaturePhoto(await context.newPage())));
+  await page.click("[data-add]");
+  await page.locator(".placed").nth(1).waitFor();
+  await page.keyboard.press("Delete");
+  expect(await page.locator(".placed").count()).toBe(1);
+});
+
+test("a file chosen on the home page goes along to the tool the visitor picks", async ({ page }) => {
+  await page.goto("/");
+  await page.setInputFiles(".counter input", await pdf("lease.pdf", 3));
+  await expect(page.getByText("lease.pdf")).toBeVisible();
+  await page.getByRole("button", { name: /Take out some pages/ }).click();
+  await expect(page).toHaveURL(/\/tools\/split-pdf$/);
+  await expect(page.getByText("lease.pdf: 3 pages")).toBeVisible();
+});
+
+test("each home page ad opens its own app, and WonderID has none", async ({ page }) => {
+  await page.goto("/");
+  const links = page.locator("aside.app-ad .app-ad-cta");
+  const hosts = await links.evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).hostname));
+  expect(hosts).toEqual(["works", "ark", "creator", "home"].map((h) => `${h}.wonderapps.biz`));
+});
+
+test("links to sections of the old home page reach the archived one", async ({ page }) => {
+  await page.goto("/#founder");
+  await expect(page).toHaveURL(/\/portfolio#founder$/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await page.goto("/tools");
+  await expect(page).toHaveURL(/\/#tools$/);
+});
+
+test("every tool has its own title and description, short enough for a search result", async ({ request }) => {
+  const xml = await (await request.get("/sitemap.xml")).text();
+  const paths = [...xml.matchAll(/<loc>([^<]+)/g)].map((m) => new URL(m[1]).pathname).filter((p) => p.startsWith("/tools/"));
+  expect(paths).toHaveLength(10);
+  const seen = new Set<string>();
+  for (const path of paths) {
+    const html = await (await request.get(path)).text();
+    const title = /<title>([^<]+)/.exec(html)![1].replace(" · WonderApps", "");
+    const description = /name="description" content="([^"]+)/.exec(html)![1];
+    expect(title.length <= 65 && description.length <= 160, path).toBe(true);
+    expect(seen.has(title) || seen.has(description), path).toBe(false);
+    seen.add(title).add(description);
+  }
+});

@@ -1,0 +1,93 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { AppAd } from "@/components/AppAd";
+import { ToolLinks } from "@/components/tools/ToolLinks";
+import { ToolMount } from "@/components/tools/ToolMount";
+import { ToolScreen } from "@/components/tools/screens";
+import { site } from "@/content/site";
+import { toolPath, tools } from "@/content/tools";
+import { getStartup } from "@/lib/content/load";
+import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
+
+type Params = { slug: string };
+
+export const dynamicParams = false;
+export const generateStaticParams = (): Params[] => tools.map(({ slug }) => ({ slug }));
+
+const find = async (params: Promise<Params>) => {
+  const { slug } = await params;
+  return tools.find((t) => t.slug === slug);
+};
+
+export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
+  const t = await find(params);
+  return t ? pageMeta({ title: t.title, description: t.description, path: toolPath(t.slug), image: TOOLS_IMAGE }) : {};
+}
+
+export default async function Tool({ params }: { params: Promise<Params> }) {
+  const t = await find(params);
+  if (!t) notFound();
+  const app = await getStartup(t.app);
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: t.name,
+    url: `${site.url}${toolPath(t.slug)}`,
+    description: t.description,
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    browserRequirements: "Requires JavaScript",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
+  return (
+    <div className="theme-light bg-bg text-fg">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+      <div className="container pt-[calc(var(--nav-h)+2.5rem)] pb-24 sm:pt-[calc(var(--nav-h)+3.5rem)]">
+        <h1 className="headline balance text-[clamp(2.1rem,5.5vw,3.5rem)]">{t.h1}</h1>
+        <p className="lede mt-4 mb-8 max-w-2xl text-lg text-fg-muted">{t.intro}</p>
+        <ToolMount key={t.slug} tool={t.tool} kind={t.preset}>
+          <ToolScreen page={t} />
+        </ToolMount>
+        <noscript>
+          <p className="font-medium">This tool needs JavaScript, because your files are processed in your browser.</p>
+        </noscript>
+        <p className="text-[15px] text-fg-muted">Your files stay on your device. Nothing is uploaded.</p>
+
+        {app ? <AppAd app={app} page={t.slug} className="app-ad-wide mt-12" /> : null}
+
+        <div className="mt-14 grid gap-12 md:grid-cols-5">
+          <section className="md:col-span-2" aria-labelledby="how-title">
+            <h2 id="how-title" className="title text-2xl">
+              How to use it
+            </h2>
+            <ol className="mt-4 list-decimal space-y-2.5 pl-5 leading-relaxed">
+              {t.steps.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+          </section>
+          <section className="md:col-span-3" aria-labelledby="questions-title">
+            <h2 id="questions-title" className="title text-2xl">
+              Questions
+            </h2>
+            <div className="mt-2 divide-y divide-line border-b border-line">
+              {t.faq.map((f) => (
+                <details key={f.q}>
+                  <summary className="cursor-pointer py-3.5 font-medium">{f.q}</summary>
+                  <p className="pb-4 leading-relaxed text-fg-muted">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="mt-16" aria-labelledby="related-title">
+          <h2 id="related-title" className="title text-2xl">
+            Related tools
+          </h2>
+          <ToolLinks slugs={t.related} className="mt-4" />
+        </section>
+      </div>
+    </div>
+  );
+}

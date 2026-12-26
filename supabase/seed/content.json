@@ -321,19 +321,21 @@
     "data": {
       "slug": "privacy",
       "title": "Privacy Policy",
-      "summary": "This site is a portfolio. The only personal data it collects is what you choose to send through the contact form.",
+      "summary": "This site offers free file tools and presents our products. Files you open in the tools stay on your device. The only personal data the site collects is what you choose to send through the contact form.",
       "sections": [
         {
           "heading": "1. Who we are",
           "paragraphs": [
-            "{{legalName}} operates this website to present the WonderHome, WonderWorks, WonderArk and WonderID products to prospective investors and partners. Each product has its own privacy policy governing its own users; this policy covers only this portfolio site."
+            "{{legalName}} operates this website to offer free file tools and to present the WonderHome, WonderWorks, WonderArk and WonderID products to customers, investors and partners. Each product has its own privacy policy governing its own users; this policy covers only this site."
           ]
         },
         {
           "heading": "2. What we collect",
           "paragraphs": [
+            "The free tools run entirely in your browser. The files you open and the signatures you draw stay on your device: they are never sent to us or to anyone else, and they are gone when you close the page.",
             "This website has no visitor accounts and no analytics cookies. Its database holds only the site's own text and a daily record of each product's public engineering tracker; it holds nothing about you.",
-            "If you submit the contact form, we receive the fields you fill in: your name, email address, organisation, the products you are interested in, and your message. Nothing else on the site records information about you."
+            "If you submit the contact form, we receive the fields you fill in: your name, email address, organisation, the products you are interested in, and your message. Nothing else on the site records information about you.",
+            "Links from this site to our products carry a tag naming the page you came from. It does not identify you."
           ]
         },
         {
@@ -582,9 +584,9 @@
         "headline": "Free to use until 31 March 2027"
       },
       "tagline": "Ideas for a brighter tomorrow.",
-      "description": "WonderApps is an investor portfolio of five AI-native startups — WonderHome, WonderWorks, Wonder Creator, WonderArk and WonderID. Each has a live product, a cited market case and a downloadable investor deck.",
-      "lastUpdated": "25 December 2026",
-      "positioning": "Five AI-native startups across five markets. Investor decks, cited market data and live products.",
+      "description": "Free PDF and image tools that run in your browser, from the makers of five live apps: WonderHome, WonderWorks, Wonder Creator, WonderArk and WonderID.",
+      "lastUpdated": "27 December 2026",
+      "positioning": "Free tools for the small jobs, and five live apps for the big ones.",
       "jurisdiction": "India"
     }
   },
