@@ -81,7 +81,7 @@ export function RollBack({ app, appName, now, targets }: { app: string; appName:
           </select>
         </label>
       ) : <p>{t.version}, live {t.when}: {t.title}</p>}
-      <p>{t.id === targets[0].id ? "It takes a few seconds." : "It takes a few minutes, because a version this old has to be built again first."} The live site is then tested, and the tickets it undoes are opened again. Stored data is not changed.</p>
+      <p>{t.id === targets[0].id ? "It takes a few seconds." : "It takes a few minutes, because a version this old has to be built again first."} The live site is then checked, and the tickets it undoes open again. Stored data stays as it is.</p>
       {t.risky.length ? (
         <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden /><span>{t.risky.join(" and ")} changed how data is stored in a way {t.version} may not understand. Going back could break the site further.</span></p>
       ) : null}
@@ -104,9 +104,9 @@ export function TestSettings({ app, now, shortSet, changed, history }: { app: st
   const { busy, send, note: error } = useSend();
   const save = (patch: Partial<Settings>) => void send({ action: "settings", app, ...now, ...patch });
   const rows: { key: keyof Settings; label: string; says: string; off?: boolean }[] = [
-    { key: "tests", label: "Run automatic tests", says: now.tests ? "On: unit and browser tests run for every release." : "Off: no unit or browser tests run for a release." },
-    { key: "holds", label: "Tests can stop a release", off: !now.tests, says: !now.tests ? "Only matters when automatic tests run." : now.holds ? (shortSet ? "On: a new version goes live only after a short set of tests passes. The full set runs alongside." : "On: a new version goes live only after its tests pass.") : "Off: a new version goes live at once. The tests run alongside, and you get an alert if they fail." },
-    { key: "live", label: "Check the live site after each release", says: now.live ? "On: a short check just after going live. It never stops a release." : "Off: the live site isn't checked." },
+    { key: "tests", label: "Run automatic tests", says: now.tests ? "Unit and browser tests run for every release." : "None run." },
+    { key: "holds", label: "Tests can stop a release", off: !now.tests, says: !now.tests ? "Needs automatic tests on." : now.holds ? (shortSet ? "A short set must pass first. The full set runs alongside." : "They must pass before a version goes live.") : "They run alongside. You get an alert if they fail." },
+    { key: "live", label: "Check the live site after each release", says: now.live ? "A short check just after. It never stops a release." : "The live site isn't checked." },
   ];
   return (
     <div className="grid grid-cols-1 gap-3 text-sm" style={ink2}>
@@ -121,7 +121,7 @@ export function TestSettings({ app, now, shortSet, changed, history }: { app: st
           <p className="pl-[52px]">{r.says}</p>
         </div>
       ))}
-      <p className="text-xs" style={ink3}>Changes apply from the next release. {changed}</p>
+      <p className="text-xs" style={ink3}>From the next release. {changed}</p>
       {history.length > 1 ? <details className="text-xs" style={ink3}><summary className="cursor-pointer">Earlier changes to these switches</summary><ul className="mt-1.5 grid gap-1">{history.slice(1).map((h, i) => <li key={i}>{h}</li>)}</ul></details> : null}
       {error}
     </div>
@@ -133,9 +133,9 @@ export function KeyForm({ app, appName, last4 }: { app: string; appName: string;
   const { busy, send, note: error } = useSend();
   const [key, setKey] = useState("");
   return (
-    <details className="text-sm" style={ink2}>
-      <summary className="cursor-pointer">{last4 ? `Rollback key saved (ends in ${last4}). Replace it` : "Set up one-click rollback"}</summary>
-      <ol className="mt-2.5 list-decimal space-y-1 pl-5">
+    <div className="text-sm" style={ink2}>
+      <p>{last4 ? "To replace it:" : "It gives this app a one-click Roll back button."}</p>
+      <ol className="mt-1.5 list-decimal space-y-1 pl-5">
         <li>Sign in to the Vercel account that owns {appName}, and open <a href="https://vercel.com/account/settings/tokens" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" style={{ color: "#fff" }}>Vercel tokens</a>.</li>
         <li>Name it “{appName} rollback”, choose that account as its scope, set no expiration, and press Create.</li>
         <li>Paste it here. It is checked, then stored encrypted.</li>
@@ -145,6 +145,6 @@ export function KeyForm({ app, appName, last4 }: { app: string; appName: string;
         <button type="submit" className={btn} style={outline} disabled={busy || key.length < 20}>{busy ? "Checking…" : "Check and save"}</button>
         {error}
       </form>
-    </details>
+    </div>
   );
 }

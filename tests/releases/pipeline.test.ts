@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { dataChange, founderCheck, jobSuite, readSuite, ticketsIn } from "../../scripts/release.mjs";
+import { dataChange, founderCheck, jobSuite, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
 
 test("tickets: every one mentioned, and only those it says it fixes", () => {
   assert.deepEqual(ticketsIn("Fixes HUB-12, HUB-13 and hub-14.\nRefs HUB-20. See PR-9 and SHA-256."), { tickets: ["hub-12", "hub-13", "hub-14", "hub-20"], fixes: ["hub-12", "hub-13", "hub-14"] });
@@ -31,4 +35,14 @@ test("reports: JUnit and Playwright are counted the same way, with the first fai
 test("a pull request's jobs become one suite, without the reporting jobs", () => {
   const s = jobSuite({ unit: { result: "success" }, lint: { result: "failure" }, "report-start": { result: "failure" }, x: { result: "skipped" } });
   assert.deepEqual([s.passed, s.failed, s.problems[0].title], [1, 1, "lint"]);
+});
+
+test("a merge is skipped only when the app's own build rule says so", () => {
+  const repo = mkdtempSync(join(tmpdir(), "skips-"));
+  execFileSync("bash", ["-c", "git init -q && for i in 1 2; do git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -q --allow-empty -m $i; done"], { cwd: repo });
+  const rule = (c: string) => JSON.stringify({ ignoreCommand: c });
+  assert.equal(skipsBuild("{}", repo), false);
+  assert.equal(skipsBuild(rule('[ "$VERCEL_ENV" = production ] && [ -n "$VERCEL_GIT_PREVIOUS_SHA" ]'), repo), true);
+  assert.equal(skipsBuild(rule("exit 1"), repo), false);
+  assert.equal(skipsBuild(rule("no-such-command"), repo), false);
 });
