@@ -35,16 +35,26 @@ export async function keyStates(): Promise<Partial<Record<AppId, KeyState>>> {
   return out;
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const RETRY_MS = 3000;
+
 async function call(key: string, team: string | null, path: string, body?: object): Promise<{ status: number; json: Record<string, unknown> }> {
   const url = new URL(path, API);
   if (team) url.searchParams.set("teamId", team);
-  const res = await fetch(url, {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: `Bearer ${key}`, ...(body && { "Content-Type": "application/json" }) },
-    ...(body && { body: JSON.stringify(body) }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
-  });
+  const ask = () =>
+    fetch(url, {
+      method: body ? "POST" : "GET",
+      headers: { Authorization: `Bearer ${key}`, ...(body && { "Content-Type": "application/json" }) },
+      ...(body && { body: JSON.stringify(body) }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+  let res = await ask();
+  // Now and then its front door answers with a web page before the request reaches the API. Nothing was done, so asking again is safe.
+  for (let again = 0; again < 3 && res.headers.get("content-type")?.includes("text/html"); again++) {
+    await wait(RETRY_MS);
+    res = await ask();
+  }
   return { status: res.status, json: ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown> };
 }
 const api = (h: Hosting, path: string, body?: object) => call(h.key, h.team, path, body);
@@ -67,7 +77,6 @@ export async function connect(app: AppId, raw: string, actor: string): Promise<{
 }
 
 type Deployment = { uid: string };
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const liveId = async (h: Hosting) => (await api(h, `/v4/aliases/${HOSTS[h.app]}`)).json.deploymentId;
 async function built(h: Hosting, sha: string): Promise<Deployment[]> {

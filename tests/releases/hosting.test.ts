@@ -41,3 +41,17 @@ test("a version that is gone changes nothing", async () => {
   assert.equal(await promote(h, "gone"), false);
   assert.deepEqual(calls, []);
 });
+
+test("a web page in place of an answer is asked again, not taken as a refusal", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  service({ live: "dpl_now", ready: "dpl_old" });
+  const real = globalThis.fetch;
+  let pages = 0;
+  globalThis.fetch = (async (input: URL, init?: RequestInit) => {
+    if (init?.method !== "POST" || pages++) return real(input, init);
+    setImmediate(() => t.mock.timers.tick(3000));
+    return new Response("<!DOCTYPE html>", { status: 403, headers: { "content-type": "text/html" } });
+  }) as typeof fetch;
+  assert.deepEqual(await switchTo(h, "old"), { ok: true, instant: true });
+  assert.equal(pages, 2);
+});
