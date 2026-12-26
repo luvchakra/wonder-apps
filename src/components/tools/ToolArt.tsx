@@ -156,6 +156,24 @@ const art: Record<string, ReactNode> = {
       <path d="M70 35v8m4-8v8m4-8v8m3-8v8m5-8v8" className="art-line" />
     </>
   ),
+  "bank-statement-to-excel": (
+    <>
+      <Page x={5} y={9} w={33} h={46} lines={6} />
+      <Arrow x={43} />
+      <rect x="59" y="14" width="34" height="36" rx="3" className="art-paper" />
+      <path d="M59 17a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v6H59z" className="art-on" />
+      <path d="M59 32h34M59 41h34M70 23v27M82 23v27" className="art-line" />
+    </>
+  ),
+  "resume-checker": (
+    <>
+      <rect x="22" y="6" width="40" height="52" rx="3" className="art-paper" />
+      <circle cx="32" cy="17" r="5" className="art-ink" />
+      <path d="M42 14h14M42 20h9M29 30h26M29 37h18M29 44h14" className="art-line" />
+      <circle cx="65" cy="44" r="12" className="art-on" />
+      <path d="m59.5 44 4 4 7-8" className="art-line" />
+    </>
+  ),
   "picture-to-svg": (
     <>
       <Photo x={4} y={16} w={34} h={30} />

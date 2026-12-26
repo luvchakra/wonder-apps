@@ -19,6 +19,10 @@ test("everyday words find the right tool", () => {
     ["outlook msg", "email-to-pdf"],
     ["meesho label", "meesho-flipkart-label-crop"],
     ["thermal printer", "meesho-flipkart-label-crop"],
+    ["bank statement to excel", "bank-statement-to-excel"],
+    ["tally", "bank-statement-to-excel"],
+    ["ats resume checker", "resume-checker"],
+    ["job description", "resume-checker"],
     ["png to svg", "picture-to-svg"],
     ["vectorize logo", "picture-to-svg"],
     ["join pdf", "merge-pdf"],
@@ -43,7 +47,7 @@ test("a half-typed word already finds something", () => {
 });
 
 test("what no tool does shows the closest tools and says so", () => {
-  for (const typed of ["pdf to word", "excel", "compress to 200 kb", "🙂", "the"]) {
+  for (const typed of ["pdf to word", "whiteboard", "compress to 200 kb", "🙂", "the"]) {
     const { found, exact } = searchTools(typed);
     assert.ok(found.length > 0, typed);
     if (typed !== "the") assert.equal(exact, false, typed);

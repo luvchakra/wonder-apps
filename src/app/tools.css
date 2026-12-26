@@ -299,6 +299,110 @@
   border-bottom: 1px solid var(--field);
   overflow-wrap: anywhere;
 }
+.tool .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin-top: 1rem;
+}
+.tool .facts li {
+  display: flex;
+  flex-direction: column;
+}
+.tool .facts b {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.tool .table {
+  margin-top: 1.25rem;
+  overflow-x: auto;
+}
+.tool table {
+  width: 100%;
+  min-width: 36rem;
+  font-size: 0.9rem;
+  text-align: left;
+}
+.tool caption {
+  font-weight: 700;
+  text-align: left;
+  padding-bottom: 0.25rem;
+}
+.tool th,
+.tool td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--field);
+  vertical-align: top;
+}
+.tool td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+.tool td:first-child {
+  white-space: nowrap;
+}
+.tool :is(th, td):nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tool .pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.tool .pair[hidden] {
+  display: none;
+}
+.tool .advert {
+  display: block;
+  margin-top: 1.25rem;
+  font-weight: 700;
+}
+.tool .advert textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.75rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--field);
+  border-radius: 0.75rem;
+  resize: vertical;
+}
+.tool [data-result] h2 {
+  margin-top: 1.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.tool .words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.tool .words li {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--field);
+  border-radius: 1rem;
+}
+.tool .words.missing li {
+  color: #111;
+  background: #ffd43b;
+  border-color: #ffd43b;
+}
+.tool .checks li {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+.tool .checks li::before {
+  content: "✓";
+  font-weight: 700;
+}
+.tool .checks li[data-state="fix"]::before {
+  content: "✕";
+}
 .tool .vector {
   display: block;
   max-width: 100%;
