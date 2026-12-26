@@ -4,7 +4,7 @@ import { GoogleButton } from "@/components/dashboard/GoogleButton";
 import { LoginForm } from "@/components/dashboard/LoginForm";
 import { Logo, Wordmark } from "@/components/Logo";
 import { destination, isDestination } from "@/lib/dashboard/auth-responses";
-import { dashboardConfig } from "@/lib/dashboard/config";
+import { dashboardConfig, LOGIN_LINK_TTL_S } from "@/lib/dashboard/config";
 import { getSession } from "@/lib/dashboard/session";
 
 export const metadata: Metadata = { title: "Sign in · Founder dashboard", robots: { index: false, follow: false }, other: { robots: "noindex, nofollow, noai, noimageai" } };
@@ -47,7 +47,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         ) : null}
         {google ? <GoogleButton to={to} /> : null}
-        <LoginForm to={to} />
+        <LoginForm to={to} linkMinutes={LOGIN_LINK_TTL_S / 60} />
       </div>
     </div>
   );

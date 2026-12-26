@@ -3,7 +3,7 @@
 import { ArrowRight, MailCheck } from "lucide-react";
 import { useState } from "react";
 
-export function LoginForm({ to }: { to?: string }) {
+export function LoginForm({ to, linkMinutes }: { to?: string; linkMinutes: number }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [msg, setMsg] = useState("");
@@ -33,7 +33,7 @@ export function LoginForm({ to }: { to?: string }) {
         </span>
         <h2 className="mt-5 text-xl font-semibold">Check your inbox</h2>
         <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--d-ink-2)" }}>
-          If that address has access, a sign-in link is on its way. Open it in <strong style={{ color: "#fff" }}>this browser</strong> within 10 minutes.
+          If that address has access, a sign-in link is on its way. Open it in <strong style={{ color: "#fff" }}>this browser</strong> within {linkMinutes} minutes.
         </p>
       </div>
     );

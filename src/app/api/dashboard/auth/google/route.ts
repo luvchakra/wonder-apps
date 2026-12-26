@@ -1,5 +1,5 @@
 import { backToLogin, isDestination, redirectNoStore, setCookie } from "@/lib/dashboard/auth-responses";
-import { cookieNames, dashboardConfig, LOGIN_LINK_TTL_S } from "@/lib/dashboard/config";
+import { cookieNames, dashboardConfig, GOOGLE_SIGN_IN_TTL_S } from "@/lib/dashboard/config";
 import { googleAuthorizeUrl } from "@/lib/dashboard/google";
 import { clientIp, limited } from "@/lib/dashboard/request-guards";
 import { newNonce } from "@/lib/dashboard/tokens";
@@ -16,6 +16,6 @@ export async function GET(req: Request) {
   const to = new URL(req.url).searchParams.get("to");
   const random = isDestination(to) ? `${newNonce()}.${to}` : newNonce();
   const res = redirectNoStore(googleAuthorizeUrl(client.id, random));
-  setCookie(res, cookieNames().google, random, LOGIN_LINK_TTL_S);
+  setCookie(res, cookieNames().google, random, GOOGLE_SIGN_IN_TTL_S);
   return res;
 }

@@ -57,4 +57,7 @@ export const cookieNames = () => {
 };
 
 export const SESSION_TTL_S = 12 * 60 * 60;
-export const LOGIN_LINK_TTL_S = 10 * 60;
+/** Long enough for an email the mail server holds back: delays of 8 minutes have been seen. */
+export const LOGIN_LINK_TTL_S = 30 * 60;
+/** Signing in with Google goes straight there and back, with no email to wait for. */
+export const GOOGLE_SIGN_IN_TTL_S = 10 * 60;
