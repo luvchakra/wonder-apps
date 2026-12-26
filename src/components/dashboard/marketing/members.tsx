@@ -11,7 +11,7 @@ const ink2 = { color: "var(--d-ink-2)" };
 const soft = { color: "var(--d-ink-3)" };
 const day = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const n = (v: number) => v.toLocaleString("en-IN");
-const MEDIUM: Record<string, string> = { video: "video", post: "post", profile: "profile link", story: "story", ad: "advert", invite: "invitation email", promotion: "promotional email", member: "shared by a member" };
+const MEDIUM: Record<string, string> = { video: "video", post: "post", profile: "profile link", social: "added by the network", story: "story", ad: "advert", invite: "invitation email", promotion: "promotional email", member: "shared by a member" };
 const Head = ({ cells, right }: { cells: string[]; right: number }) => (
   <thead><tr className="text-xs" style={soft}>{cells.map((h, i) => <th key={h} scope="col" className={`pb-2 pr-4 font-medium ${i === right ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
 );
