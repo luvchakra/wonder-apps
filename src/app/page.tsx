@@ -2,18 +2,19 @@ import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { OldHomeLinks } from "@/components/OldHomeLinks";
 import { AdStrip } from "@/components/AppAd";
+import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
 import { FileCounter } from "@/components/tools/FileCounter";
 import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolFinder } from "@/components/tools/ToolFinder";
 import { ToolLinks } from "@/components/tools/ToolLinks";
-import { adLink, lastStrip, toolGroups, type AdId } from "@/content/ads";
+import { adLink, categories, closingAds, type AdId } from "@/content/ads";
 import { site } from "@/content/site";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { accentInk } from "@/lib/accent";
 import { getStartups } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
-const title = "Free PDF and image tools: resize, compress, merge, sign";
+const title = "Free online tools for photos, PDFs and forms";
 
 export const metadata: Metadata = {
   ...pageMeta({
@@ -41,27 +42,29 @@ export default async function Home() {
       <OldHomeLinks />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
 
-      <section id="tools" className="theme-light bg-bg text-fg" aria-labelledby="tools-title">
-        <div className="container pt-[calc(var(--nav-h)+1.25rem)] pb-14 sm:pt-[calc(var(--nav-h)+2.5rem)] sm:pb-20">
-          <ToolFinder
-            intro={
-              <>
-                <h1 id="tools-title" className="mt-6 text-lg font-semibold">
-                  Free PDF and image tools
-                </h1>
-                <FilePromise short className="mt-1" />
-              </>
-            }
-          >
-            {toolGroups.map((g) => (
-              <div key={g.id} className="mt-4">
-                <ToolLinks slugs={g.tools} className="tool-links-cols" />
-                <AdStrip app={appBySlug(g.app)} feature={g.feature} page={`home-${g.id}`} />
-              </div>
+      <section id="tools" className="theme-light bg-bg pt-[var(--nav-h)] text-fg" aria-labelledby="tools-title">
+        <CategoryRibbon />
+        <div className="container pt-5 pb-14 sm:pt-10 sm:pb-20">
+          <h1 id="tools-title" className="sr-only">
+            Free online tools
+          </h1>
+          <ToolFinder intro={<FilePromise short className="mt-3" />}>
+            {categories.map((c) => (
+              <section key={c.id} id={c.id} aria-labelledby={`${c.id}-title`} className="mt-8 scroll-mt-[calc(var(--nav-h)+1rem)]">
+                <h2 id={`${c.id}-title`} className="title mb-3 text-2xl">
+                  {c.title}
+                </h2>
+                <ToolLinks slugs={c.tools} className="tool-links-cols" />
+                <AdStrip app={appBySlug(c.app)} feature={c.feature} page={`home-${c.id}`} />
+              </section>
             ))}
           </ToolFinder>
           <FileCounter />
-          <AdStrip app={appBySlug(lastStrip.app)} feature={lastStrip.feature} page={`home-${lastStrip.id}`} />
+          <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            {closingAds.map((a) => (
+              <AdStrip key={a.id} app={appBySlug(a.app)} feature={a.feature} page={`home-${a.id}`} />
+            ))}
+          </div>
         </div>
       </section>
 

@@ -432,6 +432,41 @@
 }
 
 /* The home page's tools and apps */
+.ribbon {
+  background: var(--tool);
+  color: var(--tool-ink);
+}
+.ribbon ul {
+  position: relative;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 0.25rem;
+}
+.ribbon a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.9rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ribbon li:first-child a:not([aria-current]) {
+  margin-left: -0.9rem;
+}
+.ribbon a:hover {
+  background: var(--tool-deep);
+}
+.ribbon a[aria-current] {
+  background: var(--tool-ink);
+  color: #fff;
+}
+.ribbon a:focus-visible {
+  outline: 3px solid var(--tool-ink);
+  outline-offset: -3px;
+}
 .tool-search {
   display: flex;
   align-items: center;
@@ -512,9 +547,6 @@
   display: block;
   font-size: 0.8125rem;
   font-weight: 400;
-}
-.counter + .ad-strip {
-  margin-top: 1rem;
 }
 .app-cards {
   display: grid;

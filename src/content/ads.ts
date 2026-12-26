@@ -38,23 +38,40 @@ export const ads: Record<AdId, { headline: string; body: string; cta: string; sh
   },
 };
 
+type Feature = { app: AdId; feature: string };
+
 /**
- * The home page's tools in groups, each followed by a thin advert for one feature that fits them. A new
- * tool joins a group here. At most one advert between two groups.
+ * The home page's tools by category, each followed by a thin advert for one feature that fits it. A new
+ * tool joins a category, or a new entry here makes one: its title and its place in the ribbon appear by themselves.
  */
-export const toolGroups: { id: string; tools: string[]; app: AdId; feature: string }[] = [
+export const categories: ({ id: string; title: string; tools: string[] } & Feature)[] = [
+  {
+    id: "photos",
+    title: "Photos and images",
+    tools: ["compress-image", "compress-image-to-50kb", "compress-image-to-20kb", "compress-image-to-100kb"],
+    app: "wondercreator",
+    feature: "Turn your pictures into a carousel, with every version kept.",
+  },
+  {
+    id: "pdf",
+    title: "PDF",
+    tools: ["merge-pdf", "split-pdf", "jpg-to-pdf", "sign-pdf"],
+    app: "wonderark",
+    feature: "GST return figures that come straight from your sales.",
+  },
   {
     id: "forms",
-    tools: ["photo-resizer", "signature-resizer", "compress-image-to-50kb", "compress-image-to-20kb"],
+    title: "Forms and signatures",
+    tools: ["photo-resizer", "signature-resizer"],
     app: "wonderworks",
     feature: "Résumé next? Pick from eight ATS-friendly templates, in PDF or Word.",
   },
-  { id: "pictures", tools: ["compress-image", "compress-image-to-100kb"], app: "wondercreator", feature: "Turn your pictures into a carousel, with every version kept." },
-  { id: "paperwork", tools: ["sign-pdf", "merge-pdf"], app: "wonderark", feature: "GST return figures that come straight from your sales." },
-  { id: "household", tools: ["split-pdf", "jpg-to-pdf"], app: "wonderhome", feature: "Forward a school circular and every date and fee is tracked." },
 ];
-/** The thin advert under the file box, on its own. */
-export const lastStrip = { id: "stories", app: "waysofwise", feature: "Short animated stories for ages 2 to 16, with no ads." } as const;
+/** Apps whose advert has no fitting category yet. They follow the file box. */
+export const closingAds: ({ id: string } & Feature)[] = [
+  { id: "household", app: "wonderhome", feature: "Forward a school circular and every date and fee is tracked." },
+  { id: "stories", app: "waysofwise", feature: "Short animated stories for ages 2 to 16, with no ads." },
+];
 
 /**
  * Adds tags so each app can see which page sent the visitor. They name the page, never the person.

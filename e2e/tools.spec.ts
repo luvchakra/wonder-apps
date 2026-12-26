@@ -292,7 +292,24 @@ test("the home page has every tool and a card for each app", async ({ page }) =>
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of tools) expect(xml).toContain(`${path}</loc>`);
   expect(await hosts(page.locator(".app-cards a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["works", "creator", "ark", "home"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".ad-strip a"))).toEqual([...["creator", "ark", "works", "home"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+});
+
+test("the category ribbon jumps on the home page and leads back from a tool", async ({ page }) => {
+  await page.goto("/");
+  const ribbon = page.getByRole("navigation", { name: "Tool categories" });
+  const title = (name: string) => page.getByRole("heading", { level: 2, name, exact: true });
+  for (const name of await ribbon.getByRole("link").allInnerTexts()) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    // A search hides the categories; choosing one brings them back.
+    await page.getByRole("searchbox").fill("sign");
+    await ribbon.getByRole("link", { name, exact: true }).click();
+    await expect(title(name)).toBeInViewport();
+  }
+  await page.goto("/tools/merge-pdf");
+  await expect(ribbon.locator("[aria-current]")).toHaveText("PDF");
+  await ribbon.getByRole("link", { name: "Forms and signatures" }).click();
+  await expect(title("Forms and signatures")).toBeInViewport();
 });
 
 test("the search box finds a tool from everyday words, and what is typed goes nowhere", async ({ page }) => {

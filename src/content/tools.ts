@@ -1,7 +1,7 @@
 /**
  * The free tools: one page each at /tools/<slug>. Titles aim at specific searches ("compress image to
  * 50 KB"). To add a tool, add an entry here, its screen in src/components/tools/screens.tsx and its
- * script in src/lib/tools/, and add it to the home page (toolGroups in ads.ts), the drawings (ToolArt.tsx) and the search words (src/lib/tools/search.ts).
+ * script in src/lib/tools/, and add it to the home page (categories in ads.ts), the drawings (ToolArt.tsx) and the search words (src/lib/tools/search.ts).
  */
 import type { AdId } from "./ads";
 

@@ -1,11 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { toolPath } from "@/content/tools";
 import { searchTools } from "@/lib/tools/search";
 import { ToolLinks } from "./ToolLinks";
+
+/** Sent by the category ribbon: its categories exist only while nothing is searched. */
+export const SHOW_ALL_TOOLS = "tools:show-all";
 
 /**
  * The home page: a search box over every tool, narrowed as you type. `intro` goes between the
@@ -15,6 +19,11 @@ import { ToolLinks } from "./ToolLinks";
 export function ToolFinder({ intro, children }: { intro: ReactNode; children: ReactNode }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  useEffect(() => {
+    const showAll = () => flushSync(() => setQuery(""));
+    window.addEventListener(SHOW_ALL_TOOLS, showAll);
+    return () => window.removeEventListener(SHOW_ALL_TOOLS, showAll);
+  }, []);
   const result = query.trim() ? searchTools(query) : null;
   const count = result?.found.length ?? 0;
   return (

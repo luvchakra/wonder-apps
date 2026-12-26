@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppAd } from "@/components/AppAd";
+import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
 import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolLinks } from "@/components/tools/ToolLinks";
 import { ToolMount } from "@/components/tools/ToolMount";
@@ -44,9 +45,10 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   };
   return (
-    <div className="theme-light bg-bg text-fg">
+    <div className="theme-light bg-bg pt-[var(--nav-h)] text-fg">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
-      <div className="container pt-[calc(var(--nav-h)+2.5rem)] pb-24 sm:pt-[calc(var(--nav-h)+3.5rem)]">
+      <CategoryRibbon tool={t.slug} />
+      <div className="container pt-7 pb-24 sm:pt-12">
         <h1 className="headline balance text-[clamp(2.1rem,5.5vw,3.5rem)]">{t.h1}</h1>
         <p className="lede mt-4 max-w-2xl text-lg text-fg-muted">{t.intro}</p>
         <FilePromise className="mt-4 mb-6" />
