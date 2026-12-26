@@ -12,10 +12,9 @@ export const site = {
   /** Same inbox for every product — the respective business name is what changes next to it in copy. */
   contactEmail: "connect@wonderapps.biz",
   nav: [
-    { href: "/#portfolio", label: "Portfolio" },
-    { href: "/#snapshot", label: "At a glance" },
+    { href: "/#tools", label: "Free tools" },
+    { href: "/portfolio", label: "Investor portfolio" },
     { href: "/decks", label: "Investor decks" },
-    { href: "/#founder", label: "Founder" },
     { href: "/careers", label: "Careers" },
   ],
   legal: [

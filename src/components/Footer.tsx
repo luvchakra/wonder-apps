@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { site } from "@/content/site";
+import { toolPath, tools } from "@/content/tools";
 import type { Startup } from "@/content/types";
 import type { SiteCopy } from "@/lib/content/schema";
 import { BackToMain } from "./BackToMain";
@@ -14,7 +15,7 @@ export function Footer({ products: startups, copy, progressAsOf }: { products: P
         <div className="back-to-main mb-10">
           <BackToMain variant="footer" />
         </div>
-        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
           <div>
             <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <Logo className="h-7 w-auto" />
@@ -31,6 +32,19 @@ export function Footer({ products: startups, copy, progressAsOf }: { products: P
           </div>
 
           <div>
+            <p className="eyebrow text-fg-subtle">Free tools</p>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {tools.map((t) => (
+                <li key={t.slug}>
+                  <Link href={toolPath(t.slug)} className="text-fg-muted transition-colors hover:text-fg">
+                    {t.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
             <p className="eyebrow text-fg-subtle">Portfolio</p>
             <ul className="mt-4 space-y-2.5 text-sm">
               {startups.map((s) => (
@@ -40,6 +54,11 @@ export function Footer({ products: startups, copy, progressAsOf }: { products: P
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link href="/portfolio" className="text-fg-muted transition-colors hover:text-fg">
+                  Investor portfolio
+                </Link>
+              </li>
               <li>
                 <Link href="/decks" className="text-fg-muted transition-colors hover:text-fg">
                   Investor decks
