@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, Circle, CircleSlash, Clock, Loader, Pause, X } from "lucide-react";
 import { zoned } from "@/components/dashboard/releases/time";
-import { changeNumber, changePath, DEFAULTS, resultText, STAGE, STAGES, testMode, testsBeside, type Change, type Settings, type Stage, type StageId } from "@/lib/releases/model";
+import { changePath, nameOf, DEFAULTS, resultText, STAGE, STAGES, testMode, testsBeside, type Change, type ChangeRow, type Settings, type Stage, type StageId } from "@/lib/releases/model";
 
 /* Status colours are marks, never text colours: the icon and its word both say the status. */
 const LOOK = {
@@ -84,7 +84,7 @@ export function Flow({ change: c, settings, timeZone }: { change?: Change & { id
   const off: Node[] = !s ? [] : [...(mode === "off" && !rollback && !c?.stages.test ? [{ ...tests, look: "off" as const }] : []), ...(s.live ? [] : [{ ...STAGE.live, look: "off" as const }])];
   return (
     <div className="grid grid-cols-1 gap-4">
-      <ol aria-label={c ? `Stages of ${changeNumber(c.id)}` : "The stages"} className="flow grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+      <ol aria-label={c ? `Stages of ${c.title}` : "The stages"} className="flow grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
         {line.map((n, i) => (
           <li key={n.label} aria-current={n.look === "running" || n.look === "waiting" || n.look === "failed" ? "step" : undefined} className="relative flex gap-3 pb-5 last:pb-0 lg:flex-col lg:gap-2.5 lg:pb-0 lg:pr-4">
             {i < line.length - 1 ? <span aria-hidden className="absolute bottom-0 left-[17px] top-9 w-0.5 lg:bottom-auto lg:left-9 lg:right-0 lg:top-[17px] lg:h-0.5 lg:w-auto" style={{ background: n.look === "passed" || n.look === "skipped" ? "var(--d-good)" : "rgba(255,255,255,0.16)" }} /> : null}
@@ -99,9 +99,8 @@ export function Flow({ change: c, settings, timeZone }: { change?: Change & { id
   );
 }
 
-export const ChangeLink = ({ id, children }: { id: number; children?: React.ReactNode }) => (
-  <Link href={changePath(id)} style={{ color: "#fff" }}>
-    <span className="font-medium tabular-nums underline underline-offset-2">{changeNumber(id)}</span>
-    {children}
+export const ChangeLink = ({ c, children }: { c: ChangeRow; children?: React.ReactNode }) => (
+  <Link href={changePath(c)} style={{ color: "#fff" }}>
+    {nameOf(c) ? <><span className="font-medium tabular-nums underline underline-offset-2">{nameOf(c)}</span>{children}</> : <span className="underline underline-offset-2">{c.title}</span>}
   </Link>
 );

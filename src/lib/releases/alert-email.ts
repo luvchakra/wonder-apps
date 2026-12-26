@@ -1,5 +1,5 @@
 import { ticketNumber } from "@/lib/plans/tickets";
-import { APPS, broke, changeNumber, changePath, resultText, STAGE, testsHold, type ChangeRow } from "./model";
+import { APPS, broke, changePath, nameOf, resultText, STAGE, testsHold, type ChangeRow } from "./model";
 
 /** The email sent when a change needs the founder's answer, the pipeline stopped, or something that ran beside a release failed. Nothing else is emailed. */
 export type AlertKind = "held" | "stopped" | "live" | "beside" | "slow";
@@ -40,13 +40,13 @@ export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
 
 export function buildAlert(c: ChangeRow, kind: AlertKind, origin: string): AlertEmail {
   const app = APPS[c.app];
-  const n = changeNumber(c.id);
+  const n = nameOf(c) || "A merged change";
   const { what, steps } = kind === "beside" ? besideWords(c) : kind === "slow" ? SLOW : alertWords(c);
   const heading = { held: `${n} needs your answer`, stopped: `${n} stopped`, live: `${n}: the live site may have a problem`, beside: `${n} is live, but a test failed`, slow: `${n} is approved, but not live yet` }[kind];
   const stage = broke(c);
   const failed = kind === "beside" ? [c.late, c.stages.live].filter((s) => s?.status === "failed") : [stage && c.stages[stage]];
   const failures = failed.flatMap((s) => s?.suites ?? []).flatMap((s) => s.problems.map((p) => p.title)).slice(0, 8);
-  const page = `${origin}${changePath(c.id)}`;
+  const page = `${origin}${changePath(c)}`;
   const tickets = c.tickets.map((t) => ({ label: ticketNumber(t), url: `${origin}/dashboard/tickets/${ticketNumber(t)}` }));
   const links = [
     ...(kind === "held" && c.candidate ? [{ label: "Open the new version", url: c.candidate }] : []),
