@@ -118,7 +118,8 @@ What protects it:
 - **Allow-list, checked on every request**, not only at sign-in.
 - **Links are bound to the browser that asked.** The link carries a hash of a random value
   stored in an HttpOnly cookie in that browser, so a forwarded or intercepted link is useless
-  elsewhere. Links last 10 minutes.
+  elsewhere. Links last 30 minutes, because the mail server sometimes
+  holds an email back for several minutes, and opening one uses it up.
 - **The same answer for everyone.** Asking for a link never reveals whether an address is
   allowed (same response, same timing, same cookie).
 - **Google only proves who someone is.** The server runs the code flow with PKCE, state and nonce,
