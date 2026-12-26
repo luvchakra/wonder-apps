@@ -123,7 +123,7 @@ export default async function CicdPage() {
 
                 <section className="border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
                   <h3 className="mb-1 text-sm font-semibold" style={{ color: "#fff" }}>Browser tests</h3>
-                  <BrowserTestsPanel app={app} settings={settings} timeZone={timeZone} />
+                  <BrowserTestsPanel app={app} changes={all} settings={settings} timeZone={timeZone} />
                 </section>
 
                 {v.connected ? (

@@ -225,6 +225,13 @@ test("late browser tests aren't run for a version whose release waited for them,
   assert.equal((await send({ action: "late", sha: sha("b"), status: "running" })).run, false);
 });
 
+test("an app that holds only on a short set still runs its full suite beside the release", async () => {
+  settings = [{ app: "home", browser_tests: true }];
+  assert.equal((await open({ shortSet: true })).browserTests, true);
+  assert.equal((await late("running")).run, true);
+  assert.equal((await row(1)).late?.status, "running");
+});
+
 test("late browser tests that go quiet count as failed", async () => {
   const { id } = await open();
   await late("running");

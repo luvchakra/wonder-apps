@@ -15,8 +15,8 @@ export function alertKind(c: ChangeRow): AlertKind | null {
 
 /** Browser tests that ran beside the release failed. They didn't stop it, so visitors may have the fault. */
 export function lateWords(c: ChangeRow): { what: string; steps: string[] } {
-  if (c.state !== "live") return { what: "Its browser tests failed. They don't stop a release for this app, so it can still go live.", steps: ["Read what failed below.", c.state === "held" ? "If it matters, reject the change request, which is waiting for your answer." : "If it is broken once it is live, open the change request and press Roll back.", "Say “chase” in the project chat to have it fixed first."] };
-  return { what: "It is live, and its browser tests failed. They don't stop a release for this app. Visitors may see a problem.", steps: ["Read what failed below, and try that part of the live site.", "If it is broken, open the change request and press Roll back. It takes a few seconds.", "Say “chase” in the project chat to have it fixed first."] };
+  if (c.state !== "live") return { what: "The browser tests beside this release failed. They don't stop it, so it can still go live.", steps: ["Read what failed below.", c.state === "held" ? "If it matters, reject the change request, which is waiting for your answer." : "If it is broken once it is live, open the change request and press Roll back.", "Say “chase” in the project chat to have it fixed first."] };
+  return { what: "It is live, and the browser tests that ran beside the release failed. They don't stop a release. Visitors may see a problem.", steps: ["Read what failed below, and try that part of the live site.", "If it is broken, open the change request and press Roll back. It takes a few seconds.", "Say “chase” in the project chat to have it fixed first."] };
 }
 
 /** What happened and what to do, in the same words on the page and in the email. */

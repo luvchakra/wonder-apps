@@ -23,7 +23,9 @@ switches it on; every change of it is kept with who and when (`private.release_s
 - **Off:** `release-browser-tests.yml` runs the suite once the version is live. The result is added to its
   change request. A failure changes nothing on the live site: the founder gets an email and an alert,
   with the Roll back button, until a newer version is live.
-- **On:** they are part of the test stage, and a failure stops the release.
+- **On:** they are part of the test stage, and a failure stops the release. An app that holds only on a
+  short set sets `BROWSER_TESTS_SHORT_SET: "true"` on the step that runs `release.mjs open`; its full
+  suite then still runs beside every release and alerts.
 - Always, whatever the switch says: unit tests, the pull request's checks, the final check and the live check.
 - `release.mjs open` asks for the switch and writes `BROWSER_TESTS`. The answer is kept on the change
   request, so switching it takes effect from the next release. If the database can't answer, the last

@@ -104,7 +104,7 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
     ["Opened", zoned(c.createdAt, timeZone)],
     ["Went live", c.liveAt ? zoned(c.liveAt, timeZone) : "Not yet"],
     ["Approval", c.decision ? `${c.decision.answer === "approved" ? "Approved" : "Rejected"} by ${c.decision.by}, ${zoned(c.decision.at, timeZone)}` : c.state === "live" ? "Automatic: its tests passed" : c.state === "held" ? "Waiting for you" : "Automatic if its tests pass"],
-    ...(c.browserTests === undefined ? [] : [["Browser tests", c.browserTests ? "Could stop this release" : "Run beside it, can't stop it"] as [string, React.ReactNode]]),
+    ...(c.browserTests === undefined ? [] : [["Browser tests", c.browserTests ? (c.shortSet ? "A short set can stop this release; the full set runs beside it" : "Can stop this release") : "Run beside it, can't stop it"] as [string, React.ReactNode]]),
     ["Version", <span key="v">{versionName(c) || "Numbered when it goes live"} <span className="font-mono text-xs" style={ink3}>{c.sha.slice(0, 12)}</span></span>],
     ...(c.kind === "change" ? [["Stored data", DATA[c.data]] as [string, React.ReactNode]] : []),
   ];

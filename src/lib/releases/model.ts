@@ -83,6 +83,8 @@ export const change = z.object({
   stages: z.partialRecord(z.enum(STAGES), stage),
   /** Whether browser tests could stop this release, as the app's switch stood when it started. Not set on changes from before the switch. */
   browserTests: z.boolean().optional(),
+  /** The app holds a release only for a short set of browser tests, so its full suite runs beside the release whatever the switch says. */
+  shortSet: z.boolean().optional(),
   /** Browser tests that ran beside the release, because they may not stop it. */
   late: stage.optional(),
   decision: z.object({ answer: z.enum(["approved", "rejected"]), by: text(200), at: z.string(), note: text(2000) }).optional(),
@@ -110,7 +112,7 @@ export const report = z.discriminatedUnion("action", [
   z.object({ action: z.literal("dropped"), pr: z.number().int().min(1) }),
   // From the main branch.
   z.object({ action: z.literal("base") }),
-  z.object({ action: z.literal("open"), prs: z.array(pr).max(60), candidate: link.optional(), liveUrl: link.optional(), rollback: link.optional(), run: link.optional(), ...about }),
+  z.object({ action: z.literal("open"), prs: z.array(pr).max(60), candidate: link.optional(), liveUrl: link.optional(), rollback: link.optional(), run: link.optional(), shortSet: z.boolean().default(false), ...about }),
   z.object({ action: z.literal("stage"), id, stage: z.enum(STAGES), status: z.enum(["running", "passed", "failed"]), ...evidence }),
   z.object({ action: z.literal("gate"), id }),
   z.object({ action: z.literal("promote"), id }),
@@ -199,6 +201,7 @@ export const overtaken = (all: ChangeRow[], c: ChangeRow): Reason[] =>
 export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && x.id > c.id && (x.state === "live" || x.state === "past")));
 /** Its browser tests ran beside the release and failed, and visitors have it or are about to. */
 export const lateFailed = (c: ChangeRow) => c.late?.status === "failed" && (c.state === "live" || c.state === "held" || isMoving(c));
+export const runsLate = (c: Change) => c.kind === "change" && c.browserTests !== undefined && (!c.browserTests || !!c.shortSet);
 export const needAnswer = (all: ChangeRow[]) => all.filter((c) => c.state === "held");
 export const broke = (c: Change): StageId | undefined => STAGES.find((s) => c.stages[s]?.status === "failed");
 /** For one app: the changes on their way (furthest along first), and what is live now. */

@@ -98,7 +98,7 @@ export function RollBack({ app, appName, now, targets }: { app: string; appName:
 }
 
 /** Whether an app's browser tests may stop its releases. */
-export function BrowserTests({ app, on, changed, history }: { app: string; on: boolean; changed: string; history: string[] }) {
+export function BrowserTests({ app, on, shortSet, changed, history }: { app: string; on: boolean; shortSet: boolean; changed: string; history: string[] }) {
   const { busy, send, note: error } = useSend();
   return (
     <div className="grid grid-cols-1 gap-2 text-sm" style={ink2}>
@@ -108,7 +108,7 @@ export function BrowserTests({ app, on, changed, history }: { app: string; on: b
         </span>
         Browser tests can stop a release
       </button>
-      <p>{on ? "On: a new version goes live only after its browser tests pass." : "Off: browser tests run beside the release. If they fail, you get an alert."} The next release follows this. Unit tests and the final check always stop a faulty version.</p>
+      <p>{on ? shortSet ? "On: a new version goes live only after a short set of browser tests passes. The full set runs beside the release, and you get an alert if it fails." : "On: a new version goes live only after its browser tests pass." : "Off: browser tests run beside the release. If they fail, you get an alert."} The next release follows this. Unit tests and the final check always stop a faulty version.</p>
       <p className="text-xs" style={ink3}>{changed}</p>
       {history.length > 1 ? <details className="text-xs" style={ink3}><summary className="cursor-pointer">Earlier changes to this switch</summary><ul className="mt-1.5 grid gap-1">{history.slice(1).map((h) => <li key={h}>{h}</li>)}</ul></details> : null}
       {error}

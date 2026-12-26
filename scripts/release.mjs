@@ -232,6 +232,7 @@ const commands = {
     const site = env.LIVE_URL;
     const r = await portal({
       action: "open", title: title.slice(0, 300), sha, prs: prs.map((p) => ({ n: p.number, title: p.title.slice(0, 300) })), ...facts, data: d.data, reasons: [...asked, ...d.reasons], run: run(),
+      ...(env.BROWSER_TESTS_SHORT_SET === "true" && { shortSet: true }),
       ...(env.CANDIDATE_URL && { candidate: env.CANDIDATE_URL }), ...(site && { liveUrl: site }), ...(env.ROLLBACK_URL && { rollback: env.ROLLBACK_URL }),
     });
     output("CHANGE_ID", r.id);

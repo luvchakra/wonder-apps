@@ -6,7 +6,7 @@ import { subjectStamp } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, promote, rebuild, switchTo } from "./hosting";
-import { againReasons, changeNumber, existing, isMoving, isStale, lateFailed, logged, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, STAGE, STALE_MS, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
+import { againReasons, changeNumber, existing, isMoving, isStale, lateFailed, logged, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, runsLate, serving, STAGE, STALE_MS, undoneBy, versionName, withLate, withStage, type AppId, type Change, type ChangeRow, type Report } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -72,7 +72,7 @@ async function browserTestsStop(app: AppId, mine: ChangeRow[]): Promise<boolean>
 
 async function lateStopped(c: ChangeRow) {
   if (!lateFailed(c)) return;
-  await tellTickets(c.tickets, `The browser tests of ${changeNumber(c.id)} failed. They run beside a release and don't stop it. The change request has the details.`);
+  await tellTickets(c.tickets, `The browser tests of ${changeNumber(c.id)} failed. They ran beside the release and didn't stop it. The change request has the details.`);
   await alert(c, "late");
 }
 
@@ -117,7 +117,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const known = mine.find((c) => c.sha === r.sha && (c.kind === "rollback" || ["live", "past", "rolledback"].includes(c.state)));
       if (known) return ok({ id: known.id, skip: true, browserTests: false });
       const browserTests = await browserTestsStop(app, mine);
-      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: [...r.reasons, ...againReasons(changes, app, numbers)], check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, browserTests, late: undefined };
+      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: [...r.reasons, ...againReasons(changes, app, numbers)], check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, browserTests, shortSet: r.shortSet, late: undefined };
       const start = (c: Change): Change => {
         // A second run of the same version keeps the answer it was given.
         const { checks } = c.stages;
@@ -164,8 +164,8 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     }
 
     case "late": {
-      // Not for a rollback, which puts back a version that was tested before, nor where the release itself waits for these tests.
-      const c = mine.find((x) => x.sha === r.sha && x.kind === "change" && x.browserTests === false && x.state !== "superseded");
+      // Not for a rollback, which puts back a version that was tested before, nor where the release itself waited for all of these tests.
+      const c = mine.find((x) => x.sha === r.sha && runsLate(x) && x.state !== "superseded");
       if (!c || (r.status === "running" && c.late?.status === "passed")) return ok({ run: false });
       const saved = await updateChange(c.id, (x) => logged(withLate(x, { status: r.status, suites: r.suites, note: r.note, run: r.run, site: r.site }, now), now, `Browser tests ${r.status === "running" ? "started beside the release" : r.status}. ${[resultText(r.suites), r.note].filter(Boolean).join(". ")}`.trim()));
       if (saved) await lateStopped(saved);

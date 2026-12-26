@@ -56,11 +56,11 @@ export function ChangeTable({ changes, timeZone, showApp = false }: { changes: C
 }
 
 /** The app's switch, with who changed it and when. `settings` is null when it couldn't be read. */
-export function BrowserTestsPanel({ app, settings, timeZone }: { app: AppId; settings: Setting[] | null; timeZone: string }) {
+export function BrowserTestsPanel({ app, changes, settings, timeZone }: { app: AppId; changes: ChangeRow[]; settings: Setting[] | null; timeZone: string }) {
   if (!settings) return <p className="text-sm" style={{ color: "var(--d-ink-3)" }}>This switch couldn&apos;t be read. Releases follow its last known position. Reload in a minute.</p>;
   const mine = settings.filter((s) => s.app === app);
   const lines = mine.map((s) => `Switched ${s.browser_tests ? "on" : "off"} by ${s.changed_by}, ${zoned(s.changed_at, timeZone)}`);
-  return <BrowserTests app={app} on={mine[0]?.browser_tests ?? false} changed={lines[0] ?? "Off from the start. Never changed."} history={lines} />;
+  return <BrowserTests app={app} on={mine[0]?.browser_tests ?? false} shortSet={changes.find((c) => c.app === app && c.shortSet !== undefined)?.shortSet ?? false} changed={lines[0] ?? "Off from the start. Never changed."} history={lines} />;
 }
 
 /** What browser tests that ran beside a release said. */
