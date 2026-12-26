@@ -108,5 +108,9 @@ needs it, so both the old and the new version work with the database at every mo
    `x-vercel-trusted-oidc-idp-token`, to that address only. No key is stored and the login stays on for everyone else.
 4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
    as the team's default. If it is, GitHub never hears about a new version and nothing starts.
-5. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
-6. For one-click rollback, add a hosting key limited to that project on the CI/CD page.
+5. Every build of the repository starts `release.yml`, a test site's too. Its job runs only for production
+   builds of `main`, and its concurrency group must make the same distinction: a skipped run in the
+   shared group still pushes a waiting release out of the queue. If the repository feeds two Vercel
+   projects, check the project as well, in both places.
+6. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
+7. For one-click rollback, add a hosting key limited to that project on the CI/CD page.
