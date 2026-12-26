@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { restRpc } from "@/lib/content/supabase";
-import { change, isApp, type AppId, type Change, type ChangeRow } from "./model";
+import { change, isApp, type AppId, type Change, type ChangeRow, type Settings } from "./model";
 
 /**
  * Change requests in private.releases (migration 0015). Read and written only here, on the server,
@@ -38,6 +38,11 @@ export type StoredKey = { app: string; sealed: string; last4: string; project_id
 export const readKeys = async (): Promise<StoredKey[]> => (writeKey() ? restRpc<StoredKey[]>("release_keys", { write_key: writeKey() }) : []);
 export const saveKey = (app: AppId, k: { sealed: string; last4: string; project: string; team: string | null }, actor: string) =>
   restRpc<null>("release_key_set", { write_key: writeKey(), p_app: app, p_sealed: k.sealed, p_last4: k.last4, p_project: k.project, p_team: k.team, p_actor: actor });
+
+export type Setting = Settings & { app: string; changed_at: string; changed_by: string };
+/** The settings of each app's releases: every change, newest first. Throws when they can't be read. */
+export const readSettings = async (): Promise<Setting[]> => (writeKey() ? restRpc<Setting[]>("release_settings", { write_key: writeKey() }) : []);
+export const saveSettings = (app: AppId, s: Settings, actor: string) => restRpc<null>("release_setting_set", { write_key: writeKey(), p_app: app, p_tests: s.tests, p_holds: s.holds, p_live: s.live, p_actor: actor });
 
 /** One change request, however old. Null when there is none with that number; throws when the database doesn't answer. */
 export async function readChange(id: number): Promise<ChangeRow | null> {

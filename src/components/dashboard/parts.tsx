@@ -94,9 +94,9 @@ export function StatTile({
   );
 }
 
-export function Card({ title, hint, children, className = "", right }: { title: string; hint?: string; children: ReactNode; className?: string; right?: ReactNode }) {
+export function Card({ title, hint, children, className = "", right, id }: { title: string; hint?: string; children: ReactNode; className?: string; right?: ReactNode; id?: string }) {
   return (
-    <section className={`dash-card p-5 sm:p-6 ${className}`}>
+    <section id={id} className={`dash-card p-5 sm:p-6 ${className}`}>
       <header className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}>{title}</h2>

@@ -57,3 +57,6 @@ next-env.d.ts
 /playwright-report/
 /test-results/
 /unit.xml
+
+# pdf.js files copied at install (scripts/copy-pdfjs.mjs)
+/public/pdfjs/

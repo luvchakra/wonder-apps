@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Briefcase, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Megaphone, Plug, Presentation, Ticket, Workflow } from "lucide-react";
+import { BarChart3, Briefcase, CalendarDays, Camera, ChartLine, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Map, Megaphone, Plug, Presentation, SlidersHorizontal, SquarePlay, Ticket, UserPlus, Workflow } from "lucide-react";
 
 export type NavApp = { slug: string; name: string; color: string };
 
@@ -22,23 +22,85 @@ function Item({ link }: { link: NavLink }) {
   );
 }
 
+type Section = { name: string; icon: React.ReactNode; links: NavLink[]; startsOpen: boolean };
+
+/** A heading that folds its pages away: indented below it in the sidebar, a second pill row on phones. */
+function useSection({ name, icon, links, startsOpen }: Section) {
+  // Until it is pressed, a section follows the page: opening one of its pages shows it.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? startsOpen;
+  const id = useId();
+  return {
+    head: (
+      <>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-side ${id}-row`}
+          onClick={() => setChosen(!open)}
+          className={`${item} shrink-0 cursor-pointer whitespace-nowrap`}
+          style={tone(!open && links.some((l) => l.active))}
+        >
+          {icon}
+          {name}
+          <ChevronDown className={`size-4 lg:ml-auto ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+        <div id={`${id}-side`} role="group" aria-label={name} className={open ? "hidden flex-col gap-1 pl-4 lg:flex" : "hidden"}>
+          {links.map((l) => <Item key={l.href} link={l} />)}
+        </div>
+      </>
+    ),
+    row: (
+      <div id={`${id}-row`} role="group" aria-label={name} className={open ? "mt-1 flex gap-1.5 overflow-x-auto pb-1 lg:hidden" : "hidden"}>
+        {links.map((l) => <Item key={l.href} link={l} />)}
+      </div>
+    ),
+  };
+}
+
+const MARKETING = [
+  ["/dashboard/marketing", "Marketing overview", Megaphone],
+  ["/dashboard/marketing/plan", "Marketing plan", Map],
+  ["/dashboard/marketing/youtube", "YouTube", SquarePlay],
+  ["/dashboard/marketing/instagram", "Instagram", Camera],
+  ["/dashboard/promotions", "Promotions", Mail],
+  ["/dashboard/marketing/activities", "Activities", CalendarDays],
+  ["/dashboard/marketing/analysis", "Analysis", ChartLine],
+  ["/dashboard/marketing/members", "New members", UserPlus],
+  ["/dashboard/marketing/controls", "Controls", SlidersHorizontal],
+] as const;
+
 /**
- * Sidebar on desktop, a scrolling pill row on phones. The product pages sit under "Dashboards": indented
- * below it in the sidebar, a second pill row on phones. The chosen range carries across pages that use it.
+ * Sidebar on desktop, a scrolling pill row on phones, with the product pages under "Dashboards" and the
+ * marketing pages under "Marketing". The chosen range carries across the product pages, the chosen app across marketing.
  */
 export function DashNav({ apps }: { apps: NavApp[] }) {
   const path = usePathname();
-  const range = useSearchParams().get("range");
-  const [open, setOpen] = useState(true);
-  const id = useId();
+  const params = useSearchParams();
+  const range = params.get("range");
+  const app = params.get("app");
   const q = range && ["7d", "30d", "90d"].includes(range) ? `?range=${range}` : "";
+  const inMarketing = path.startsWith("/dashboard/marketing");
+  const marketingOpen = inMarketing || path === "/dashboard/promotions";
+  const a = inMarketing && app && /^[a-z]{2,20}$/.test(app) ? `?app=${app}` : "";
   const overview: NavLink = { href: `/dashboard${q}`, label: "Overview", icon: <BarChart3 className="size-4" />, active: path === "/dashboard" };
-  const products: NavLink[] = apps.map((a) => ({
-    href: `/dashboard/${a.slug}${q}`,
-    label: a.name,
-    icon: <span className="size-2.5 rounded-full" style={{ background: a.color }} />,
-    active: path === `/dashboard/${a.slug}`,
-  }));
+  const products = useSection({
+    name: "Dashboards",
+    icon: <LayoutDashboard className="size-4" aria-hidden />,
+    startsOpen: !marketingOpen,
+    links: apps.map((p) => ({
+      href: `/dashboard/${p.slug}${q}`,
+      label: p.name,
+      icon: <span className="size-2.5 rounded-full" style={{ background: p.color }} />,
+      active: path === `/dashboard/${p.slug}`,
+    })),
+  });
+  const marketing = useSection({
+    name: "Marketing",
+    icon: <Megaphone className="size-4" aria-hidden />,
+    startsOpen: marketingOpen,
+    links: MARKETING.map(([href, label, Icon]) => ({ href: `${href}${a}`, label, icon: <Icon className="size-4" />, active: path === href })),
+  });
   const links: NavLink[] = [
     { href: "/dashboard/plans", label: "Plans", icon: <ClipboardList className="size-4" />, active: path.startsWith("/dashboard/plans") },
     { href: "/dashboard/tickets", label: "Tickets", icon: <Ticket className="size-4" />, active: path.startsWith("/dashboard/tickets") },
@@ -47,33 +109,18 @@ export function DashNav({ apps }: { apps: NavApp[] }) {
     { href: "/dashboard/connections", label: "Connections", icon: <Plug className="size-4" />, active: path === "/dashboard/connections" },
     { href: "/dashboard/development", label: "Development", icon: <Hammer className="size-4" />, active: path.startsWith("/dashboard/development") },
     { href: "/dashboard/newsletter", label: "Newsletter", icon: <Mail className="size-4" />, active: path === "/dashboard/newsletter" },
-    { href: "/dashboard/promotions", label: "Promotions", icon: <Megaphone className="size-4" />, active: path === "/dashboard/promotions" },
     { href: "/dashboard/careers", label: "Careers", icon: <Briefcase className="size-4" />, active: path === "/dashboard/careers" },
   ];
   return (
     <nav aria-label="Dashboard">
       <div className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
         <Item link={overview} />
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${id}-side ${id}-row`}
-          onClick={() => setOpen(!open)}
-          className={`${item} shrink-0 cursor-pointer whitespace-nowrap`}
-          style={tone(!open && products.some((p) => p.active))}
-        >
-          <LayoutDashboard className="size-4" aria-hidden />
-          Dashboards
-          <ChevronDown className={`size-4 lg:ml-auto ${open ? "rotate-180" : ""}`} aria-hidden />
-        </button>
-        <div id={`${id}-side`} role="group" aria-label="Dashboards" className={open ? "hidden flex-col gap-1 pl-4 lg:flex" : "hidden"}>
-          {products.map((l) => <Item key={l.href} link={l} />)}
-        </div>
+        {products.head}
+        {marketing.head}
         {links.map((l) => <Item key={l.href} link={l} />)}
       </div>
-      <div id={`${id}-row`} role="group" aria-label="Dashboards" className={open ? "mt-1 flex gap-1.5 overflow-x-auto pb-1 lg:hidden" : "hidden"}>
-        {products.map((l) => <Item key={l.href} link={l} />)}
-      </div>
+      {products.row}
+      {marketing.row}
     </nav>
   );
 }

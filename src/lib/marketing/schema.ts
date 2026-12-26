@@ -1,0 +1,123 @@
+import { z } from "zod";
+
+/** Marketing per app on YouTube and Instagram: shapes shared by the store, the API and the pages. */
+export const APPS = [
+  { id: "wonderhome", name: "WonderHome", color: "#199e70" },
+  { id: "wonderworks", name: "WonderWorks", color: "#9085e9" },
+  { id: "wondercreator", name: "Wonder Creator", color: "#d55181" },
+  { id: "wonderark", name: "WonderArk", color: "#3987e5" },
+  { id: "wonderid", name: "WonderID", color: "#d95926" },
+  { id: "waysofwise", name: "The Ways Of Wise", color: "#8c8b84" },
+  { id: "wonderapps", name: "WonderApps", color: "#c3c2b7" },
+] as const;
+export type AppId = (typeof APPS)[number]["id"];
+export const PLATFORMS = { youtube: "YouTube", instagram: "Instagram" } as const;
+export type Platform = keyof typeof PLATFORMS;
+export const isApp = (v: unknown): v is AppId => APPS.some((a) => a.id === v);
+
+const appId = z.enum(APPS.map((a) => a.id) as [AppId, ...AppId[]]);
+const platform = z.enum(["youtube", "instagram"]);
+const text = (max: number) => z.string().trim().max(max);
+const https = z.url({ protocol: /^https$/, error: "Use a full address that starts with https://" }).max(500);
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time such as 18:30.");
+const ymd = z.iso.date("Pick a date.");
+
+/** The rules every marketing post and comment follows, for every app. The defaults are the careful ones. */
+export const controls = z.object({
+  /** One switch that holds everything. */
+  paused: z.boolean(),
+  /** Nothing goes out before a person presses Approve on its exact wording. */
+  approval: z.boolean(),
+  from: clock,
+  to: clock,
+  /** 0 is Sunday. */
+  days: z.array(z.number().int().min(0).max(6)).min(1, "Choose at least one day."),
+  /** Read the channels' numbers automatically. */
+  collect: z.boolean(),
+}).refine((c) => c.from < c.to, { error: "The end time must be later than the start time.", path: ["to"] });
+export type Controls = z.infer<typeof controls>;
+export const defaultControls: Controls = { paused: false, approval: true, from: "09:00", to: "21:00", days: [0, 1, 2, 3, 4, 5, 6], collect: true };
+
+export const MODES = { on: "On", paused: "Paused", off: "Off" } as const;
+export const account = z.object({
+  mode: z.enum(["on", "paused", "off"]),
+  /** "" until the channel exists. */
+  url: https.or(z.literal("")),
+  handle: text(100),
+  /** YouTube's own id for the channel: it stays the same when the handle changes. */
+  channelId: z.string().regex(/^UC[\w-]{22}$/).or(z.literal("")),
+  perDay: z.number().int().min(1).max(20),
+  perWeek: z.number().int().min(1).max(100),
+  /** Followers to reach; 0 is no goal. */
+  goal: z.number().int().min(0).max(100_000_000),
+  note: text(1000),
+});
+export type Account = z.infer<typeof account>;
+/** WonderID starts paused: its marketing waits for the founder's word. */
+export const defaultAccount = (app: AppId): Account => ({ mode: app === "wonderid" ? "paused" : "off", url: "", handle: "", channelId: "", perDay: 2, perWeek: 6, goal: 0, note: "" });
+
+export const KINDS = { video: "Marketing video", short: "Short or reel", post: "Post", story: "Story", comment: "Comment", lesson: "Course video", channel: "Channel change", other: "Other" } as const;
+export type Kind = keyof typeof KINDS;
+/** These don't go out to an audience as marketing, so hours and limits don't apply. */
+export const UNLIMITED = new Set<Kind>(["lesson", "channel"]);
+export const STATUSES = { idea: "Idea", planned: "Planned", approved: "Approved", done: "Done", skipped: "Skipped" } as const;
+export type Status = keyof typeof STATUSES;
+
+export const activity = z.object({
+  app: appId,
+  platform,
+  kind: z.enum(Object.keys(KINDS) as [Kind, ...Kind[]]),
+  title: text(200).min(1, "Give it a name."),
+  /** The exact words, or what will be shown. */
+  text: text(8000),
+  /** Where it goes: the video being answered, the page. */
+  where: https.or(z.literal("")),
+  day: ymd.or(z.literal("")),
+  time: clock.or(z.literal("")),
+  status: z.enum(Object.keys(STATUSES) as [Status, ...Status[]]),
+  /** The published item. */
+  link: https.or(z.literal("")),
+  result: text(2000),
+}).refine((a) => a.day || a.status === "idea" || a.status === "skipped", { error: "Pick a date. Only an idea can go without one.", path: ["day"] });
+export type Activity = z.infer<typeof activity>;
+
+/** The overall plan, in Markdown. */
+export const plan = z.object({ text: text(30_000).min(1, "The plan is empty.") });
+
+const version = z.number().int().min(0);
+const id = z.string().regex(/^[a-z0-9-]{1,40}$/);
+export const change = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("controls"), controls, version }),
+  z.object({ action: z.literal("pause"), paused: z.boolean(), version }),
+  z.object({ action: z.literal("account"), app: appId, platform, account: account.omit({ handle: true, channelId: true, url: true }).extend({ link: text(300) }), version }),
+  z.object({ action: z.literal("activity"), id: id.nullable(), activity, version }),
+  z.object({ action: z.literal("approve"), id, version }),
+  z.object({ action: z.literal("key"), app: appId, platform, key: z.string().trim().min(10, "That key is too short.").max(1000).regex(/^[\w.|~-]+$/, "That doesn't look like a key.") }),
+  z.object({ action: z.literal("plan"), plan, version }),
+  z.object({ action: z.literal("shift"), app: appId, platform, days: z.number().int().min(-60).max(60).refine((d) => d !== 0, "Choose how many days.") }),
+  z.object({ action: z.literal("collect") }),
+]);
+export type Change = z.infer<typeof change>;
+
+/** Changing any of these after a yes needs a new yes. */
+const APPROVED_PARTS = ["app", "platform", "kind", "title", "text", "where"] as const;
+/** The status to store. Only the Approve button gives a yes, and only for the wording it was pressed on. */
+export function settledStatus(next: Activity, before: Activity | null): Status {
+  if (next.status !== "approved") return next.status;
+  return before?.status === "approved" && APPROVED_PARTS.every((k) => before[k] === next[k]) ? "approved" : "planned";
+}
+
+export type Channel = { platform: Platform; handle: string; url: string; channelId: string };
+/** Reads a pasted link or name. A YouTube handle still needs its channel id looked up. Null when it isn't one. */
+export function parseChannel(p: Platform, raw: string): Channel | null {
+  const s = raw.trim();
+  if (p === "instagram") {
+    const m = /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([a-z0-9._]{1,30})\/?(?:\?.*)?$/i.exec(s) ?? /^@?([a-z0-9._]{1,30})$/i.exec(s);
+    const h = m?.[1].toLowerCase();
+    return h ? { platform: p, handle: h, url: `https://www.instagram.com/${h}/`, channelId: "" } : null;
+  }
+  const byId = /^(?:(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/channel\/)?(UC[\w-]{22})(?:[/?].*)?$/.exec(s);
+  if (byId) return { platform: p, handle: "", url: `https://www.youtube.com/channel/${byId[1]}`, channelId: byId[1] };
+  const byHandle = /^(?:(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/)?@([\w.-]{3,30})(?:[/?].*)?$/.exec(s);
+  return byHandle ? { platform: p, handle: `@${byHandle[1]}`, url: `https://www.youtube.com/@${byHandle[1]}`, channelId: "" } : null;
+}

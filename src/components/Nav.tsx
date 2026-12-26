@@ -41,7 +41,12 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
             <Wordmark className="text-[16px]" />
           </Link>
           </div>
-          <ul className="hidden items-center gap-7 xl:flex">
+          <ul className="hidden items-center gap-6 whitespace-nowrap xl:flex">
+            <li>
+              <Link href="/#tools" className="text-[13px] text-fg-muted transition-colors hover:text-fg">
+                Free tools
+              </Link>
+            </li>
             {startups.map((s) => (
               <li key={s.slug}>
                 <Link href={`/startups/${s.slug}`} className="text-[13px] text-fg-muted transition-colors hover:text-fg">
@@ -50,13 +55,8 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
               </li>
             ))}
             <li>
-              <Link href="/appstracker" className="text-[13px] text-fg-muted transition-colors hover:text-fg">
-                Tracker
-              </Link>
-            </li>
-            <li>
-              <Link href="/decks" className="text-[13px] text-fg-muted transition-colors hover:text-fg">
-                Decks
+              <Link href="/portfolio" className="text-[13px] text-fg-muted transition-colors hover:text-fg">
+                Investors
               </Link>
             </li>
             <li>
@@ -66,7 +66,7 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
             </li>
             <li>
               <Link href={site.contactPath} className="rounded-full bg-fg px-3.5 py-1.5 text-[13px] font-medium text-bg transition-opacity hover:opacity-85">
-                Talk to the founder
+                Contact
               </Link>
             </li>
           </ul>

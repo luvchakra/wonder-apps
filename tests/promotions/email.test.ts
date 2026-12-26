@@ -45,3 +45,9 @@ test("a pasted list: one per line, repeats dropped, unreadable lines named", () 
   assert.deepEqual(r.people, [{ to: "a@b.example", org: "College, Pune" }, { to: "c@d.example", org: "" }, { to: "e@f.example", org: "Charity" }]);
   assert.deepEqual(r.bad, ["not an address"]);
 });
+
+test("links to our own sites say which email they came from; others are left alone", () => {
+  const m = render(sampleWording({ link: "https://works.wonderapps.biz/learn?a=1" }), sampleBrand(), "", "", "one");
+  assert.ok(m.text.includes("https://works.wonderapps.biz/learn?a=1&utm_source=email&utm_medium=email&utm_campaign=one"));
+  assert.ok(render(sampleWording({ link: "https://notwonderapps.biz/" }), sampleBrand(), "", "", "one").text.includes("Have a look: https://notwonderapps.biz/\n"));
+});

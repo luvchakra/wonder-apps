@@ -1,0 +1,682 @@
+/* The free tools, the home page's file counter and the ads for our own apps.
+   Tools are yellow (--tool) and ads take their app's colour, so the two never look alike. */
+:root {
+  --tool: #ffd33d;
+  --tool-deep: #f7c313;
+  --tool-ink: #16181d;
+  --field: #85858c;
+  --bad: #b3261e;
+}
+.theme-dark {
+  --bad: #ff8a80;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bad: #ff8a80;
+  }
+}
+
+.tool [hidden] {
+  display: none !important;
+}
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 15rem;
+  padding: 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  background: var(--tool);
+  color: var(--tool-ink);
+  border-radius: var(--radius-lg);
+}
+.drop.over {
+  background: var(--tool-deep);
+  outline: 4px solid var(--tool-ink);
+  outline-offset: -10px;
+}
+.drop:has(~ [data-work]:not([hidden])),
+.drop:has(~ .files > li),
+.drop:has(~ .split > .stage:not([hidden])) {
+  min-height: 0;
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 0.9rem;
+}
+.drop input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.drop:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.drop-button,
+.tool .go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.6rem 1.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drop-button {
+  background: var(--tool-ink);
+  color: #fff;
+}
+.tool .go {
+  background: var(--fg);
+  color: var(--bg);
+}
+.drop:hover .drop-button {
+  background: #363b46;
+}
+.tool .go:hover {
+  opacity: 0.85;
+}
+.tool .go:disabled {
+  background: var(--track);
+  color: var(--fg-muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.tool .status {
+  min-height: 1.6rem;
+  margin-block: 1rem;
+  font-weight: 550;
+}
+.tool .status[data-kind="error"],
+.tool .bad {
+  color: var(--bad) !important;
+}
+
+.tool label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.tool .drop {
+  font-weight: 500;
+  font-size: 1rem;
+}
+.tool select,
+.tool input[type="number"],
+.tool input[type="text"] {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.3rem;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--field);
+  border-radius: 0.7rem;
+  background: var(--card);
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.tool .options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.tool .options label {
+  flex: 0 1 12rem;
+}
+.tool .options .go {
+  margin-left: auto;
+}
+.tool .options.first {
+  margin: 0 0 1rem;
+}
+.tool .unit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+.tool .files {
+  margin-top: 1rem;
+}
+.tool .files li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.tool .files img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+  background: var(--bg-soft);
+  border-radius: 0.4rem;
+  flex: none;
+}
+.tool .file {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0.25rem;
+}
+.tool .file b {
+  display: block;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool .file small {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+.tool .icon,
+.tool .save {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--card);
+  cursor: pointer;
+}
+.tool .save {
+  padding: 0 1rem;
+  font-weight: 600;
+  border-color: var(--fg);
+}
+.tool .icon:hover,
+.tool .save:hover {
+  background: var(--bg-soft);
+}
+.tool .icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tool .choices {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+.tool .choices legend {
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.tool .choices label,
+.tool .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: 500;
+}
+.tool input[type="radio"],
+.tool input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+}
+.tool .loaded {
+  margin-top: 1.25rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tool .split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 2.5rem;
+  margin-top: 1.25rem;
+}
+.tool .stage {
+  flex: 1 1 18rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+.tool .stage canvas {
+  max-width: 100%;
+  max-height: 26rem;
+  border: 2px solid var(--fg);
+  cursor: grab;
+  touch-action: none;
+}
+.tool .stage canvas:active {
+  cursor: grabbing;
+}
+.tool .zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 22rem;
+}
+.tool .zoom input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  accent-color: var(--accent);
+}
+.tool .fields {
+  flex: 1 1 18rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  align-content: start;
+}
+.tool .wide {
+  grid-column: 1 / -1;
+}
+
+.tool .signing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  margin-top: 1rem;
+}
+.tool .maker {
+  flex: 1 1 17rem;
+}
+.tool .maker .go,
+.tool .viewer > .go {
+  width: 100%;
+  margin-top: 1rem;
+}
+.tool .choices.tabs {
+  margin: 0 0 0.75rem;
+}
+/* Ink is dark blue and pages are white, whatever the theme. */
+.tool .pad {
+  display: block;
+  width: 100%;
+  background: #f5f5f7;
+  border: 1.5px solid var(--field);
+  border-radius: 0.7rem;
+  cursor: crosshair;
+  touch-action: none;
+}
+.tool .link {
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.tool .maker input.typed {
+  font:
+    600 2rem Caveat,
+    cursive;
+}
+.tool .maker input[type="file"] {
+  display: block;
+  margin-top: 0.5rem;
+  max-width: 100%;
+}
+.tool .viewer {
+  flex: 2 1 22rem;
+  min-width: 0;
+}
+.tool .pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.tool .sheet {
+  position: relative;
+  border: 1px solid var(--field);
+  background: #fff;
+}
+.tool .sheet canvas {
+  display: block;
+  width: 100%;
+}
+.tool .placed {
+  position: absolute;
+  outline: 2px dashed #2f5bff;
+  outline-offset: 3px;
+  border-radius: 0;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.tool .placed:focus-visible {
+  outline: 3px solid #2f5bff;
+}
+.tool .placed img {
+  width: 100%;
+  max-width: none;
+  pointer-events: none;
+}
+.tool .grip {
+  position: absolute;
+  right: -32px;
+  bottom: -14px;
+  width: 28px;
+  height: 28px;
+  border: 8px solid #fff;
+  border-radius: 50%;
+  background: #2f5bff;
+  box-shadow: 0 0 0 1px #2f5bff;
+  cursor: nwse-resize;
+}
+.tool .placed button {
+  position: absolute;
+  top: -18px;
+  right: -33px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #16181d;
+  color: #fff;
+  cursor: pointer;
+}
+
+/* The home page's counter */
+.counter {
+  margin-top: 2rem;
+}
+.counter .drop {
+  min-height: 9rem;
+}
+.counter-choices {
+  padding: 1.25rem;
+  background: var(--tool);
+  color: var(--tool-ink);
+  border-radius: var(--radius-lg);
+}
+.counter-file b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.1rem;
+}
+.counter ul {
+  margin-block: 1rem 0.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.counter li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border-radius: 0.9rem;
+  background: var(--tool-ink);
+  color: #fff;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+}
+.counter li button:hover {
+  background: #363b46;
+}
+.counter li small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+/* The home page's tools and apps */
+.tool-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 44rem;
+  min-height: 3.5rem;
+  padding-inline: 1.1rem;
+  border: 2px solid var(--fg);
+  border-radius: 1rem;
+  background: var(--card);
+}
+.tool-search:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.tool-search input {
+  flex: 1;
+  min-width: 0;
+  height: 3.25rem;
+  outline: none;
+  background: none;
+  font-size: 1.125rem;
+}
+.tool-search input::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+/* Drawings: the same three colours in both themes, since each sits on its own white tile. */
+.tool-art {
+  flex: none;
+  width: 5.25rem;
+  height: 3.5rem;
+  padding: 0.3rem;
+  border-radius: 0.8rem;
+  background: #f1f1f4;
+  fill: none;
+  stroke: #16181d;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.art-paper {
+  fill: #fff;
+}
+.art-on {
+  fill: #ffd33d;
+}
+.art-shade {
+  fill: #b9b9c1;
+}
+.art-ink {
+  fill: #16181d;
+  stroke: none;
+}
+.art-text {
+  fill: #16181d;
+  stroke: none;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ad-strip a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.8rem;
+  color: #fff;
+  background: color-mix(in oklab, var(--ad) 72%, #000);
+  font-weight: 550;
+  line-height: 1.35;
+}
+.ad-strip a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ad-strip small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.counter + .ad-strip {
+  margin-top: 1rem;
+}
+.app-cards {
+  display: grid;
+  gap: 0.625rem;
+}
+.app-cards a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 100%;
+  padding: 0.9rem 1.1rem;
+  border-radius: 1rem;
+  background: var(--card);
+}
+.app-cards b {
+  display: block;
+  font-weight: 600;
+  color: var(--ad);
+}
+.app-cards small {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 0.95rem;
+}
+.app-cards a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (min-width: 640px) {
+  .app-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 1024px) {
+  .app-cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+}
+
+/* Links to tools */
+.tool-links li {
+  border-top: 1px solid var(--line);
+}
+.tool-links a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  transition:
+    background-color 0.2s,
+    padding 0.2s;
+}
+.tool-links a > span {
+  flex: 1;
+  min-width: 0;
+}
+.tool-links b {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.tool-links small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--fg-muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.tool-links a:hover,
+.tool-links a:focus-visible {
+  background: var(--tool);
+  color: var(--tool-ink);
+  padding-inline: 0.75rem;
+}
+.tool-links a:hover small,
+.tool-links a:focus-visible small {
+  color: inherit;
+}
+
+@media (max-width: 639px) {
+  .tool-links a {
+    gap: 0.85rem;
+  }
+  .tool-links a > svg:last-child {
+    display: none;
+  }
+  .tool-links b {
+    font-size: 1.0625rem;
+  }
+}
+@media (min-width: 768px) {
+  .tool-links-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3rem;
+  }
+}
+
+/* Ads for our own apps */
+.app-ad {
+  position: relative;
+  display: grid;
+  gap: 2rem;
+  align-content: space-between;
+  overflow: hidden;
+  padding: clamp(1.5rem, 3.5vw, 2.75rem) clamp(1.5rem, 3.5vw, 2.75rem) 0;
+  border-radius: var(--radius-lg);
+  color: #fff;
+  background: color-mix(in oklab, var(--ad) 72%, #000);
+}
+.app-ad-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #16181d;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+.app-ad-cta:hover {
+  opacity: 0.88;
+}
+.app-ad :focus-visible {
+  outline-color: #fff;
+}
+.app-ad .app-ad-shot {
+  width: 100%;
+  padding-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+.app-ad .app-ad-shot::after {
+  display: none;
+}
+.app-ad .app-ad-shot .screen {
+  aspect-ratio: 16 / 7;
+  border-radius: 8px 8px 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-links a,
+  .app-ad-cta {
+    transition: none;
+  }
+}
+@media (min-width: 1024px) {
+  .app-ad-wide {
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    padding-bottom: 0;
+  }
+  .app-ad-wide .app-ad-words {
+    padding-bottom: clamp(1.5rem, 3.5vw, 2.75rem);
+  }
+  .app-ad-wide .app-ad-shot {
+    align-self: end;
+  }
+  .app-ad-wide .app-ad-shot .screen {
+    aspect-ratio: 16 / 10;
+  }
+}

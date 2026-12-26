@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { Hand } from "lucide-react";
-import { Card, Empty } from "@/components/dashboard/parts";
 import { KeepFresh } from "@/components/dashboard/releases/client";
 import { ChangeLink, Flow } from "@/components/dashboard/releases/Flow";
-import { ChangeTable, RollbackPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
+import { ComingNext, Fold, GroupList, RollbackKey, RollbackPanel, TestMark, TestSettingsPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
@@ -12,8 +12,9 @@ import { readPlansOnce } from "@/lib/plans/store";
 import { sortTickets, ticketNumber } from "@/lib/plans/tickets";
 import { alertWords } from "@/lib/releases/alert-email";
 import { keyStates } from "@/lib/releases/hosting";
-import { APPS, appView, broke, changePath, isMoving, isStale, needAnswer, problems, STAGE, STATES, versionName, type AppId, type ChangeRow } from "@/lib/releases/model";
-import { readReleasesOnce } from "@/lib/releases/store";
+import { nameOf, groups, APPS, appView, beforeSwitches, besideOpen, broke, changePath, isMoving, isStale, settingsOf, STATES, versionName, type AppId, type ChangeRow, type Settings } from "@/lib/releases/model";
+import { watchAll } from "@/lib/releases/service";
+import { readReleasesOnce, readSettings } from "@/lib/releases/store";
 import { zonedDate } from "@/lib/dashboard/window";
 
 export const dynamic = "force-dynamic";
@@ -21,17 +22,8 @@ export const dynamic = "force-dynamic";
 const ink2 = { color: "var(--d-ink-2)" };
 const ink3 = { color: "var(--d-ink-3)" };
 
-function Count({ n, label }: { n: number; label: string }) {
-  return (
-    <div className="dash-card px-4 py-3">
-      <p className="text-2xl font-semibold tabular-nums" style={{ color: "#fff" }}>{n}</p>
-      <p className="text-xs" style={ink3}>{label}</p>
-    </div>
-  );
-}
-
 /** A change on its way: where it is, what is wrong, and what is asked. */
-function Active({ c, timeZone, now }: { c: ChangeRow; timeZone: string; now: Date }) {
+function Active({ c, settings, timeZone, now }: { c: ChangeRow; settings: Settings; timeZone: string; now: Date }) {
   const at = broke(c);
   const failed = at ? c.stages[at] : undefined;
   const failures = (failed?.suites ?? []).flatMap((s) => s.problems);
@@ -39,121 +31,95 @@ function Active({ c, timeZone, now }: { c: ChangeRow; timeZone: string; now: Dat
   return (
     <article aria-label={c.title} className="border-t pt-5 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-        <h3 className="min-w-0"><ChangeLink id={c.id}> {c.title}</ChangeLink></h3>
+        <h3 className="min-w-0"><ChangeLink c={c}> {c.title}</ChangeLink></h3>
         <p style={ink2}>{STATES[c.state]} · <Tickets ids={c.tickets} /></p>
       </div>
-      <Flow change={c} timeZone={timeZone} />
+      {asks ? null : <Flow change={c} settings={settings} timeZone={timeZone} />}
       {isStale(c, now) ? <p className="mt-4 text-sm" style={ink2}>Nothing has been heard about this change since {zoned(c.updatedAt, timeZone)}.</p> : null}
       {asks ? (
-        <div className="mt-5 rounded-2xl px-4 py-3.5 text-sm" style={{ background: "var(--d-card-2)", color: "var(--d-ink-2)" }}>
+        <div className="rounded-2xl px-4 py-3.5 text-sm" style={{ background: "var(--d-card-2)", color: "var(--d-ink-2)" }}>
           <p>{alertWords(c).what}</p>
           {failed?.note ? <p className="mt-1.5">{failed.note}</p> : null}
           {failures.length ? <ul className="mt-1.5 list-disc pl-5">{failures.slice(0, 4).map((p, i) => <li key={i}>{p.title}</li>)}</ul> : null}
           {c.state === "held" ? <ul className="mt-1.5 list-disc pl-5">{c.reasons.map((r) => <li key={r.key}>{r.text}</li>)}</ul> : null}
-          <Link href={changePath(c.id)} className="mt-2.5 inline-block font-medium underline underline-offset-2" style={{ color: "#fff" }}>{c.state === "held" ? "Read what to test, then answer" : "Open the full details"}</Link>
+          <Link href={changePath(c)} className="mt-2.5 inline-block font-medium underline underline-offset-2" style={{ color: "#fff" }}>{c.state === "held" ? "See what to test, and answer" : "Open the details"}</Link>
         </div>
       ) : null}
-      {c.state === "proposed" && c.stages.checks?.status === "failed" ? <p className="mt-4 text-sm" style={ink2}>A check failed before the change was accepted. Claude fixes it; nothing is needed from you.</p> : null}
+      {asks ? <div className="mt-4"><Fold title="Stages" value={STATES[c.state]}><Flow change={c} settings={settings} timeZone={timeZone} /></Fold></div> : null}
     </article>
   );
 }
 
 export default async function CicdPage() {
   await requireSession();
+  // Opening this page also carries on anything that waits for a signal that never came.
+  after(() => watchAll().catch(() => undefined));
   const timeZone = dashboardConfig.timeZone();
   const now = new Date();
   const today = zonedDate(now, timeZone);
-  const [read, { plans }, keys] = await Promise.all([readReleasesOnce(), readPlansOnce(), keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>)]);
+  const [read, { plans }, keys, settings] = await Promise.all([readReleasesOnce(), readPlansOnce(), keyStates().catch(() => ({}) as Awaited<ReturnType<typeof keyStates>>), readSettings().catch(() => null)]);
   const all = read.changes;
-  const waiting = needAnswer(all);
-  const month = today.slice(0, 7);
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <KeepFresh on={all.some(isMoving) || all.some((c) => c.state === "proposed" && c.stages.checks?.status === "running")} />
+      <KeepFresh on={all.some((c) => isMoving(c) || besideOpen(c)) || all.some((c) => c.state === "proposed" && c.stages.checks?.status === "running")} />
       <header className="dash-rise">
         <p className="dash-eyebrow">Releases</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">CI/CD.</h1>
-        <p className="mt-2 max-w-2xl text-[15px]" style={ink2}>Every change on its way to each app&apos;s live site: the stage it is at, what stopped it, and what needs you.</p>
       </header>
       <WhenRead read={read}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Count n={waiting.length} label="Need your answer" />
-          <Count n={problems(all).length} label="Stopped by a problem" />
-          <Count n={all.filter((c) => isMoving(c) || c.state === "proposed").length} label="On their way" />
-          <Count n={all.filter((c) => c.liveAt && zonedDate(new Date(c.liveAt), timeZone).startsWith(month)).length} label="Went live this month" />
-        </div>
-
-        {waiting.length ? (
-          <Card title="Needs you">
-            <ul className="grid grid-cols-1 gap-3">
-              {waiting.map((c) => (
-                <li key={c.id} className="flex items-start gap-3 text-sm" style={ink2}>
-                  <Hand className="mt-0.5 size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden />
-                  <span className="min-w-0"><ChangeLink id={c.id}> {c.title}</ChangeLink><span className="block">{APPS[c.app]} · <Tickets ids={c.tickets} /></span></span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ) : null}
-
-        {(Object.keys(APPS) as AppId[]).map((app) => {
-          const v = appView(all, app);
-          const plan = plans.businesses.find((b) => b.id === app)?.golive;
-          const dates = [["Safe for real users", plan?.safe], ["Starts charging", plan?.charge]].filter((d): d is [string, string] => !!d[1] && d[1] >= today);
-          const working = sortTickets(plans.issues.filter((t) => t.app === app && t.status === "doing" && !t.parked && !v.active.some((c) => c.tickets.includes(t.id))));
-          return (
-            <Card key={app} title={APPS[app]} hint={v.live ? `Live now: ${versionName(v.live)} (CHG-${v.live.id}), since ${zoned(v.live.liveAt ?? v.live.updatedAt, timeZone)}` : undefined}>
-              <div className="grid grid-cols-1 gap-6">
-                {!v.connected ? (
-                  <div>
-                    <p className="mb-5 text-sm" style={ink2}>Not on the pipeline yet. Once it joins, its changes will go through these stages.</p>
-                    <Flow timeZone={timeZone} />
-                  </div>
-                ) : v.active.length ? (
-                  v.active.map((c) => <Active key={c.id} c={c} timeZone={timeZone} now={now} />)
-                ) : v.live ? (
-                  <div>
-                    <p className="mb-4 text-sm" style={ink2}>Nothing on its way. The last change to go live: <ChangeLink id={v.live.id}> {v.live.title}</ChangeLink></p>
-                    <Flow change={v.live} timeZone={timeZone} />
-                  </div>
-                ) : <Empty>Nothing on its way.</Empty>}
-
-                {v.connected ? (
-                  <section className="border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
-                    <h3 className="mb-2.5 text-sm font-semibold" style={{ color: "#fff" }}>Rollback</h3>
-                    <RollbackPanel app={app} changes={all} last4={keys[app]?.last4} timeZone={timeZone} />
-                  </section>
-                ) : null}
-
-                <section className="border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
-                  <h3 className="mb-2 text-sm font-semibold" style={{ color: "#fff" }}>Planned next</h3>
+        <section aria-label="Apps" className="dash-card px-5 sm:px-6">
+          {(Object.keys(APPS) as AppId[]).map((app) => {
+            const v = appView(all, app);
+            const mode = settingsOf(settings ?? [], app);
+            const moving = v.active.filter((c) => c.state !== "proposed");
+            const coming = v.active.filter((c) => c.state === "proposed");
+            const asks = moving.some((c) => c.state === "held");
+            const earlier = groups(all.filter((c) => c.app === app)).slice(0, 5);
+            const plan = plans.businesses.find((b) => b.id === app)?.golive;
+            const dates = [["Safe for real users", plan?.safe], ["Starts charging", plan?.charge]].filter((d): d is [string, string] => !!d[1] && d[1] >= today);
+            const working = sortTickets(plans.issues.filter((t) => t.app === app && t.status === "doing" && !t.parked && !v.active.some((c) => c.tickets.includes(t.id))));
+            const current = beforeSwitches(all, app) ? undefined : mode;
+            const state = [v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", ...moving.map((c) => `${nameOf(c)}: ${STATES[c.state].toLowerCase()}`)].join(" · ");
+            return (
+              <details key={app} id={app} open={asks} className="fold scroll-mt-20 border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+                <summary className="text-sm">
+                  {asks ? <Hand className="size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden /> : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold" style={{ color: "#fff" }}>{APPS[app]}</span>
+                    <span className="block text-xs" style={ink2}>{state}</span>
+                  </span>
+                  {settings ? <TestMark settings={current} /> : null}
+                </summary>
+                <div className="grid grid-cols-1 pb-4 pt-1">
+                  {moving.length ? <div className="grid grid-cols-1 gap-6 pb-5">{moving.map((c) => <Active key={c.id} c={c} settings={mode} timeZone={timeZone} now={now} />)}</div> : null}
+                  {v.connected ? <div className="pb-4 empty:hidden"><RollbackPanel app={app} changes={all} last4={keys[app]?.last4} timeZone={timeZone} /></div> : null}
+                  {!moving.length ? (
+                    <Fold title="Stages" value={v.live ? `Last release, ${zoned(v.live.liveAt ?? v.live.updatedAt, timeZone)}` : "What each change goes through"}>
+                      {v.live ? <p className="mb-4 text-sm" style={ink2}><ChangeLink c={v.live}> {v.live.title}</ChangeLink></p> : null}
+                      <Flow change={v.live} settings={mode} timeZone={timeZone} />
+                    </Fold>
+                  ) : null}
+                  <Fold title="Tests" value={settings ? undefined : "Couldn't be read"}><TestSettingsPanel app={app} changes={all} settings={settings} timeZone={timeZone} /></Fold>
+                  {coming.length ? <Fold title="Coming next" value={coming.length}><ComingNext changes={coming} /></Fold> : null}
                   {dates.length || working.length ? (
-                    <ul className="grid grid-cols-1 gap-1.5 text-sm" style={ink2}>
-                      {dates.map(([label, d]) => <li key={label}><span className="tabular-nums" style={{ color: "#fff" }}>{day(d)}</span> {label}</li>)}
-                      {working.slice(0, 5).map((t) => (
-                        <li key={t.id}><Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="tabular-nums underline underline-offset-2" style={{ color: "#fff" }}>{ticketNumber(t.id)}</Link> {t.title}</li>
-                      ))}
-                      {working.length > 5 ? <li style={ink3}>and {working.length - 5} more in progress</li> : null}
-                    </ul>
-                  ) : <p className="text-sm" style={ink3}>No date set and no ticket in progress.</p>}
-                </section>
-
-                {v.recent.length ? (
-                  <details className="border-t pt-4 text-sm" style={{ borderColor: "var(--d-line)" }}>
-                    <summary className="cursor-pointer font-semibold" style={{ color: "#fff" }}>Earlier changes</summary>
-                    <div className="mt-2"><ChangeTable changes={v.recent} timeZone={timeZone} /></div>
-                  </details>
-                ) : null}
-              </div>
-            </Card>
-          );
-        })}
-        <Card title="What each stage does">
-          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-            {Object.values(STAGE).map((s) => <div key={s.label}><dt className="font-medium" style={{ color: "#fff" }}>{s.label}</dt><dd style={ink2}>{s.what}</dd></div>)}
-          </dl>
-        </Card>
+                    <Fold title="Planned" value={dates.length ? `${dates[0][0]} ${day(dates[0][1])}` : `${working.length} in progress`}>
+                      <ul className="grid grid-cols-1 gap-1.5 text-sm" style={ink2}>
+                        {dates.map(([label, d]) => <li key={label}><span className="tabular-nums" style={{ color: "#fff" }}>{day(d)}</span> {label}</li>)}
+                        {working.slice(0, 5).map((t) => (
+                          <li key={t.id}><Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="tabular-nums underline underline-offset-2" style={{ color: "#fff" }}>{ticketNumber(t.id)}</Link> {t.title}</li>
+                        ))}
+                        {working.length > 5 ? <li style={ink3}>and {working.length - 5} more in progress</li> : null}
+                      </ul>
+                    </Fold>
+                  ) : null}
+                  {earlier.length ? <Fold title="Change requests" value={nameOf(earlier[0].releases[0] ?? earlier[0].carried[0])}><GroupList groups={earlier} timeZone={timeZone} /></Fold> : null}
+                  {v.connected ? <RollbackKey app={app} last4={keys[app]?.last4} /> : null}
+                </div>
+              </details>
+            );
+          })}
+        </section>
       </WhenRead>
     </div>
   );

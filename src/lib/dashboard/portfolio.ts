@@ -84,7 +84,7 @@ export function rollup(snaps: Record<string, AppSnapshot>, w: Window): Rollup {
     mau: sum((k) => k.mau),
     paying: sum((k) => k.paying),
     signups: { days, series },
-    live: Object.values(snaps).filter((s) => s.status === "ok" || s.status === "partial").length,
+    live: apps.map((a) => snaps[a.slug]).filter((s) => s?.status === "ok" || s?.status === "partial").length,
     total: apps.length,
   };
 }

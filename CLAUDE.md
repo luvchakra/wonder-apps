@@ -1,6 +1,6 @@
 # WonderApps
 
-Investor portfolio site for five AI-native startups: WonderHome, WonderWorks (formerly WonderJobs), Wonder Creator,
+Home of free browser tools that advertise five AI-native startups, and their investor portfolio: WonderHome, WonderWorks (formerly WonderJobs), Wonder Creator,
 WonderArk, WonderID (formerly WonderAgent). Next.js 16, React 19, TypeScript, Tailwind 4,
 Framer Motion, zod, nodemailer (GoDaddy SMTP), Supabase over REST. Pages pre-render from
 Supabase every five minutes. System font stack on purpose.
@@ -20,15 +20,16 @@ Scripts: `package.json`. Gate `npm run check`; E2E `npm run e2e -- [specs]`; dec
 ## Layout
 
 Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, read by `src/lib/content/` (`schema.ts` validates). Snapshots: `src/lib/progress/`. Shared code: `src/content/`. Tracker: `src/lib/tracker-parsers.ts`. Mail: `src/lib/mailer.ts`.
+- Free tools (`/tools/<slug>`): pages in `src/content/tools.ts`, controls in `src/components/tools/`, work in `src/lib/tools/`. Ads for our own apps: `src/content/ads.ts`. Guide: `docs/tools.md`.
 - Never hand-edit `docs/progress.md` (generated). Schema: `supabase/migrations/`. `supabase/seed/content.json` is a backup; the database is the source of truth.
 
 ## Decks, figures and copy
 
 - A deck is an embedded `DeckViewer` plus a committed PDF in `public/decks/` (`DeckSlides.tsx`, 1920x1080). After changing a deck's inputs (`startup` or `deck_copy` documents, live traction, slide components), run `npm run build && npm run decks && npm run build` and commit the PDFs. Next serves only `public/` files that existed at build.
 - Each `market.figures` entry needs a publisher URL you opened and a quote you matched on the page. Label forecasts with base year and CAGR window. Where publishers disagree, cite one with its definition; never blend or average. Keep dated figures dated.
-- Startups stand alone: no copy implying a shared platform, chassis, customers or team. The per-product legal security paragraph is deliberate; only the tracker and footer show them together.
+- Startups stand alone: no copy implying a shared platform, chassis, customers or team. The per-product legal security paragraph is deliberate; only the home page, the archived `/portfolio`, the tracker and footer show them together.
 - No internal tech stack in public pages, decks or legal text: no database, framework, cloud, payment or model-vendor names, no test-framework or route/migration counts. Third-party product features (WhatsApp, Alexa, Greenhouse, Okta) are fine. The dashboard is exempt.
-- Outbound links only: "Open the live product" (deep-dive hero), figure sources. No public page, page source or API answer names the code host, a repository or a person; tracker text passes through `src/lib/scrub.ts` on the server. Help centres (`<product>/help`) are public; `helpUrl` is data, never rendered.
+- Outbound links only: "Open the live product" (deep-dive hero), our own ads and the home page's app list, figure sources. No public page, page source or API answer names the code host, a repository or a person; tracker text passes through `src/lib/scrub.ts` on the server. Help centres (`<product>/help`) are public; `helpUrl` is data, never rendered.
 - Product `url`/`helpUrl` use custom domains (`home.`, `works.` (WonderWorks), `creator.`, `ark.`, `id.`, all `.wonderapps.biz`). If one isn't cut over, that is infrastructure: don't revert copy; verify with a request first. `jobs.wonderapps.biz` is on this project only to forward old WonderJobs links to `works.` (`next.config.ts`).
 - `site.contactEmail` (`connect@wonderapps.biz`) is the one address for every product; only the business name beside it changes. Every `mailto:` goes through `enquiryMailto()` (`src/lib/mailto.ts`).
 - Free to use until 31 March 2027 (founder's decision, 2026-12-26): no plan prices on public pages or in decks until the founder publishes payment plans. The message stays subtle: one small footer line (`freeUse` in the `site/main` document; removing it there takes it down), never a banner or mid-page notice.
@@ -40,6 +41,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 ## Pages and components
 
+- The home page (`/`) is a search box, then the free tools with a thin advert between groups, then the headline and a small card per app; tool pages carry one ad. The investor home page it replaced is archived whole at `/portfolio` (not indexed). Files opened in a tool never leave the browser: no upload, no outside analytics or ad network. Site use is counted as anonymous daily totals only (`src/lib/usage/`, `docs/dashboard/README.md`, WonderApps itself); anything more needs the privacy page changed first, with the founder's yes. No ad for WonderID while its marketing is on hold. The Ways of the Wise is advertised (`src/content/ways-of-wise.ts`) but isn't in the investor portfolio.
 - Device frames, screenshots, the way back to `/` (`BackToMain`, `ScrollMemory`) and theme details: `docs/ui.md`. Rules: one phone capture per startup; devices never overlap or get hand-cropped; WonderID shows public pages only; the way back returns to `/` at the scroll position left; dark and light bands use `.theme-dark` and `.theme-light`; colours are CSS variables; motion respects `prefers-reduced-motion`.
 - `startups/[slug]` is pre-rendered, so a new product needs a build.
 
@@ -47,7 +49,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, visitor data or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The last live reading of a day wins (every four hours); a backfill never changes an existing day.
@@ -80,8 +82,10 @@ Full guide: `docs/dashboard/README.md`.
 
 Full guide: `docs/releases.md`.
 
-- A merge to `main` is built but held off the live site until `release.yml` has tested it; then it goes live by itself with a change request (`CHG-n`) and version number. Never promote by hand to get round the gate.
-- In a PR: `Fixes HUB-n` closes the ticket once live, `Refs HUB-n` only comments, `Founder check:` plus steps holds it for the founder. Ticket numbers only, never ticket text.
+- A merge to `main` is built, held off the live site by the "Release gate" until `release.yml` lets it through, then goes live by itself with a version number, in the app's change request of that day (`CHG-n`). Never promote by hand to get round the gate.
+- Tests around a release are the founder's switches per app on `/dashboard/cicd`: run automatic tests (off by default), tests can stop a release (off), check the live site (on). Only a failed build and a database change that can lose stored data hold a release; nothing else may wait for the founder (founder's decision, 2026-12-27).
+- Nothing may wait only for a signal from hosting or GitHub: give each wait a second way, a time limit, an alert and a test in which the signal never comes (`docs/releases.md`, Signals that don't come).
+- In a PR: `Fixes HUB-n` closes the ticket once live, `Refs HUB-n` only comments, `Founder check:` plus steps is shown as a note and holds nothing. Ticket numbers only, never ticket text.
 - Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging.
 - `/api/releases` accepts only GitHub's signed token from the repositories in `src/lib/releases/oidc.ts`. Hosting keys are encrypted like Connections; never log or return one.
 
@@ -104,6 +108,13 @@ Full guide: `docs/releases.md`.
 
 - Promotional email for every app goes out from one shared Gmail mailbox, with the sender name, logo and colour saved per app (founder's decision, 2026-12-26). Code: `src/lib/promotions/`, tables `private.promo_*` (migration `0016`). Never commit wording, recipients or the mailbox's address.
 - A recipient's address is never stored or logged, only a keyed hash. Each send is reserved in the database before it leaves; keep that order. Nothing sends without a person pressing Send. Guide: `docs/dashboard/README.md`, Promotions.
+
+## Marketing (/dashboard/marketing): private
+
+- YouTube and Instagram per app: channels, done and planned activities, analysis, controls. Code: `src/lib/marketing/`, tables `private.marketing_*` (migration `0018`). Never commit activities, wording or keys.
+- The portal records and reads; it never posts. `heldBy()` (`rules.ts`) decides what may go out: check it before posting anything for an app. Approval counts only for the exact wording.
+- New members per source: totals from each app's `wonderapps_dashboard.new_members_by_source` view, never a person. Tag every link we place outside an app (`utm_source`, `utm_medium`, `utm_campaign` = the activity's id).
+- Numbers are public counts, never people. Not known is a dash, never zero. Guide: `docs/dashboard/README.md`, Marketing.
 
 ## Careers (/careers): run by WonderJobs
 

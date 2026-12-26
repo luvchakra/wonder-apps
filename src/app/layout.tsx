@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./tools.css";
 import { site } from "@/content/site";
 import { ScrollMemory } from "@/components/ScrollMemory";
+import { UsageCounter } from "@/components/UsageCounter";
 import { SiteChrome } from "@/components/SiteChrome";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -42,6 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className="min-h-dvh flex flex-col">
+        <UsageCounter />
         <Motion>
           <a
             href="#main"

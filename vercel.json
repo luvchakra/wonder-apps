@@ -13,6 +13,11 @@
     "bom1"
   ],
   "schedules": {
+    "releases": {
+      "schedule": "*/20 * * * *",
+      "path": "/api/cron/releases",
+      "requestMethod": "GET"
+    },
     "tickets-morning": {
       "schedule": "0 8 * * *",
       "timezone": "Asia/Kolkata",

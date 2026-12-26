@@ -4,7 +4,7 @@ import { restRpc } from "@/lib/content/supabase";
 import { dashboardConfig } from "./config";
 import { collectSnapshot } from "./db";
 import { demoEnabled, demoSnapshot } from "./demo";
-import { apps } from "./registry";
+import { reported } from "./registry";
 import type { AppSnapshot, Window } from "./types";
 import { lastCalendarMonth, lastCompleteWeek, lastDays, zonedDate } from "./window";
 
@@ -66,7 +66,7 @@ function demoState(): StoreState {
   const periods: StoreState["periods"] = {};
   for (const p of STORED_PERIODS) {
     const w = windowForPeriod(p);
-    const snaps = Object.fromEntries(apps.map((a) => [a.slug, demoSnapshot(a, w)]));
+    const snaps = Object.fromEntries(reported.map((a) => [a.slug, demoSnapshot(a, w)]));
     periods[p] = { snaps, w, asOf: new Date().toISOString(), capturedOn: zonedDate(new Date(), w.tz) };
   }
   return { state: "ok", periods };
@@ -85,7 +85,7 @@ export async function readStored(): Promise<StoreState> {
     console.error("[dashboard] stored numbers unavailable:", error);
     return { state: "error", error, periods: {} };
   }
-  const known = new Set(apps.map((a) => a.slug));
+  const known = new Set(reported.map((a) => a.slug));
   const periods: StoreState["periods"] = {};
   for (const r of rows) {
     if (!known.has(r.product_slug) || !STORED_PERIODS.includes(r.period)) continue;
@@ -145,7 +145,7 @@ export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS):
   const windows = Object.fromEntries(periods.map((p) => [p, windowForPeriod(p, tz, now)])) as Record<StoredPeriod, Window>;
 
   const perApp = await Promise.all(
-    apps.map(async (a) => {
+    reported.map(async (a) => {
       const out: [StoredPeriod, AppSnapshot][] = [];
       for (const p of periods) {
         const snap = await collectSnapshot(a, windows[p]);
@@ -269,7 +269,7 @@ function demoHistory(period: StoredPeriod, since: string): StatHistory {
     if (d >= since) shown.push(d);
   }
   const values: StatHistory["values"] = {};
-  for (const a of apps) {
+  for (const a of reported) {
     const base = demoSnapshot(a, windowForPeriod(period));
     values[a.slug] = Object.fromEntries(
       shown.map((d, i) => [

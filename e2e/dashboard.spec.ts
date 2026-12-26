@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/promotions", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -39,7 +39,7 @@ test.describe("without a session", () => {
   });
 
   test("dashboard and cron endpoints refuse anonymous calls", async ({ request }) => {
-    for (const path of ["/api/dashboard/newsletter/preview", "/api/dashboard/tickets/file/00000000-0000-4000-8000-000000000000", "/api/dashboard/pitch/any/deck.pptx", "/api/dashboard/pitch/image/any", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning", "/api/cron/email-check"]) {
+    for (const path of ["/api/dashboard/newsletter/preview", "/api/dashboard/tickets/file/00000000-0000-4000-8000-000000000000", "/api/dashboard/pitch/any/deck.pptx", "/api/dashboard/pitch/image/any", "/api/cron/progress", "/api/cron/dashboard", "/api/cron/newsletter?cadence=weekly", "/api/cron/tickets?edition=morning", "/api/cron/email-check", "/api/cron/releases"]) {
       const res = await request.get(path, { maxRedirects: 0 });
       expect([401, 403, 405, 503, 307], `${path} → ${res.status()}`).toContain(res.status());
     }
@@ -91,6 +91,11 @@ test.describe("without a session", () => {
     expect(res.status()).toBe(401);
   });
 
+  test("marketing can't be changed anonymously", async ({ request }) => {
+    const res = await request.post("/api/dashboard/marketing", { data: { action: "pause", paused: false, version: 0 }, maxRedirects: 0 });
+    expect(res.status()).toBe(401);
+  });
+
   test("masking stored sheets again refuses anonymous calls", async ({ request }) => {
     expect([401, 503]).toContain((await request.post("/api/cron/connections")).status());
   });
@@ -116,8 +121,10 @@ test.describe("with a session", () => {
   });
 
   test("a product page shows the empty state too", async ({ page }) => {
-    await page.goto("/dashboard/wonderid");
-    await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
+    for (const slug of ["wonderid", "wonderapps"]) {
+      await page.goto(`/dashboard/${slug}`);
+      await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
+    }
   });
 
   test("the product pages sit under a Dashboards menu that opens and closes, on a computer and a phone", async ({ page }) => {
@@ -198,6 +205,7 @@ test.describe("with a session", () => {
 
   test("Promotions opens and says why nothing can be sent", async ({ page }) => {
     await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Marketing" }).click();
     await page.getByRole("link", { name: "Promotions" }).click();
     await expect(page).toHaveURL(/\/dashboard\/promotions$/);
     await expect(page.getByRole("heading", { name: "Promotions aren't available on this deployment" })).toBeVisible();
@@ -206,6 +214,22 @@ test.describe("with a session", () => {
 
   test("a promotional email from another site is refused", async ({ request }) => {
     const res = await request.post("/api/dashboard/promotions", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
+  });
+
+  test("the Marketing menu opens its pages and says why there is nothing to show", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Marketing" }).click();
+    for (const [link, path] of [["Marketing overview", ""], ["Marketing plan", "/plan"], ["YouTube", "/youtube"], ["Instagram", "/instagram"], ["Activities", "/activities"], ["Analysis", "/analysis"], ["New members", "/members"], ["Controls", "/controls"]]) {
+      await page.getByRole("link", { name: link, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/marketing${path}$`));
+      await expect(page.getByRole("heading", { name: "Marketing isn't available on this deployment" })).toBeVisible();
+    }
+    expect((await page.request.get("/dashboard/marketing/unknown")).status()).toBe(404);
+  });
+
+  test("a marketing change from another site is refused", async ({ request }) => {
+    const res = await request.post("/api/dashboard/marketing", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
     expect(res.status()).toBe(403);
   });
 

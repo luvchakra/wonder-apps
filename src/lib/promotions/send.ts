@@ -20,7 +20,7 @@ export type SendResult = { outcome: Outcome; error?: string };
 
 function message(w: StoredWording, b: StoredBrand, from: string, to: string, org: string, test: boolean) {
   const [, type, data] = /^data:image\/(png|jpeg);base64,(.+)$/.exec(b.logo) ?? [];
-  const m = render(w, b, org, data ? "cid:logo@promotions" : "");
+  const m = render(w, b, org, data ? "cid:logo@promotions" : "", w.id);
   return {
     to: [to],
     from: { name: b.name, address: from },

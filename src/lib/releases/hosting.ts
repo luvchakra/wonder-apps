@@ -1,6 +1,6 @@
 import "server-only";
 import { seal, unseal, vaultReady } from "@/lib/connections/vault";
-import type { AppId } from "./model";
+import type { AppId, Suite } from "./model";
 import { readKeys, saveKey } from "./store";
 
 /**
@@ -133,4 +133,26 @@ export async function switchTo(h: Hosting, sha: string): Promise<{ ok: true; ins
     return (await becomes(h, uid, 45)) ? { ok: true, instant: false } : { ok: false, why: "It was built again, but Vercel didn't switch the site to it." };
   }
   return { ok: false, why: "Building that version again took too long." };
+}
+
+/** The version an app's live address says it is, or nothing. */
+export async function liveVersion(app: AppId): Promise<string | undefined> {
+  const res = await fetch(`https://${HOSTS[app]}/api/version`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const { version } = (await res.json()) as { version?: unknown };
+  return typeof version === "string" && version.length >= 7 ? version : undefined;
+}
+
+/** The portal's own short check of an app's live address: it opens, and it shows the version it should. Asks for up to half a minute, because a switch takes a moment to reach every visitor. */
+export async function probe(app: AppId, sha: string, tries = 6): Promise<Suite> {
+  const site = `https://${HOSTS[app]}`;
+  const get = (path: string) => fetch(site + path, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const started = Date.now();
+  for (let i = 1; ; i++) {
+    const page = await get("/").then((r) => (r.ok ? "" : `It answered ${r.status}.`), () => "It didn't answer.");
+    const version = await liveVersion(app).catch(() => undefined);
+    const wrong = !version ? "It doesn't say which version it is." : sha.startsWith(version) ? "" : `It shows ${version}.`;
+    const problems = [...(page ? [{ title: "The live site opens", error: page }] : []), ...(wrong ? [{ title: "The live site shows the right version", error: wrong }] : [])];
+    if (!problems.length || i >= tries) return { name: "Live site, by the portal", passed: 2 - problems.length, failed: problems.length, flaky: 0, notRun: 0, seconds: Math.round((Date.now() - started) / 1000), problems };
+    await wait(5000);
+  }
 }

@@ -10,6 +10,7 @@ build-progress section.
 
 ```
 /dashboard                 portfolio pulse: totals, signups by product, "needs you", product cards
+/dashboard/wonderapps      this site itself: visits, sources, pages, free tools, clicks to the apps
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
 /dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
 /dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
@@ -203,8 +204,8 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 ## CI/CD and change requests
 
 `/dashboard/cicd` shows each app's changes on their way to its live site, what stopped them, what needs
-the founder, the planned next releases and the Roll back button. `/dashboard/tickets/changes` lists the change requests
-(`CHG-12`). An app that has never reported says it isn't on the pipeline. Everything about it: [../releases.md](../releases.md).
+the founder, the planned next releases, the Roll back button and each app's test switches. `/dashboard/tickets/changes` lists the change requests
+(`CHG-12`), one a day for each app with its releases inside. An app that has never reported says it isn't on the pipeline. Everything about it: [../releases.md](../releases.md).
 
 ## Pitch decks
 
@@ -273,7 +274,8 @@ sees the app: its sender name, logo and colour. Only the address is shared.
   `src/lib/promotions/store.ts`: the mailbox (its app password encrypted by the Connections vault), a brand
   per app, and the wording of each email. Every version is kept, without the password. None of it is committed.
 - `render.ts` builds the email. The page's preview and the real email use the same function. The logo travels
-  inside the email, so nothing is loaded from a website and nobody is tracked.
+  inside the email, so nothing is loaded from a website and opening it tells us nothing. Links to our own sites
+  carry the email's id as `utm_campaign`, never anything about the reader.
 - Mailbox: the address and a Google app password, checked with Google before they are saved. If
   `CONNECTIONS_KEY_SECRET` changes, enter it again.
 - Sending: the browser asks for one email at a time, five seconds apart. The server refuses it when the wording
@@ -287,6 +289,41 @@ sees the app: its sender name, logo and colour. Only the address is shared.
 - "Send me a test" goes to the signed-in person, is marked `[Test]`, isn't counted and works while an app is on hold.
 - Replies, including "no thanks", arrive in the shared mailbox. Add each no under Mailbox, Don't write again.
 - Local trial without Google: `PROMO_SMTP_HOST` and `PROMO_SMTP_PORT` point at another mail server.
+
+## Marketing
+
+`/dashboard/marketing` holds YouTube and Instagram for each app: an overview, the overall plan, a page per
+platform, Activities, Analysis and Controls. **It never posts anything.** Whoever posts (a person or Claude) does it on YouTube or
+Instagram, after checking the controls, and records it here.
+
+- Storage: `private.marketing_*` (migration `0018_marketing.sql`), written only by `src/lib/marketing/store.ts`.
+  Records are told apart by id: `controls`, `plan`, `account-<platform>-<app>`, `activity-<id>`, `key-youtube` (one for all
+  apps) and `key-instagram-<app>`. Every version is kept, without keys. None of it is committed.
+- Controls: one switch that pauses everything, approval before anything goes out, posting hours and days, and per
+  channel on/paused/off with a daily and weekly limit. The careful settings are the defaults. `heldBy()` in
+  `rules.ts` is the one place that decides whether an activity may go out; the pages show its reasons. Course videos
+  and changes to the channel itself don't count towards limits. Rules that can't be read count as paused.
+- Plan: the overall plan (Markdown, edited on the page) and the dates per channel. "Move dates" moves everything of one
+  channel that isn't out yet by whole days, and refuses if anything would land in the past. Approvals stay.
+- Approval is given with the Approve button, for the exact wording. Changing the wording, the type or where it goes
+  sends the activity back to Planned (`settledStatus()`).
+- Numbers (`read.ts`) are public counts only, never who watched, followed or commented. They are read with the
+  dashboard collection (every four hours) unless switched off, and by "Read the numbers now".
+  - YouTube without a key: the public feed, which has the newest 15 videos with views and likes. Videos seen earlier
+    keep their last numbers. With a free API key: subscribers, comments, every video and the whole channel's views.
+  - Instagram needs a key from the profile's own Meta app. It must belong to the saved profile. It lasts 60 days and
+    is renewed after seven. Meta doesn't need to review an app that reads only its owner's account.
+- A failed reading keeps the last numbers and shows the reason on the channel's page.
+- Analysis compares only readings made the same way: when a YouTube key is added, the views trend starts again.
+  Days before the first reading are gaps, never zeros.
+- New members (`members.ts`, `members-store.ts`): how many people joined each app, from which kind of source and through
+  which link. Each app saves it at sign-up and gives totals through the view
+  `wonderapps_dashboard.new_members_by_source` (day, source, medium, campaign, landing, members), read with the app's
+  existing read-only role. Stored whole per app in `private.member_sources` (migration `0020`) by the four-hourly
+  collection and Refresh. A missing view shows "doesn't record it yet"; a failed reading keeps the last list. A link's
+  `utm_campaign` is the activity's id, which joins a member to a post. Tags: `utm_source`, `utm_medium`, `utm_campaign`,
+  lower case, never anything about a person.
+- Keys are encrypted by the Connections vault. If `CONNECTIONS_KEY_SECRET` changes, enter them again.
 
 ## Newsletters
 
@@ -348,6 +385,23 @@ unanswered `ask` are listed even when they aren't in the top 8.
   once Google has approved the sender, or once the reader has allowed the sender on a computer (Settings, General,
   Dynamic email, Developer settings). Everyone else sees the buttons.
 - Code: `ticket-question.ts` (what is asked), `ticket-answer.ts` (links and saving), `ticket-email.ts`, all in `src/lib/plans/`.
+
+## WonderApps itself
+
+`/dashboard/wonderapps` shows how this site is used. It is in `reported` (`registry.ts`), not in `apps`, so
+it has a page and an Overview card but never adds to the totals across products.
+
+- `UsageCounter` in the root layout sends one small message per page view, tool step and click to an app
+  (`src/lib/usage/client.ts`). `POST /api/usage` matches it against fixed lists (`src/lib/usage/events.ts`) and adds one
+  to that day's total in `private.site_usage` (migration `0019`). There is no row per visitor or visit.
+- Never sent or stored: file names, sizes or contents, IP addresses, identifiers, cookies, the address a visitor
+  came from (only its kind, such as Google). So it counts visits, not different people.
+- Left out: automated browsers, robots, the portal and anyone signed in to it.
+- The numbers are collected with the products' every four hours and on Refresh. Days before the first count are
+  unknown, not zero, and comparisons start once the whole earlier period was counted.
+- The privacy page says all this. Change it first, with the founder's yes, before counting anything more.
+- A new tool, app or page is counted by name once it is in `events.ts` (tools are read from `src/content/tools.ts`);
+  until then it shows as "Other pages".
 
 ## Adding or changing a metric
 

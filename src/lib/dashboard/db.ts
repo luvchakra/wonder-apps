@@ -1,8 +1,9 @@
 import "server-only";
 import { Pool, types } from "pg";
+import { restRpc } from "@/lib/content/supabase";
 import { demoEnabled, demoSnapshot } from "./demo";
-import { daysIn } from "./window";
-import type { AppDashboard, AppSnapshot, MetricDef, MetricResult, Window } from "./types";
+import { addDays, daysIn, zonedDate } from "./window";
+import type { AppDashboard, AppSnapshot, MetricDef, MetricResult, SiteUsage, Window } from "./types";
 
 // Keep DATE as 'YYYY-MM-DD' (the default parser makes a local-midnight Date) and bigint/numeric as numbers.
 types.setTypeParser(1082, (v) => v);
@@ -26,7 +27,7 @@ export function assertReadOnlySql(sql: string, where: string) {
     throw new Error(`Dashboard metric ${where} contains a write keyword.`);
 }
 
-function poolFor(app: AppDashboard): Pool | null {
+function poolFor(app: Pick<AppDashboard, "slug" | "envVar">): Pool | null {
   const url = process.env[app.envVar];
   if (!url) return null;
   const existing = pools.get(app.slug);
@@ -121,7 +122,8 @@ async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricR
   try {
     await client.query("BEGIN READ ONLY");
     await client.query(`SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`);
-    const { rows } = await client.query(def.sql, paramsFor(def.sql, w));
+    const sql = def.sql ?? "";
+    const { rows } = await client.query(sql, paramsFor(sql, w));
     return shape(def, rows, w);
   } catch (e) {
     if (notThereYet(def, e)) return null;
@@ -136,8 +138,46 @@ async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricR
   }
 }
 
+/**
+ * One read-only query outside the metrics: the marketing pages' members per source. Its rows, or why there are none:
+ * "not_connected", "not_recorded" (the app's view isn't there yet) or the database's reason. Never throws.
+ */
+export async function readTotals(app: Pick<AppDashboard, "slug" | "envVar">, sql: string): Promise<Record<string, unknown>[] | string> {
+  assertReadOnlySql(sql, `${app.slug}/totals`);
+  const pool = poolFor(app);
+  if (!pool) return "not_connected";
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (e) {
+    return clean(e instanceof Error ? e.message : "could not connect");
+  }
+  try {
+    await client.query("BEGIN READ ONLY");
+    await client.query(`SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`);
+    return (await client.query(sql)).rows;
+  } catch (e) {
+    return (e as { code?: string } | null)?.code === "42P01" ? "not_recorded" : clean(e instanceof Error ? e.message : "query failed");
+  } finally {
+    await client.query("ROLLBACK").catch(() => {});
+    client.release();
+  }
+}
+
+/** This site's own usage, worked out from the daily totals it keeps. */
+async function siteSnapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> {
+  const fetchedAt = new Date().toISOString();
+  const write_key = process.env.PROGRESS_WRITE_KEY;
+  if (!write_key) return { slug: app.slug, status: "not_configured", note: `${app.envVar} is not set.`, results: {}, fetchedAt };
+  const usage = await restRpc<SiteUsage>("site_usage", { write_key, p_from: zonedDate(w.prevStart, w.tz), p_to: addDays(zonedDate(w.end, w.tz), -1) });
+  const results = Object.fromEntries(app.metrics.map((m) => [m.id, shape(m, m.from?.(usage, w) ?? [], w)]));
+  const since = usage.since && new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${usage.since}T00:00:00Z`));
+  return { slug: app.slug, status: "ok", note: since ? `Counting began on ${since}.` : "Nothing has been counted yet.", results, fetchedAt };
+}
+
 async function snapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> {
   if (demoEnabled()) return demoSnapshot(app, w);
+  if (app.source === "site") return siteSnapshot(app, w);
   const fetchedAt = new Date().toISOString();
   const pool = poolFor(app);
   if (!pool) return { slug: app.slug, status: "not_configured", note: `${app.envVar} is not set.`, results: {}, fetchedAt };

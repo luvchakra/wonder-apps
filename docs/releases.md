@@ -1,54 +1,86 @@
 # Releases: from a pull request to the live site
 
-Every change goes through five stages. It goes live by itself when they pass, and every go-live has
-a change request (`CHG-12`) in the portal with its tickets, version number, test results and
+A change goes live by itself as soon as it is built and nothing needs a person. Its app's switches say
+which tests run, and whether they can stop it. Every go-live is in a change request (`CHG-12`) in the portal with its tickets, version number, test results and
 history. `/dashboard/cicd` shows each app's stages; `/dashboard/tickets/changes` lists the change
 requests. Both are private.
 
 | Stage | Id | What happens | Where |
 |---|---|---|---|
 | Checks | `checks` | Unit tests, types, lint, dependency audit and secret scan, first on Claude's machine (`npm run check`), then on the pull request | `ci.yml` |
-| Test site | `test` | Unit tests and the full browser suite on a fresh build. An app with a test site uses it; this site has none, so it uses a temporary copy with its own database | `release.yml` |
-| Final check | `candidate` | Vercel has built the exact version that will go live but keeps it off `wonderapps.biz`. The read-only checks in `smoke/` run against it | `release.yml` |
-| Go live | `golive` | The commit status "Release gate" turns green and Vercel switches the live address. The version gets the next number (`v12`) | `release.yml` |
-| Live check | `live` | The same checks against `wonderapps.biz`. Then the tickets are closed | `release.yml` |
+| Test site | `test` | Only when tests can stop a release: unit tests on a fresh build, and the browser suite. An app with a test site uses it; this site has none, so it uses a temporary copy with its own database | `release.yml` |
+| Final check | `candidate` | Only when tests can stop a release: the read-only checks in `smoke/` against the exact version that will go live, while Vercel still keeps it off `wonderapps.biz` | `release.yml` |
+| Go live | `golive` | The commit status "Release gate" turns green and Vercel switches the live address. The version gets the next number (`v12`) and is recorded as live at once. The tickets it fixes are closed, or when tests run beside it, once they pass | `release.yml` |
+| Live check | `live` | Beside the version, never holding anything: the same read-only checks against `wonderapps.biz` | `release-tests.yml` |
 
-A failure at any stage stops the change. Before stage 4 the live site is untouched.
+A failure before "Go live" stops the change, and the live site is untouched. A failure beside a live version
+undoes nothing: the founder gets an email and an alert with the Roll back button.
+
+## The switches per app
+
+`/dashboard/cicd` → the app → Tests. Each change is kept with who and when (`private.release_settings`,
+migration `0017`) and applies from the next release. A change request keeps the switches it started with.
+
+| Switch | Default | Off | On |
+|---|---|---|---|
+| Run automatic tests | off | No unit, test-site or browser test runs for a release, and nothing is installed for them | They run |
+| Tests can stop a release | off | The version goes live at once; the tests run beside it in `release-tests.yml` and alert when they fail | They run first, in `release.yml`, and a failure stops the release |
+| Check the live site | on | Nothing looks at the live site after a release | The live check runs beside the version |
+
+- Whatever the switches say, a build that fails stays off the site, and a database change that can lose stored
+  data waits for the founder. A pull request's own checks still run before its merge.
+- Everything beside a release is in a workflow of its own, with a queue per version, so the next release never waits for it.
+- An app that holds only on a short set sets `BROWSER_TESTS_SHORT_SET: "true"` on the step that runs
+  `release.mjs open`; its full suite then still runs beside every release.
+- `release.mjs open` asks for the switches and writes `TESTS_HOLD`. If the database can't answer, the last
+  release's answer is used. If the portal can't be reached at all, nothing is released.
+
+## Change requests: one a day for each app
+
+- A change request holds all of an app's releases of one day (the founder's calendar), each with its version,
+  tickets, tests and history. Its number is that of the day's first release. A rollback is a line in it.
+- A release that waits for an answer has a change request of its own, so the question stands alone.
+- An open pull request has none. It shows as "Coming next" and joins the day's once it is merged.
+- A version replaced on its way by a newer one is folded away in the change request of the newer one.
+- In `private.releases` a row is still one release, and rollback and the pipeline work per release. `group` in its
+  data is the change request (`groupFor()` in `model.ts`, set when the release starts), so the apps' pipelines
+  know nothing of it: the number they print may be that of the release. `/dashboard/tickets/changes/<n>` finds both.
 
 ## What a pull request says
 
 - `Fixes HUB-<n>` closes that ticket once the change is live. `Refs HUB-<n>` only comments on it: use
   that when a person or a later test run still has to confirm it.
-- `Founder check:` followed by steps, one per line, holds the change for an answer after its tests.
-  Use it for public numbers, legal text, prices, and anything only a person can judge.
+- `Founder check:` followed by steps, one per line, shows them on the change request as "Worth a look". It holds nothing.
 - Ticket numbers only, never ticket text: the repository and its logs are public.
 
 ## When a person is asked
 
-It waits (`held`) when the pull request has a founder check, when a database change can lose or break
-stored data (drop, truncate, delete, rename, change of type, `not null`), or when it brings back
-something that was rolled back. The founder gets an email and an alert on every portal page, with the
+Only when a rollback can't undo it (founder's decision, 2026-12-27; `asksFirst()` in `model.ts`): a database
+change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`) waits
+(`held`). Everything else goes live by itself. Bringing back something that was rolled back is noted in the
+history. A version that was on its way when the site was rolled back is kept off, because it would undo the
+rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. For a held one the founder gets an email and an alert on every portal page, with the
 steps, links, ticket numbers and the Approve and Reject buttons. What was approved once is not asked again.
 
-With a hosting key (below) an approval goes live in seconds, and the switch itself starts
-`release-approved.yml`, which runs the live check. Without a key only that workflow's schedule lets it
-through, and GitHub can start scheduled runs hours late, so add a key.
+With a hosting key (below) the portal puts an approved version live in seconds and checks the live site itself.
+Without a key only the schedule of `release-approved.yml` lets it through, and GitHub can start scheduled runs
+hours late, so add a key.
 
-A failure is emailed too. It asks the founder for nothing unless the live check failed; then the first
-step is the Roll back button. Failed checks on an open pull request show on the CI/CD page only.
+A failure is emailed too. It asks the founder for nothing unless something failed beside a live version; then
+the Roll back button is there. Failed checks on an open pull request show on the CI/CD page only.
 
 ## Rolling back
 
 CI/CD page (or the change request that is live) → Roll back → choose the version → confirm.
 
-- The rollback gets its own change request. Vercel switches in seconds to the version before the
+- The rollback is recorded in the day's change request. Vercel switches in seconds to the version before the
   current one. The free plan keeps only that one ready, so an older version is built again first, a few minutes.
-- The full live check then runs again. Tickets fixed by what was undone are reopened.
+- The portal then checks the live site itself: it opens, and shows the right version. Tickets fixed by what was undone are reopened.
 - The rolled-back change is still on `main`. Fix or revert it; the next release that contains it
   waits for an answer, so the fault can't slip back.
 - Only the code goes back, **not the database**. The page warns when a version being undone changed
   stored data in a way the older one may not understand.
-- It needs a hosting key for the app: `/dashboard/cicd` → Set up one-click rollback, or
+- It needs a hosting key for the app: `/dashboard/cicd` → the app → Rollback key, or
   `RELEASE_HOSTING_KEY` for this site. It is stored encrypted, like Connections.
 
 ### Database changes that can be rolled back
@@ -57,11 +89,39 @@ Expand first, contract later. Release one adds the new column or table and write
 release, once nothing reads the old one, removes it. Apply the migration before the release that
 needs it, so both the old and the new version work with the database at every moment.
 
+## Signals that don't come
+
+On 2026-12-26 a rollback worked in 4 seconds, but its live check never started: it waited for the hosting
+service's "promoted" signal. The service has a separate "rollback" event, and doesn't send it to GitHub (its
+list of `repository_dispatch` events has none). The rule since then: **nothing waits only for a signal from
+somewhere else.** Each wait has a second way to go on, a time limit and an alert, and a test in
+`tests/releases/` in which the signal never comes. Keep it so when you add one.
+
+| What waits | Normally started by | Second way | If that fails too |
+|---|---|---|---|
+| A release after a merge | Vercel's "ready" signal → `release.yml` | `release-start.yml` starts it 12 minutes after the merge | The founder is told 25 minutes after the merge |
+| A merge hosting builds nothing for | Nothing: `release.mjs merged` runs the app's own `ignoreCommand` from `vercel.json` and tells the portal | It goes out with the next release | Any doubt counts as a build |
+| An approved version | The portal, with the hosting key | `release-approved.yml`; the portal's clock tries again and looks at the live site | The founder is told once, 10 to 30 minutes after the approval |
+| A rollback | The portal, with the hosting key | The portal's clock looks at the live site | Marked as stopped, and the founder is told, after 90 minutes |
+| The live check | After a release `release.yml`; after a rollback or an approval the portal itself | The portal's clock does the check itself after 10 minutes | A failed check alerts |
+| Tests beside a release | `release.yml`; after an approval Vercel's "promoted" signal | None | Counted as failed after 10 to 30 minutes, with an alert |
+
+`release-start.yml` finds the build in GitHub's deployments. A project can have those switched off
+(`gitProviderOptions.createDeployments`); it then goes by Vercel's status on the commit and starts the release
+without the build's own address. That is enough unless tests can stop a release, because the final check opens that address.
+
+A live check that finds another version because a newer one has just gone live isn't a failure: the portal
+drops its result, and the newer version has its own check.
+
+The clock is `/api/cron/releases` (Vercel Schedules, every 20 minutes, the free plan allows 15). The four-hourly
+dashboard collection, each app's own `release-approved.yml` and opening the CI/CD page do the same work, so one
+silent clock isn't enough to miss something. The page says "Waiting to start" until something really runs.
+
 ## When something is stuck
 
 - **A new version isn't going live.** The "Release gate" status on the commit says why. Pending:
-  tests are running or it waits for an answer. Missing: `release.yml` didn't start; run it by hand
-  with the commit and the address Vercel gave the build.
+  tests are running or it waits for an answer. Missing: `release.yml` didn't start, and
+  `release-start.yml` will start it 12 minutes after the merge; or run it by hand with the commit and the address Vercel gave the build.
 - **A release went quiet.** After 90 minutes without a report it is marked as stopped and the founder is told.
 - **The portal is down, so nothing can be released through it.** Vercel → the project → Deployments →
   the version → Promote. This skips the gate, so it leaves no change request: for emergencies only.
@@ -81,11 +141,28 @@ needs it, so both the old and the new version work with the database at every mo
 
 ## Adding an app
 
-1. Copy `scripts/release.mjs` and the three `release*.yml` workflows; set `LIVE_URL`, and make the
+1. Copy `scripts/release.mjs` and the five `release*.yml` workflows; set `LIVE_URL`, and make the
    `test` stage deploy to and test the app's own test site. Add the `report-start` and `report` jobs to its pull-request workflow.
 2. Add `/api/version`, answering `{ "version": <first 12 characters of the commit> }`, and read-only
    checks like `smoke/` that are safe on the live site.
-3. If the test site is behind the hosting login, make an automation bypass secret for it and send it as
-   the `x-vercel-protection-bypass` header from the tests. The login stays on for everyone else.
-4. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
-5. For one-click rollback, add a hosting key limited to that project on the CI/CD page.
+3. If the test site or new versions are behind the hosting login, add a Trusted Sources rule to the app's
+   Vercel project (`PATCH /v1/projects/<id>/trusted-sources`; it replaces the lists, so keep what is
+   there) for GitHub's issuer, limited to that repository and `main`, for `production` (the final check) and the
+   environment the test site runs in. The tests send GitHub's identity token as
+   `x-vercel-trusted-oidc-idp-token`, to that address only. No key is stored and the login stays on for everyone else.
+   - The rule: issuer `https://token.actions.githubusercontent.com`; claims `aud` = `https://github.com/<owner>`,
+     `repository` = `<owner>/<repository>`, `ref` = `refs/heads/main`; to `production`. First used in CHG-13.
+   - The job needs `id-token: write` and asks GitHub for a token with that audience. Fetch a new one every two
+     minutes and mask it in the log. In Playwright add the header in `context.route()` for the checked
+     origin, never in `extraHTTPHeaders`. A header added with `route.continue()` is repeated after a
+     redirect, also to another site (seen in Ways of Wise). So ask with `route.fetch({ maxRedirects: 0 })`,
+     and when a redirect leads off the checked site, pass it to the browser without the token.
+   - Check in the same run that a request without the token still meets the login.
+4. Check that `gitProviderOptions.disableRepositoryDispatchEvents` isn't true on that Vercel project, or
+   as the team's default. If it is, GitHub never hears about a new version and nothing starts.
+5. Every build of the repository starts `release.yml`, a test site's too. Its job runs only for production
+   builds of `main`, and its concurrency group must make the same distinction: a skipped run in the
+   shared group still pushes a waiting release out of the queue. If the repository feeds two Vercel
+   projects, check the project as well, in both places.
+6. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
+7. For one-click rollback, add a hosting key limited to that project on the CI/CD page.

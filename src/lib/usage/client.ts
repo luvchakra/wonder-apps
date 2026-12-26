@@ -1,0 +1,74 @@
+/**
+ * Counts how the public site is used, from the visitor's browser. What is sent is exactly what is below:
+ * the page's own path, the kind of website the visitor came from, a tool step or the app that was opened.
+ * Never a file's name, size or content, never an identifier, and nothing is stored on the device.
+ * The server (api/usage) turns each message into a daily total.
+ */
+const PRIVATE = /^\/(dashboard|ticket-answer|careers\/status)(\/|$)/;
+
+/** Automated browsers (our tests, the release checks) are not visitors. */
+const counting = () => !navigator.webdriver && !PRIVATE.test(location.pathname);
+
+function send(event: Record<string, string>) {
+  if (counting()) navigator.sendBeacon?.("/api/usage", new Blob([JSON.stringify(event)], { type: "application/json" }));
+}
+
+const SITES: [RegExp, string][] = [
+  [/(^|\.)(chatgpt|openai|claude|perplexity|copilot\.microsoft|gemini\.google)(\.|$)/, "AI assistants"],
+  [/^mail\.|android\.gm$|(^|\.)outlook\.|(^|[^a-z])(e-?mail|newsletter|gmail)([^a-z]|$)/, "Email"],
+  [/(^|\.)google(\.|$)|googlequicksearchbox/, "Google"],
+  [/(^|\.)(bing|duckduckgo|yahoo|ecosia|yandex|baidu)(\.|$)|^search\.brave/, "Other search engines"],
+  [/(^|\.)(youtube|youtu)(\.|$)/, "YouTube"],
+  [/(^|\.)instagram(\.|$)/, "Instagram"],
+  [/(^|\.)(facebook|fb)(\.|$)/, "Facebook"],
+  [/(^|\.)(linkedin|lnkd)(\.|$)/, "LinkedIn"],
+  [/(^|\.)(whatsapp|wa\.me)(\.|$)/, "WhatsApp"],
+  [/(^|\.)(twitter|x\.com|t\.co)(\.|$)|^x$/, "X"],
+  [/(^|\.)reddit(\.|$)/, "Reddit"],
+  [/(^|\.)wonderapps\.biz$/, "Our own apps"],
+];
+
+/** Short names Instagram and Facebook put in the tags they add themselves. */
+const SHORT: Record<string, string> = { ig: "instagram", fb: "facebook" };
+
+/** The kind of website a visitor came from. The address itself stays in the browser. */
+export function sourceOf(referrer: string, search: string): string {
+  const raw = (new URLSearchParams(search).get("utm_source") ?? "").toLowerCase();
+  const tag = SHORT[raw] ?? raw;
+  let host = "";
+  try {
+    host = new URL(referrer).host.toLowerCase();
+  } catch {
+    // No referrer: typed, bookmarked, or an app that doesn't say.
+  }
+  for (const from of [tag, host]) {
+    const site = from && SITES.find(([re]) => re.test(from));
+    if (site) return site[1];
+  }
+  return host || tag ? "Other websites" : "Direct or unknown";
+}
+
+let first = true;
+let steps = new Set<string>();
+
+/** A page was shown. The first page after arriving from outside also counts as a visit; a reload doesn't. */
+export function countView(path: string) {
+  steps = new Set();
+  const arrived = first && (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate";
+  first = false;
+  const inside = document.referrer.startsWith(`${location.origin}/`);
+  send({ kind: "view", page: path, ...(arrived && !inside ? { source: sourceOf(document.referrer, location.search) } : {}) });
+}
+
+/** A free tool was given a file, or saved its result. Each counts once per opened page. */
+export function countTool(step: "file" | "done") {
+  if (steps.has(step)) return;
+  steps.add(step);
+  send({ kind: step, page: location.pathname });
+}
+
+/** A link to one of our apps was opened. */
+export function countLink(href: string) {
+  const app = /^https:\/\/(home|works|creator|ark|id)\.wonderapps\.biz(\/|$)/.exec(href)?.[1];
+  if (app) send({ kind: "click", page: location.pathname, app });
+}
