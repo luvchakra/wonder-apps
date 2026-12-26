@@ -47,7 +47,7 @@ test("a half-typed word already finds something", () => {
 });
 
 test("what no tool does shows the closest tools and says so", () => {
-  for (const typed of ["pdf to word", "whiteboard", "compress to 200 kb", "🙂", "the"]) {
+  for (const typed of ["pdf to word", "calculator", "compress to 200 kb", "🙂", "the"]) {
     const { found, exact } = searchTools(typed);
     assert.ok(found.length > 0, typed);
     if (typed !== "the") assert.equal(exact, false, typed);
