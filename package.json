@@ -21,6 +21,7 @@
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
     "@fontsource/caveat": "^6.0.0",
+    "@kenjiuno/msgreader": "^1.29.0",
     "docx": "^9.20.0",
     "fflate": "^0.8.4",
     "framer-motion": "^13.4.0",
@@ -30,6 +31,7 @@
     "nodemailer": "^10.1.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
+    "postal-mime": "^4.3.0",
     "pptxgenjs": "^4.0.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",

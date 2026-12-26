@@ -11,6 +11,8 @@ const mounts: Record<ToolPage["tool"], () => Promise<(root: HTMLElement) => void
   split: async () => (await import("@/lib/tools/split")).mountSplit,
   sign: async () => (await import("@/lib/tools/sign")).mountSign,
   unlock: async () => (await import("@/lib/tools/unlock")).mountUnlock,
+  chat: async () => (await import("@/lib/tools/chat")).mountChat,
+  email: async () => (await import("@/lib/tools/email")).mountEmail,
   grow: async () => (await import("@/lib/tools/grow")).mountGrow,
 };
 

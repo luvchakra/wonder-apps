@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -400,6 +400,66 @@ export const tools: ToolPage[] = [
     ],
     app: "wonderworks",
     related: ["photo-resizer", "compress-image-to-50kb", "photo-with-name-and-date"],
+  },
+  {
+    slug: "whatsapp-chat-to-pdf",
+    tool: "chat",
+    name: "WhatsApp chat to PDF",
+    blurb: "Save a whole exported chat, photos included, as one PDF.",
+    title: "WhatsApp chat to PDF with photos, free and private",
+    description: "Turn an exported WhatsApp chat into a clean PDF with its photos. Every message, no watermark, no payment. Your chat is never uploaded.",
+    h1: "WhatsApp chat to PDF",
+    intro: "Export a chat from WhatsApp and turn all of it into a PDF you can keep, print or send, with the photos in place.",
+    steps: [
+      "In WhatsApp, open the chat, find Export chat in its menu and choose to attach media if you want the photos.",
+      "Save the file it makes, then add it here.",
+      "Pick which person is you, so your messages sit on the right, and select Create PDF.",
+    ],
+    faq: [
+      {
+        q: "Can anyone else see my chat?",
+        a: "Not through this page. The chat is read inside your browser and never sent to us or anyone else. You can turn off your internet once the page has loaded and it still works.",
+      },
+      { q: "Is there a limit or a charge?", a: "No. Every message goes in and there is no watermark. A very long chat with thousands of photos needs a computer with enough memory." },
+      {
+        q: "What happens to videos and voice messages?",
+        a: "A PDF can’t play them, so the PDF shows their file name at the right place in the chat. The files themselves stay in the ZIP you exported.",
+      },
+      {
+        q: "Why are some older messages missing?",
+        a: "WhatsApp decides how many messages it puts in an export, and gives fewer when media is attached. If older messages matter more than photos, export again without media.",
+      },
+      { q: "Does it work with Hindi, other languages and emoji?", a: "Yes. They appear as your own device draws them. Text in scripts other than Latin can’t be searched or copied in the PDF." },
+      { q: "Is this made by WhatsApp?", a: "No. We are not connected with WhatsApp. This works with the file its own Export chat option makes." },
+    ],
+    app: "wonderhome",
+    related: ["jpg-to-pdf", "email-to-pdf", "merge-pdf"],
+  },
+  {
+    slug: "email-to-pdf",
+    tool: "email",
+    name: "Email to PDF",
+    blurb: "Turn many EML or MSG files into one PDF, with their attachments.",
+    title: "EML and MSG to PDF: many emails into one PDF, free",
+    description: "Convert saved emails (EML or Outlook MSG) to PDF in bulk. Join them by date and add attached PDFs and pictures. Free, nothing is uploaded.",
+    h1: "Email to PDF",
+    intro: "Add saved emails and get one tidy PDF, sorted by date, with their attached PDFs and pictures right behind each one.",
+    steps: ["Save your emails as .eml or .msg files and add them here.", "Choose one PDF or one for each email, and the order.", "Select Create PDF."],
+    faq: [
+      privacy,
+      {
+        q: "How do I save an email as a file?",
+        a: "In Gmail on a computer, open the email, then the three-dot menu, and choose Download message. In Outlook for Windows, drag the email to a folder. In Apple Mail, choose Save As and Raw Message Source.",
+      },
+      { q: "How many emails can I add at once?", a: "We set no limit. Very large sets depend on the memory of your phone or computer." },
+      {
+        q: "Will the PDF look exactly like the email?",
+        a: "It keeps the words, the sender, the people it went to, the date and the attachments, in a plain layout that prints well. Colours, logos and page designs are left out, and tracking pictures are never opened.",
+      },
+      { q: "What about Word and Excel attachments?", a: "Their names are listed with the email, but they are not turned into pages. Only attached PDFs and pictures are added." },
+    ],
+    app: "wonderark",
+    related: ["merge-pdf", "sign-pdf", "whatsapp-chat-to-pdf"],
   },
 ];
 
