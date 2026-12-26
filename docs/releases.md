@@ -50,6 +50,8 @@ migration `0017`) and applies from the next release. A change request keeps the 
 
 - A pull request merges by itself as soon as its checks are green (the `merge` job in `ci.yml`), and its
   release starts at once. **To hold one, make it a draft**; marking it ready runs the checks and merges it.
+  Only the owner's pull requests from this repository's own branches do: never a fork, another author or a bot.
+  A check that failed, was skipped or is missing means no merge.
   Anything the founder must see first (public numbers, legal text) is opened as a draft.
 - It isn't merged by itself, and must be merged by hand, when it changes `.github/workflows` (GitHub's own token
   may not), when it conflicts with main, or when the last nightly run failed.

@@ -17,7 +17,8 @@ env:
   NODE_VERSION: "24"
 
 jobs:
-  typecheck:
+  # The build checks the types of the whole repository too.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -27,7 +28,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
+      - run: npm run build
 
   unit:
     runs-on: ubuntu-latest
@@ -70,51 +71,43 @@ jobs:
             echo "No lintable files changed."
           fi
 
-  # Production dependencies must have no high or critical advisory. Dev-only tooling is
-  # reported in the job log but doesn't block (it never reaches visitors).
-  audit:
+  # Three short checks on one runner, because waiting for a runner can take longer than all of them. Each runs
+  # even when one before it failed.
+  safety:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+      # Production dependencies must have no high or critical advisory. Dev-only tooling is reported in the
+      # job log but doesn't block (it never reaches visitors).
       - name: Production dependencies (blocking)
         run: npm audit --omit=dev --audit-level=high
       - name: All dependencies (report only)
+        if: ${{ !cancelled() }}
         run: npm audit --audit-level=high || echo "::warning::Dev-only dependencies have advisories; see the log above."
-
-  # Workflow files are checked like code: a YAML or expression mistake here would otherwise only
-  # show up when the workflow is triggered (and a broken nightly says nothing at all).
-  workflows:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@v4
-      - name: actionlint
+      # Workflow files are checked like code: a YAML or expression mistake here would otherwise only
+      # show up when the workflow is triggered (and a broken nightly says nothing at all).
+      - name: Workflow files (actionlint)
+        if: ${{ !cancelled() }}
         run: |
           curl -sSfL -o actionlint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
           echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  actionlint.tgz" | sha256sum -c -
           tar xzf actionlint.tgz actionlint
           ./actionlint -color
-
-  secrets:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Install gitleaks
+      - name: Secrets in the commits of this change (gitleaks)
+        if: ${{ !cancelled() }}
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz
           echo "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  gitleaks.tgz" | sha256sum -c -
           tar xzf gitleaks.tgz gitleaks
-      - name: Scan the commits in this change
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: ./gitleaks git --no-banner --redact --log-opts="$PR_BASE..HEAD" .
+          ./gitleaks git --no-banner --redact --log-opts="$PR_BASE..HEAD" .
 
   # Red while the pull request has a database change that can lose stored data and the founder hasn't approved it
   # in the portal. Never merge past it: a migration may reach the live database before the release asks.
@@ -136,13 +129,15 @@ jobs:
         continue-on-error: true
       - run: node scripts/release.mjs data
 
-  # Everything is green: merge, and start the release at once. A draft is never merged, so that is how to hold one.
+  # Everything is green: merge, and start the release at once. A failed, skipped or missing check means no merge.
+  # Only for the owner's own pull requests from this repository: never a fork, another author or a bot.
+  # A draft is never merged, so that is how to hold one.
   # Merged with the workflow's own token, GitHub starts no other workflow for it, so the release is started here.
   # That token may not merge a change to .github/workflows, and a conflict stops it too: then merge by hand.
   merge:
     name: Merge
-    needs: [stored-data, typecheck, unit, lint, audit, workflows, secrets]
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && github.event.pull_request.user.type != 'Bot'
+    needs: [stored-data, build, unit, lint, safety]
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && github.event.pull_request.user.login == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -169,7 +164,7 @@ jobs:
   # Stage 1 of the release pipeline: the pull request's change request shows these checks
   # (docs/releases.md). Reporting never blocks a merge. Forks get no identity token, so they don't report.
   report:
-    needs: [stored-data, typecheck, unit, lint, audit, workflows, secrets]
+    needs: [stored-data, build, unit, lint, safety]
     # Not always(): a run cancelled by a newer push would be reported as failed checks.
     if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
