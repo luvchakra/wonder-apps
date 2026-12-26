@@ -21,7 +21,7 @@ const reply = (status: number, body: object) => NextResponse.json(body, { status
 /**
  * Sends one "[Test]" copy of every email this site sends to EMAIL_CHECK_TO, to see how each arrives.
  * The address comes only from the settings, never from the request, and the usual recipients get
- * nothing. Off unless EMAIL_CHECK_KEY and EMAIL_CHECK_TO are both set.
+ * nothing. `?only=contact,signIn` sends just those. Off unless EMAIL_CHECK_KEY and EMAIL_CHECK_TO are both set.
  */
 export async function POST(req: Request) {
   const key = process.env.EMAIL_CHECK_KEY ?? "";
@@ -49,14 +49,21 @@ export async function POST(req: Request) {
     collectionAlert: () => alertOnProblems({ ok: false, stored: 0, ms: 0, periods: {}, products: [{ slug: "sample", status: "unreachable", note: "this is only a test" }] }, { sample: "Sample product" }, to),
     progressAlert: () => alertOnProgress([{ slug: "sample", ok: false, error: "this is only a test" }], { sample: "Sample product" }, to),
   };
-  // One at a time: the mailbox refuses many connections at once.
-  const sent: Record<string, boolean> = {};
+  const only = new URL(req.url).searchParams.get("only")?.split(",");
+  // One at a time, because the mailbox may refuse many connections at once. Stop before the platform would.
+  const sent: Record<string, boolean | "no time left"> = {};
+  const started = Date.now();
   for (const [name, go] of Object.entries(emails)) {
+    if (only && !only.includes(name)) continue;
+    if (Date.now() - started > 35_000) {
+      sent[name] = "no time left";
+      continue;
+    }
     sent[name] = await go().catch((e: unknown) => {
       console.error(`[email-check] ${name}:`, e instanceof Error ? e.message : e);
       return false;
     });
   }
-  const ok = Object.values(sent).every(Boolean);
+  const ok = Object.values(sent).every((v) => v === true);
   return reply(ok ? 200 : 502, { ok, sent });
 }

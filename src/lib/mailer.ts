@@ -22,6 +22,12 @@ export const mailConfigured = () => smtp().pass.length > 0;
 /** The From line: CONTACT_FROM if set, otherwise the signed-in mailbox. */
 export const defaultFrom = () => process.env.CONTACT_FROM || `WonderApps <${smtp().user}>`;
 
+/** The connection failed before the server greeted us, so nothing was sent and a second try can't make a duplicate. */
+function neverConnected(e: unknown): boolean {
+  const { code, timeoutType } = e as { code?: string; timeoutType?: string };
+  return timeoutType === "CONNECT_TIMEOUT" || timeoutType === "GREETING_TIMEOUT" || code === "EDNS";
+}
+
 export async function sendMail(opts: {
   to: string[];
   subject: string;
@@ -43,11 +49,11 @@ export async function sendMail(opts: {
       secure: port === 465,
       auth: { user, pass },
       // Fail fast inside a serverless function rather than hang until the platform kills it.
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
+      connectionTimeout: 8_000,
+      greetingTimeout: 8_000,
       socketTimeout: 20_000,
     });
-    await transport.sendMail({
+    const message = {
       from: opts.from || defaultFrom(),
       to: opts.to,
       replyTo: opts.replyTo,
@@ -56,7 +62,14 @@ export async function sendMail(opts: {
       html: opts.html,
       amp: opts.amp,
       messageId: opts.messageKey ? `<${opts.messageKey.replace(/[^\w.-]/g, "-")}@${user.split("@")[1] ?? "wonderapps.biz"}>` : undefined,
-    });
+    };
+    try {
+      await transport.sendMail(message);
+    } catch (e) {
+      if (!neverConnected(e)) throw e;
+      console.warn("[mail] the mail server didn't answer; trying once more.");
+      await transport.sendMail(message);
+    }
     return { ok: true };
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : "send failed" };
