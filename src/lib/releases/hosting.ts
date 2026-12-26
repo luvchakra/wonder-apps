@@ -1,0 +1,120 @@
+import "server-only";
+import { seal, unseal, vaultReady } from "@/lib/connections/vault";
+import type { AppId } from "./model";
+import { readKeys, saveKey } from "./store";
+
+/**
+ * Switches which version of an app its live address shows, through the hosting service's API. Each app has
+ * its own key, encrypted in private.release_keys. RELEASE_HOSTING_KEY is only the fallback for this site
+ * itself ("team/project/key"). A key is never logged or sent to a page.
+ */
+const API = "https://api.vercel.com";
+const HOSTS: Record<AppId, string> = { home: "home.wonderapps.biz", ark: "ark.wonderapps.biz", works: "works.wonderapps.biz", wise: "waysofwise.com", id: "id.wonderapps.biz", creator: "creator.wonderapps.biz", hub: "wonderapps.biz" };
+
+export type Hosting = { app: AppId; key: string; project: string; team: string | null };
+const ref = (app: AppId) => `release-key:${app}`;
+
+function fromEnv(app: AppId): Hosting | null {
+  const [team, project, key] = (process.env.RELEASE_HOSTING_KEY ?? "").trim().split("/");
+  return app === "hub" && team && project && key ? { app, team, project, key } : null;
+}
+
+export async function hostingFor(app: AppId): Promise<Hosting | null> {
+  const k = (await readKeys()).find((x) => x.app === app);
+  const key = k && unseal(ref(app), k.sealed)?.toString("utf8");
+  return k && key ? { app, key, project: k.project_id, team: k.team_id } : fromEnv(app);
+}
+
+export type KeyState = { last4: string; updatedAt: string | null } | null;
+/** Which apps can be switched from here, for the page: the key's last four characters, never the key. */
+export async function keyStates(): Promise<Partial<Record<AppId, KeyState>>> {
+  const out: Partial<Record<AppId, KeyState>> = {};
+  const env = fromEnv("hub");
+  if (env) out.hub = { last4: env.key.slice(-4), updatedAt: null };
+  for (const k of await readKeys()) if (Object.hasOwn(HOSTS, k.app)) out[k.app as AppId] = { last4: k.last4, updatedAt: k.updated_at };
+  return out;
+}
+
+async function call(key: string, team: string | null, path: string, body?: object): Promise<{ status: number; json: Record<string, unknown> }> {
+  const url = new URL(path, API);
+  if (team) url.searchParams.set("teamId", team);
+  const res = await fetch(url, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${key}`, ...(body && { "Content-Type": "application/json" }) },
+    ...(body && { body: JSON.stringify(body) }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  return { status: res.status, json: ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown> };
+}
+const api = (h: Hosting, path: string, body?: object) => call(h.key, h.team, path, body);
+
+/** Checks a pasted key against the app's live address, works out its project, and stores it encrypted. */
+export async function connect(app: AppId, raw: string, actor: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const key = raw.trim();
+  if (!/^[A-Za-z0-9_-]{20,200}$/.test(key)) return { ok: false, error: "That doesn't look like a key. Copy it again, without spaces." };
+  if (!vaultReady()) return { ok: false, error: "Keys can't be stored on this deployment (CONNECTIONS_KEY_SECRET isn't set)." };
+  const teams = await call(key, null, "/v2/teams?limit=50");
+  if (teams.status === 401 || teams.status === 403) return { ok: false, error: "Vercel refused that key." };
+  const ids = ((teams.json.teams ?? []) as { id: string }[]).map((t) => t.id);
+  for (const team of [...ids, null]) {
+    const { status, json } = await call(key, team, `/v4/aliases/${HOSTS[app]}`);
+    if (status !== 200 || typeof json.projectId !== "string") continue;
+    await saveKey(app, { sealed: seal(ref(app), Buffer.from(key)), last4: key.slice(-4), project: json.projectId, team }, actor);
+    return { ok: true };
+  }
+  return { ok: false, error: `That key can't reach the project behind ${HOSTS[app]}. Make it in the Vercel account that owns the app.` };
+}
+
+type Deployment = { uid: string };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const liveId = async (h: Hosting) => (await api(h, `/v4/aliases/${HOSTS[h.app]}`)).json.deploymentId;
+async function built(h: Hosting, sha: string): Promise<Deployment[]> {
+  const { status, json } = await api(h, `/v6/deployments?projectId=${h.project}&target=production&state=READY&sha=${sha}&limit=10`);
+  if (status !== 200) throw new Error(`Vercel answered ${status} when asked for its versions.`);
+  return (json.deployments ?? []) as Deployment[];
+}
+
+async function becomes(h: Hosting, uid: string, seconds: number): Promise<boolean> {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(1500)) if ((await liveId(h)) === uid) return true;
+  return false;
+}
+
+/** Puts a version that is built and waiting on the live address. True when it is there. */
+export async function promote(h: Hosting, sha: string): Promise<boolean> {
+  const [d] = await built(h, sha);
+  if (!d) return false;
+  if ((await liveId(h)) === d.uid) return true;
+  const { status } = await api(h, `/v10/projects/${h.project}/promote/${d.uid}`, {});
+  return status < 300 && becomes(h, d.uid, 45);
+}
+
+/**
+ * Goes back to a version that was live before. The one before the current switches in seconds. The free
+ * plan keeps only that one ready, so an older one is built again from the same code first (a few minutes).
+ */
+export async function switchTo(h: Hosting, sha: string): Promise<{ ok: true; instant: boolean } | { ok: false; why: string }> {
+  const list = await built(h, sha);
+  const now = await liveId(h);
+  if (list.some((d) => d.uid === now)) return { ok: true, instant: true };
+  for (const d of list) {
+    const { status } = await api(h, `/v1/projects/${h.project}/rollback/${d.uid}`, {});
+    if (status < 300) return (await becomes(h, d.uid, 60)) ? { ok: true, instant: true } : { ok: false, why: "Vercel accepted the rollback but didn't switch the site." };
+    if (status === 401) return { ok: false, why: "Vercel refused the hosting key. Save a new one." };
+    if (status === 409) return { ok: false, why: "Vercel is still busy with another switch. Try again in three minutes." };
+  }
+  if (!list.length) return { ok: false, why: "Vercel no longer has that version." };
+  const info = await api(h, `/v9/projects/${h.project}`);
+  const again = await api(h, "/v13/deployments?forceNew=1", { name: info.json.name, project: h.project, target: "production", deploymentId: list[0].uid });
+  const uid = again.json.id;
+  if (again.status >= 300 || typeof uid !== "string") return { ok: false, why: `Vercel couldn't build that version again (it answered ${again.status}).` };
+  for (const end = Date.now() + 200_000; Date.now() < end; await wait(4000)) {
+    const state = (await api(h, `/v13/deployments/${uid}`)).json.readyState;
+    if (state === "ERROR" || state === "CANCELED") return { ok: false, why: "Building that version again failed." };
+    if (state !== "READY") continue;
+    if ((await liveId(h)) !== uid) await api(h, `/v10/projects/${h.project}/promote/${uid}`, {});
+    return (await becomes(h, uid, 45)) ? { ok: true, instant: false } : { ok: false, why: "It was built again, but Vercel didn't switch the site to it." };
+  }
+  return { ok: false, why: "Building that version again took too long." };
+}

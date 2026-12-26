@@ -1,0 +1,194 @@
+import { z } from "zod";
+
+/**
+ * A change request: one change on its way to an app's live site, from the pull request to the live
+ * check. The pipeline (scripts/release.mjs, in each app's own GitHub workflow) reports; the rules for
+ * what happens next are here, with no database or clock, so they can be tested.
+ */
+export const APPS = {
+  home: "WonderHome",
+  ark: "WonderArk",
+  works: "WonderWorks",
+  wise: "Ways of Wise",
+  id: "WonderID",
+  creator: "Wonder Creator",
+  hub: "WonderApps",
+} as const;
+export type AppId = keyof typeof APPS;
+
+export const STAGES = ["checks", "test", "candidate", "golive", "live"] as const;
+export type StageId = (typeof STAGES)[number];
+export const STAGE: Record<StageId, { label: string; what: string }> = {
+  checks: { label: "Checks", what: "Unit tests, code checks and security checks, before the change is accepted." },
+  test: { label: "Test site", what: "Every browser test, with test data only." },
+  candidate: { label: "Final check", what: "The exact version that will go live, tested before visitors can reach it." },
+  golive: { label: "Go live", what: "Moves to the live address by itself, or waits for your answer when there is doubt." },
+  live: { label: "Live check", what: "The live site is tested and the tickets are closed." },
+};
+
+const text = (max: number) => z.string().trim().max(max);
+const link = z.url({ protocol: /^https$/ }).max(500);
+const sha = z.string().regex(/^[0-9a-f]{40}$/);
+const count = z.number().int().min(0).max(1_000_000);
+
+const suite = z.object({
+  name: text(80).min(1),
+  passed: count,
+  failed: count,
+  /** Passed only on a second try. */
+  flaky: count.default(0),
+  notRun: count.default(0),
+  seconds: z.number().min(0).max(100_000).optional(),
+  problems: z.array(z.object({ title: text(300), error: text(600).default("") })).max(20).default([]),
+});
+export type Suite = z.infer<typeof suite>;
+
+const stageStatus = z.enum(["running", "passed", "failed", "waiting"]);
+const stage = z.object({ status: stageStatus, at: z.string(), ended: z.string().optional(), note: text(1000).optional(), suites: z.array(suite).max(12).optional(), run: link.optional(), site: link.optional() });
+export type Stage = z.infer<typeof stage>;
+
+const reason = z.object({ key: z.string().regex(/^[\w./-]{1,160}$/), text: text(500).min(1) });
+export type Reason = z.infer<typeof reason>;
+const ticketIds = z.array(z.string().regex(/^[a-z]{1,30}-\d{1,6}$/)).max(40);
+const dataChange = z.enum(["none", "additive", "breaking"]).default("none");
+const pr = z.object({ n: z.number().int().min(1), title: text(300) });
+
+/**
+ * proposed: a pull request. approved: a yes, or a rollback, whose live check the pipeline still has to run.
+ * live: what visitors see, one per app. past: was live until a newer version. superseded: never live, a newer version carries it.
+ */
+export const STATES = { proposed: "In review", running: "In the pipeline", held: "Needs your answer", approved: "Going live", live: "Live now", past: "Earlier version", failed: "Stopped", rejected: "Rejected", rolledback: "Rolled back", superseded: "Replaced", closed: "Dropped" } as const;
+export type State = keyof typeof STATES;
+
+export const change = z.object({
+  kind: z.enum(["change", "rollback"]).default("change"),
+  title: text(300),
+  /** The app's version number (12 is v12), given when it reaches the live address. A rollback has the number it went back to. */
+  release: z.number().int().min(1).optional(),
+  /** What it does to stored data. After a breaking change, the version before may not work any more. */
+  data: dataChange,
+  state: z.enum(Object.keys(STATES) as [State, ...State[]]),
+  sha: sha,
+  prs: z.array(pr).max(60),
+  /** Every ticket it mentions, and those it says it fixes. */
+  tickets: ticketIds,
+  fixes: ticketIds,
+  reasons: z.array(reason).max(40).default([]),
+  /** What to look at before answering, one step per line. */
+  check: text(4000).default(""),
+  candidate: link.optional(),
+  liveUrl: link.optional(),
+  /** Where to put the version before this one back. */
+  rollback: link.optional(),
+  stages: z.partialRecord(z.enum(STAGES), stage),
+  decision: z.object({ answer: z.enum(["approved", "rejected"]), by: text(200), at: z.string(), note: text(2000) }).optional(),
+  liveAt: z.string().optional(),
+  replacedBy: z.number().int().optional(),
+  log: z.array(z.object({ at: z.string(), by: text(200), text: text(2500) })).max(200),
+});
+export type Change = z.infer<typeof change>;
+export type ChangeRow = Change & { id: number; app: AppId; version: number; createdAt: string; updatedAt: string };
+
+export const versionName = (c: Pick<Change, "release">) => (c.release ? `v${c.release}` : "");
+export const changeNumber = (id: number) => `CHG-${id}`;
+export const changePath = (id: number) => `/dashboard/tickets/changes/${id}`;
+export const isApp = (v: string): v is AppId => Object.hasOwn(APPS, v);
+
+/* ---------------------------------------------------------------- what the pipeline may send */
+
+const evidence = { suites: z.array(suite).max(12).default([]), note: text(1000).optional(), run: link.optional(), site: link.optional() };
+const about = { title: text(300).min(1), sha, tickets: ticketIds, fixes: ticketIds, reasons: z.array(reason).max(40).default([]), check: text(4000).default(""), data: dataChange };
+const id = z.number().int().min(1);
+
+export const report = z.discriminatedUnion("action", [
+  // From a pull request.
+  z.object({ action: z.literal("checks"), pr: z.number().int().min(1), status: z.enum(["running", "passed", "failed"]), ...about, ...evidence }),
+  z.object({ action: z.literal("dropped"), pr: z.number().int().min(1) }),
+  // From the main branch.
+  z.object({ action: z.literal("base") }),
+  z.object({ action: z.literal("open"), prs: z.array(pr).max(60), candidate: link.optional(), liveUrl: link.optional(), rollback: link.optional(), run: link.optional(), ...about }),
+  z.object({ action: z.literal("stage"), id, stage: z.enum(STAGES), status: z.enum(["running", "passed", "failed"]), ...evidence }),
+  z.object({ action: z.literal("gate"), id }),
+  z.object({ action: z.literal("promote"), id }),
+  z.object({ action: z.literal("abort"), id, note: text(1000).optional(), run: link.optional() }),
+  z.object({ action: z.literal("next") }),
+]);
+export type Report = z.infer<typeof report>;
+export const PR_ACTIONS: readonly Report["action"][] = ["checks", "dropped"];
+
+/* ---------------------------------------------------------------- the rules */
+
+const PIPELINE = "Release pipeline";
+/** Nothing heard for this long means the run died without saying so. */
+export const STALE_MS = 90 * 60_000;
+/** Still moving, or stopped with the change not live. A newer version replaces all of these. */
+const UNFINISHED: readonly State[] = ["running", "held", "approved", "failed", "rejected"];
+
+export const isMoving = (c: Pick<Change, "state">) => c.state === "running" || c.state === "approved";
+export const isStale = (c: Pick<ChangeRow, "state" | "updatedAt">, now: Date) => isMoving(c) && now.getTime() - Date.parse(c.updatedAt) > STALE_MS;
+
+export function logged(c: Change, now: Date, line: string, by = PIPELINE): Change {
+  return { ...c, log: [...c.log, { at: now.toISOString(), by, text: line }].slice(-200) };
+}
+
+export function withStage(c: Change, s: StageId, patch: Omit<Partial<Stage>, "at" | "ended"> & { status: Stage["status"] }, now: Date): Change {
+  const before = c.stages[s];
+  const at = before && before.status !== "passed" && before.status !== "failed" ? before.at : now.toISOString();
+  const ended = patch.status === "passed" || patch.status === "failed" ? now.toISOString() : undefined;
+  return { ...c, stages: { ...c.stages, [s]: { ...patch, at, ended } } };
+}
+
+const sum = (l: Suite[] | undefined, k: "passed" | "failed" | "flaky" | "notRun") => (l ?? []).reduce((n, s) => n + s[k], 0);
+/** "119 passed, 1 on a second try". Empty when the stage reported no tests. */
+export function resultText(l: Suite[] | undefined): string {
+  if (!l?.length) return "";
+  const [failed, passed, flaky, notRun] = [sum(l, "failed"), sum(l, "passed"), sum(l, "flaky"), sum(l, "notRun")];
+  return [failed && `${failed} failed`, `${passed} passed`, flaky && `${flaky} on a second try`, notRun && `${notRun} not run`].filter(Boolean).join(", ");
+}
+
+/** What a person must answer before it goes live: every reason nobody has approved yet for this app. */
+export function openReasons(c: ChangeRow, all: ChangeRow[]): Reason[] {
+  const approved = new Set(all.filter((x) => x.app === c.app && x.decision?.answer === "approved").flatMap((x) => x.reasons.map((r) => r.key)));
+  return c.reasons.filter((r) => !approved.has(r.key));
+}
+
+/** The changes a new version replaces: unfinished ones, and pull requests that are part of it. */
+export const replacedBy = (all: ChangeRow[], app: AppId, keep: number | null, prs: number[]) =>
+  all.filter((c) => c.app === app && c.id !== keep && (UNFINISHED.includes(c.state) || (c.state === "proposed" && c.prs.some((p) => prs.includes(p.n)))));
+
+/** Its change request, if the pull request (or an earlier run of the same version) already has one. */
+export function existing(all: ChangeRow[], app: AppId, versionSha: string, prs: number[]): ChangeRow | undefined {
+  const mine = all.filter((c) => c.app === app);
+  return mine.find((c) => c.sha === versionSha && c.state !== "proposed" && c.state !== "superseded") ?? mine.find((c) => c.state === "proposed" && c.prs.some((p) => p.n === prs.at(-1)));
+}
+
+/** The version visitors get: the newest one that reached the live address, whatever its live check said. */
+export const serving = (all: ChangeRow[], app: AppId) => all.find((c) => c.app === app && c.stages.golive?.status === "passed" && c.release && c.state !== "rolledback");
+export const nextRelease = (all: ChangeRow[], app: AppId) => Math.max(0, ...all.filter((c) => c.app === app).map((c) => c.release ?? 0)) + 1;
+
+/** The versions the live site can go back to, newest first: each one was live and passed its live check. */
+export function rollbackTargets(all: ChangeRow[], app: AppId): ChangeRow[] {
+  const now = serving(all, app);
+  return all.filter((c) => c.app === app && c.kind === "change" && (c.state === "live" || c.state === "past") && c.release && now?.release && c.release < now.release);
+}
+/** What going back to `to` takes off the live site. */
+export const undoneBy = (all: ChangeRow[], to: ChangeRow) => all.filter((c) => c.app === to.app && c.kind === "change" && (c.release ?? 0) > to.release! && ["live", "past", "failed"].includes(c.state));
+
+/** A version that was rolled back needs a person's eye before it goes out again: its tests missed the problem the first time. */
+export const againReasons = (all: ChangeRow[], app: AppId, prs: number[]): Reason[] =>
+  all.filter((c) => c.app === app && c.state === "rolledback" && c.prs.some((p) => prs.includes(p.n))).map((c) => ({ key: `again-${c.id}`, text: `It includes ${changeNumber(c.id)} again, which was rolled back. Check that its problem is gone.` }));
+
+/* ---------------------------------------------------------------- what the pages show */
+
+/** Failed, and nothing newer has gone live since. */
+export const problems = (all: ChangeRow[]) => all.filter((c) => c.state === "failed" && !all.some((x) => x.app === c.app && x.id > c.id && (x.state === "live" || x.state === "past")));
+export const needAnswer = (all: ChangeRow[]) => all.filter((c) => c.state === "held");
+export const broke = (c: Change): StageId | undefined => STAGES.find((s) => c.stages[s]?.status === "failed");
+/** For one app: the changes on their way (furthest along first), and what is live now. */
+export function appView(all: ChangeRow[], app: AppId) {
+  const mine = all.filter((c) => c.app === app);
+  const stuck = problems(mine);
+  const order: State[] = ["held", "failed", "approved", "running", "proposed"];
+  const active = mine.filter((c) => c.state === "proposed" || c.state === "held" || isMoving(c) || stuck.includes(c)).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || b.id - a.id);
+  return { active, live: mine.find((c) => c.state === "live"), recent: mine.filter((c) => !active.includes(c)).slice(0, 5), connected: mine.length > 0 };
+}

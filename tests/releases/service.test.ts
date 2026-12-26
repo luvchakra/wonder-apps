@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { alertWords, buildAlert } from "../../src/lib/releases/alert-email";
+import { againReasons, problems, report, rollbackTargets, serving, undoneBy, type Change, type ChangeRow, type Report } from "../../src/lib/releases/model";
+import { handleReport } from "../../src/lib/releases/service";
+import { readReleases } from "../../src/lib/releases/store";
+
+/** The database, as its functions behave, in memory. */
+type Rel = { id: number; app: string; data: Change; version: number; created_at: string; updated_at: string };
+type Ticket = { collection: string; id: string; data: Record<string, unknown>; version: number; updated_at: string; updated_by: string };
+let releases: Rel[] = [];
+let tickets: Ticket[] = [];
+
+const at = "2026-12-26T00:00:00Z";
+const rpc: Record<string, (b: Record<string, never>) => unknown> = {
+  release_list: () => [...releases].sort((a, b) => b.id - a.id),
+  release_get: (b) => releases.filter((r) => r.id === b.p_id),
+  release_save: (b) => {
+    if (b.p_id === null) return releases.push({ id: releases.length + 1, app: b.p_app, data: b.p_data, version: 1, created_at: at, updated_at: new Date().toISOString() });
+    const r = releases.find((x) => x.id === b.p_id && x.version === b.p_version);
+    if (!r) return null;
+    Object.assign(r, { data: b.p_data, version: r.version + 1, updated_at: new Date().toISOString() });
+    return r.id;
+  },
+  plan_records_all: () => tickets,
+  plan_record_save: (b) => {
+    const t = tickets.find((x) => x.id === b.p_id && x.version === b.p_version);
+    if (!t) return null;
+    Object.assign(t, { data: { ...t.data, ...(b.p_patch as object) }, version: t.version + 1 });
+    return t.version;
+  },
+};
+globalThis.fetch = (async (url: string, init: RequestInit) => Response.json(rpc[String(url).split("/rpc/")[1]](JSON.parse(String(init.body))))) as typeof fetch;
+
+beforeEach(() => {
+  process.env.PROGRESS_WRITE_KEY = "k";
+  process.env.TICKET_EMAIL_TO = "";
+  process.env.DASHBOARD_ALLOWED_EMAILS = "";
+  releases = [];
+  tickets = ["home-1", "home-2", "works-1"].map((id) => ({ collection: "issues", id, data: { title: "T", app: id.split("-")[0], who: "claude", status: "doing", next: "Fix it" }, version: 1, updated_at: at, updated_by: "x" }));
+});
+
+const sha = (c: string) => c.repeat(40);
+const send = async (r: object) => {
+  const { status, body } = await handleReport("home", report.parse(r) as Report);
+  return { status, ...(body as { id: number; go: boolean; skip: boolean; approved: unknown[]; sha: string; release: number }) };
+};
+const passed = { status: "passed", suites: [{ name: "Tests", passed: 9, failed: 0 }] };
+const open = (over: object = {}) => send({ action: "open", title: "A change", sha: sha("a"), prs: [{ n: 1, title: "A change" }], tickets: ["home-1", "home-2"], fixes: ["home-1"], ...over });
+async function tested(id: number) {
+  for (const stage of ["test", "candidate"]) await send({ action: "stage", id, stage, ...passed });
+  return send({ action: "gate", id });
+}
+async function live(id: number) {
+  await send({ action: "stage", id, stage: "golive", ...passed });
+  return send({ action: "stage", id, stage: "live", ...passed });
+}
+const all = async () => (await readReleases()).changes;
+const row = async (id: number) => (await all()).find((c) => c.id === id) as ChangeRow;
+const ticket = (id: string) => tickets.find((t) => t.id === id)!.data as { status: string; next: string; activity?: { kind: string; text: string }[] };
+
+test("a tested change goes live by itself, gets a version number, closes what it fixes and only comments on the rest", async () => {
+  const pr = await send({ action: "checks", pr: 1, title: "A change", sha: sha("9"), tickets: ["home-1"], fixes: ["home-1"], ...passed });
+  const { id, skip } = await open();
+  assert.equal(id, pr.id, "the pull request's change request carries on");
+  assert.equal(skip, false);
+  assert.equal((await tested(id)).go, true);
+  assert.equal((await live(id)).release, 1);
+  const c = await row(id);
+  assert.deepEqual([c.state, c.release, Object.values(c.stages).every((s) => s.status === "passed")], ["live", 1, true]);
+  assert.deepEqual([ticket("home-1").status, ticket("home-1").next], ["done", "None. This is fixed."]);
+  assert.ok(ticket("home-1").activity!.some((a) => a.kind === "change" && a.text.includes("In progress → Done")));
+  assert.equal(ticket("home-2").status, "doing");
+  assert.ok(ticket("home-2").activity!.some((a) => a.text.includes("CHG-1 (v1)")));
+  assert.equal((await send({ action: "base" })).sha, sha("a"));
+  assert.equal((await open()).skip, true, "the same version built again releases nothing");
+});
+
+test("nothing goes live without passing both test stages", async () => {
+  const { id } = await open();
+  assert.equal((await send({ action: "gate", id })).status, 409);
+  await send({ action: "stage", id, stage: "test", ...passed });
+  assert.equal((await send({ action: "gate", id })).status, 409);
+});
+
+test("a failure stops it, leaves the tickets open and says the live site wasn't changed", async () => {
+  const { id } = await open();
+  await send({ action: "stage", id, stage: "test", status: "failed", suites: [{ name: "Browser tests", passed: 3, failed: 1, problems: [{ title: "contact form <b>", error: "x" }] }] });
+  const c = await row(id);
+  assert.equal(c.state, "failed");
+  assert.equal(ticket("home-1").status, "doing");
+  assert.equal((await send({ action: "gate", id })).status, 409);
+  assert.deepEqual(problems(await all()).map((x) => x.id), [id]);
+  const mail = buildAlert(c, "stopped", "https://wonderapps.biz");
+  assert.match(mail.subject, /^WonderHome: CHG-1 stopped \(HOME-1, HOME-2\)$/);
+  assert.match(mail.text, /live site was not changed/);
+  assert.ok(mail.html.includes("contact form &lt;b&gt;") && !/<img/i.test(mail.html));
+});
+
+test("doubt holds it for an answer; what was approved once isn't asked again", async () => {
+  const reasons = [{ key: "pr-1", text: "Look at the price." }];
+  const first = await open({ reasons, check: "1. Open the page\n2. Read the price" });
+  assert.equal((await tested(first.id)).go, false);
+  const c = await row(first.id);
+  assert.equal(c.state, "held");
+  assert.deepEqual(alertWords(c).steps, ["Open the page", "Read the price", "Press Approve or Reject on the change request."]);
+  assert.deepEqual((await send({ action: "next" })).approved, []);
+
+  Object.assign(releases[0].data, { state: "approved", decision: { answer: "approved", by: "x", at, note: "" } });
+  assert.deepEqual((await send({ action: "next" })).approved, [{ id: 1, sha: sha("a") }]);
+  const second = await open({ sha: sha("b"), prs: [{ n: 1, title: "A" }, { n: 2, title: "B" }], reasons });
+  assert.deepEqual([(await row(1)).state, (await row(1)).replacedBy], ["superseded", second.id]);
+  assert.equal((await tested(second.id)).go, true);
+});
+
+test("an app can't touch another app's tickets or change requests", async () => {
+  const { id } = await open({ tickets: ["works-1", "home-1"], fixes: ["works-1"] });
+  assert.deepEqual([(await row(id)).tickets, (await row(id)).fixes], [["home-1"], []]);
+  const r = await handleReport("works", report.parse({ action: "stage", id, stage: "test", ...passed }) as Report);
+  assert.equal(r.status, 409);
+});
+
+test("rollback: the versions to choose from, what each undoes, and a second look when the change comes back", async () => {
+  for (const [i, c] of ["a", "b", "c"].entries()) {
+    const { id } = await open({ sha: sha(c), prs: [{ n: i + 1, title: c }], data: i === 2 ? "breaking" : "none" });
+    await tested(id);
+    await live(id);
+  }
+  const l = await all();
+  assert.equal(serving(l, "home")?.release, 3);
+  assert.deepEqual(rollbackTargets(l, "home").map((c) => c.release), [2, 1]);
+  assert.deepEqual(undoneBy(l, l.find((c) => c.release === 1)!).map((c) => c.release), [3, 2]);
+  assert.deepEqual(l.map((c) => c.state), ["live", "past", "past"]);
+
+  releases[2].data.state = "rolledback";
+  assert.deepEqual(againReasons(await all(), "home", [3]).map((r) => r.key), ["again-3"]);
+  const again = await open({ sha: sha("d"), prs: [{ n: 3, title: "c" }, { n: 4, title: "d" }] });
+  assert.equal((await tested(again.id)).go, false);
+});
+
+test("a version whose live check failed can be rolled back to the one before", async () => {
+  const one = await open();
+  await tested(one.id);
+  await live(one.id);
+  const two = await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] });
+  await tested(two.id);
+  await send({ action: "stage", id: two.id, stage: "golive", ...passed });
+  await send({ action: "stage", id: two.id, stage: "live", status: "failed", suites: [] });
+  const l = await all();
+  assert.equal(serving(l, "home")?.id, two.id);
+  assert.deepEqual(rollbackTargets(l, "home").map((c) => c.id), [one.id]);
+  assert.match(alertWords(l[0]).what, /went live/);
+});
