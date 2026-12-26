@@ -633,7 +633,7 @@
           "value": "Free until 31 March 2027 · plans to follow"
         }
       ],
-      "stage": "Live product · free until 31 March 2027",
+      "stage": "Live product",
       "accent": "oklch(0.49 0.09 190)",
       "market": {
         "lede": "Dual-income, multi-generational homes with school-age children, domestic help and dense admin are the norm across India's metros and a fast-growing share of homes worldwide. They already pay for convenience — delivery, tutoring, help — but nobody sells them coordination.",
@@ -968,7 +968,7 @@
           "value": "Free until 31 March 2027 · plans to follow"
         }
       ],
-      "stage": "Live product · free until 31 March 2027",
+      "stage": "Live product",
       "accent": "oklch(0.55 0.23 285)",
       "market": {
         "lede": "Job search is universal, recurring and painful. Incumbent boards monetise employers; the candidate side is under-served by tools that either spam or overreach. Remote-first hiring has widened the field a single person must scan.",
@@ -1297,7 +1297,7 @@
           "value": "Free until 31 March 2027 · plans to follow"
         }
       ],
-      "stage": "Live product · free until 31 March 2027",
+      "stage": "Live product",
       "accent": "oklch(0.6 0.21 350)",
       "market": {
         "lede": "Creators are the fastest-growing independent workforce online, and generative AI is changing how they work. The tools they use are split between capture apps, editors and social platforms; none keeps the thread from first idea to published, rights-aware work.",
@@ -1630,7 +1630,7 @@
           "value": "Free until 31 March 2027 · plans to follow"
         }
       ],
-      "stage": "Live platform · five modules, free until 31 March 2027",
+      "stage": "Live platform · five modules",
       "accent": "oklch(0.605 0.217 257)",
       "market": {
         "lede": "Businesses with a warehouse, a field crew, a sales pipeline and a tax identity — trades, distributors, installers, service companies — are too complex for a single-purpose app and too small for an enterprise suite. India's GST regime makes structured, compliant data non-optional.",
@@ -2258,7 +2258,7 @@
         "04": "Voice conversation works in the app; its final release checks are still open",
         "08": "School connections and the children’s trivia game are in progress"
       },
-      "stage": "Live product · free until 31 March 2027",
+      "stage": "Live product",
       "accent": "oklch(0.49 0.09 190)",
       "rowLabel": "Backlog module",
       "sourceUrl": "https://github.com/luvchakra/wonder-home/blob/main/docs/PROGRESS.md",
@@ -2277,7 +2277,7 @@
         "8": "How often scheduled searches run is still limited",
         "13": "Résumé coaching is partly done; two-way calendar sync is not started"
       },
-      "stage": "Live product · free until 31 March 2027",
+      "stage": "Live product",
       "accent": "oklch(0.55 0.23 285)",
       "rowLabel": "Epic",
       "sourceUrl": "https://github.com/luvchakra/wonder-jobs/blob/main/docs/PROGRESS.md",
@@ -2320,7 +2320,7 @@
         "04": "Finance posts automatically, with statements and drill-down, cash flow and bank rules",
         "08": "Fully superseded by backlog 10 (offering-centric); no story here is abandoned work"
       },
-      "stage": "Live platform · five modules, free until 31 March 2027",
+      "stage": "Live platform · five modules",
       "accent": "oklch(0.605 0.217 257)",
       "rowLabel": "Backlog",
       "sourceUrl": "https://github.com/luvchakra/founder-collab/blob/main/docs/PROGRESS-TRACKER.md",
