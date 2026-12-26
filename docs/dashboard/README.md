@@ -264,6 +264,30 @@ and this repository is public, so none of it is ever committed**, including in t
 - Losing or changing `CONNECTIONS_KEY_SECRET` makes everything stored unreadable.
 - This repo is public: never commit a real sheet, value or outline, in tests or docs either.
 
+## Promotions
+
+`/dashboard/promotions` sends promotional email for every app from one shared Gmail mailbox. The reader
+sees the app: its sender name, logo and colour. Only the address is shared.
+
+- Three kinds of record in `private.promo_records` (migration `0016_promotions.sql`), written only by
+  `src/lib/promotions/store.ts`: the mailbox (its app password encrypted by the Connections vault), a brand
+  per app, and the wording of each email. Every version is kept, without the password. None of it is committed.
+- `render.ts` builds the email. The page's preview and the real email use the same function. The logo travels
+  inside the email, so nothing is loaded from a website and nobody is tracked.
+- Mailbox: the address and a Google app password, checked with Google before they are saved. If
+  `CONNECTIONS_KEY_SECRET` changes, enter it again.
+- Sending: the browser asks for one email at a time, five seconds apart. The server refuses it when the wording
+  or branding changed since the page was opened, or the app is on hold. Then `promo_claim` reserves the send,
+  and only then does the email leave. `promo_claim` refuses an address that said no (any app), already got this
+  email, had two from this app, or when the daily limit (all apps, 24 hours) is reached.
+- A connection that breaks halfway counts as sent: a missing email is better than a second copy. The run stops at
+  the first problem.
+- Addresses are never stored: the database keeps a salted hash (`private.promo_hash`). A list lives only in the
+  browser while it is being sent.
+- "Send me a test" goes to the signed-in person, is marked `[Test]`, isn't counted and works while an app is on hold.
+- Replies, including "no thanks", arrive in the shared mailbox. Add each no under Mailbox, Don't write again.
+- Local trial without Google: `PROMO_SMTP_HOST` and `PROMO_SMTP_PORT` point at another mail server.
+
 ## Newsletters
 
 No email from this site loads a picture from the web or hides preview text, because Gmail can answer either with

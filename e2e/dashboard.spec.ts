@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/promotions", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -60,6 +60,11 @@ test.describe("without a session", () => {
 
   test("plans can't be changed or loaded anonymously", async ({ request }) => {
     const res = await request.post("/api/dashboard/plans", { data: { action: "import", file: { records: [] } }, maxRedirects: 0 });
+    expect(res.status()).toBe(401);
+  });
+
+  test("promotional email can't be sent or set up anonymously", async ({ request }) => {
+    const res = await request.post("/api/dashboard/promotions", { data: { action: "test", id: "any" }, maxRedirects: 0 });
     expect(res.status()).toBe(401);
   });
 
@@ -189,6 +194,19 @@ test.describe("with a session", () => {
     await page.getByRole("link", { name: "Connections" }).click();
     await expect(page).toHaveURL(/\/dashboard\/connections$/);
     await expect(page.getByRole("heading", { name: "Connections isn't available on this deployment" })).toBeVisible();
+  });
+
+  test("Promotions opens and says why nothing can be sent", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "Promotions" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/promotions$/);
+    await expect(page.getByRole("heading", { name: "Promotions aren't available on this deployment" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review and send" })).toHaveCount(0);
+  });
+
+  test("a promotional email from another site is refused", async ({ request }) => {
+    const res = await request.post("/api/dashboard/promotions", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("signing in again before passwords are shown is offered to someone already signed in", async ({ page }) => {

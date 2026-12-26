@@ -100,6 +100,11 @@ Full guide: `docs/releases.md`.
 
 - Credentials are encrypted by `src/lib/connections/vault.ts` (key: `CONNECTIONS_KEY_SECRET`, hosting settings only) before they reach `private.connection_secrets` (migrations `0008`, `0012`, `0014`). Showing one needs a sign-in from the last 30 minutes and is always logged; keep both. Never log, commit or return a stored value; never add a fallback key. Guide: `docs/dashboard/README.md`, Connections.
 
+## Promotions (/dashboard/promotions): private
+
+- Promotional email for every app goes out from one shared Gmail mailbox, with the sender name, logo and colour saved per app (founder's decision, 2026-12-26). Code: `src/lib/promotions/`, tables `private.promo_*` (migration `0016`). Never commit wording, recipients or the mailbox's address.
+- A recipient's address is never stored or logged, only a keyed hash. Each send is reserved in the database before it leaves; keep that order. Nothing sends without a person pressing Send. Guide: `docs/dashboard/README.md`, Promotions.
+
 ## Careers (/careers): run by WonderJobs
 
 Mechanics: `docs/careers.md`.
@@ -118,7 +123,7 @@ Mechanics: `docs/careers.md`.
 ## Environment
 
 - Variables: `.env.example`. Defaults and key rotation: `docs/operations.md`.
-- All email (contact form, dashboard sign-in, newsletters) goes through `src/lib/mailer.ts`: GoDaddy Workspace SMTP as `connect@wonderapps.biz`. Never Resend or another email API. `CONTACT_FROM` and `NEWSLETTER_FROM` must stay on that mailbox; GoDaddy relays only from it.
+- All email (contact form, dashboard sign-in, newsletters; promotional email uses its own mailbox) goes through `src/lib/mailer.ts`: GoDaddy Workspace SMTP as `connect@wonderapps.biz`. Never Resend or another email API. `CONTACT_FROM` and `NEWSLETTER_FROM` must stay on that mailbox; GoDaddy relays only from it.
 - The contact form needs `SMTP_PASS` and `CONTACT_RECIPIENTS` (comma-separated); without them it returns 503 and logs why.
 - The progress recorder needs `PROGRESS_WRITE_KEY` and `CRON_SECRET`; without them it returns 503 and the site keeps the last day.
 

@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Briefcase, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Plug, Presentation, Ticket, Workflow } from "lucide-react";
+import { BarChart3, Briefcase, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Megaphone, Plug, Presentation, Ticket, Workflow } from "lucide-react";
 
 export type NavApp = { slug: string; name: string; color: string };
 
@@ -47,6 +47,7 @@ export function DashNav({ apps }: { apps: NavApp[] }) {
     { href: "/dashboard/connections", label: "Connections", icon: <Plug className="size-4" />, active: path === "/dashboard/connections" },
     { href: "/dashboard/development", label: "Development", icon: <Hammer className="size-4" />, active: path.startsWith("/dashboard/development") },
     { href: "/dashboard/newsletter", label: "Newsletter", icon: <Mail className="size-4" />, active: path === "/dashboard/newsletter" },
+    { href: "/dashboard/promotions", label: "Promotions", icon: <Megaphone className="size-4" />, active: path === "/dashboard/promotions" },
     { href: "/dashboard/careers", label: "Careers", icon: <Briefcase className="size-4" />, active: path === "/dashboard/careers" },
   ];
   return (
