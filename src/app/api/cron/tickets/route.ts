@@ -44,7 +44,7 @@ export async function GET(req: Request) {
   // A missing email looks like "nothing to do", so a failed read is said in an email of its own.
   const email = readable
     ? buildTicketEmail(plans, { edition, now, timeZone, origin, unreadable, token: (t) => ticketToken(t, to[0]) })
-    : ticketsUnreadEmail(origin);
+    : ticketsUnreadEmail(origin, now, timeZone);
   // The same edition on the same day keeps one Message-ID, so a repeated call shows as one email.
   const sent = await sendMail({ to, ...email, messageKey: `tickets-${edition}-${zonedDate(now, timeZone)}${readable ? "" : "-unread"}` });
   if (!sent.ok) {

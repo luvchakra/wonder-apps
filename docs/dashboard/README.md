@@ -286,6 +286,11 @@ real movements, then anything that needs a look), and one block per product with
 KPIs, deltas and a daily signups bar chart. From `/dashboard/newsletter` you can preview any
 period, download the HTML, send yourself a test, or send to the list now.
 
+## Repeated emails
+
+Gmail groups emails with the same subject and hides what it has already shown, so a second one opens as an
+empty "•••". Any email that can be sent twice therefore carries the time in its subject (`subjectStamp`).
+
 ## Email check
 
 `POST /api/cron/email-check` with `Authorization: Bearer $EMAIL_CHECK_KEY` sends one "[Test]" copy of every

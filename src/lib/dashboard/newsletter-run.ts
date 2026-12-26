@@ -6,7 +6,7 @@ import { getProgressHistory } from "@/lib/content/load";
 import { addDays, changesSince } from "@/lib/progress/trends";
 import { sendMail } from "./mail";
 import type { Window } from "./types";
-import { lastCalendarMonth, lastCompleteWeek, lastDays, zonedDate } from "./window";
+import { lastCalendarMonth, lastCompleteWeek, lastDays, subjectStamp, zonedDate } from "./window";
 
 export type Period = "weekly" | "monthly" | "7d" | "30d" | "90d";
 export const PERIODS: { key: Period; label: string; hint: string }[] = [
@@ -63,6 +63,6 @@ export async function compose(period: Period, opts: { ensureToday?: boolean } = 
 export async function deliver(period: Period, to: string[], opts?: { test?: boolean }) {
   const { n, w } = await compose(period, { ensureToday: true });
   const key = `nl-${opts?.test ? "test" : "all"}-${period}-${zonedDate(w.start, w.tz)}-${zonedDate(new Date(), w.tz)}${opts?.test ? `-${to[0]}` : ""}`.slice(0, 250);
-  const r = await sendMail({ to, subject: `${opts?.test ? "[Test] " : ""}${n.subject}`, html: n.html, text: n.text, messageKey: key });
+  const r = await sendMail({ to, subject: opts?.test ? `[Test] ${n.subject} (${subjectStamp(new Date(), w.tz)})` : n.subject, html: n.html, text: n.text, messageKey: key });
   return { result: r, subject: n.subject };
 }

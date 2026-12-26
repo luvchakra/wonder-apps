@@ -1,7 +1,7 @@
 import { day } from "./items";
 import type { Plans } from "./schema";
 import { lastAnswer, nextStep, questionOf, said, type Answer } from "./ticket-question";
-import { zonedDate } from "@/lib/dashboard/window";
+import { subjectStamp, zonedDate } from "@/lib/dashboard/window";
 import { needsText } from "./ticket-summary";
 import { DEPENDS, OWNER, PRIORITY, priorityOf, remindersDue, sortTickets, statusText, ticketNumber, type Depends, type Ticket } from "./tickets";
 
@@ -162,8 +162,8 @@ ${body(true)}`;
 }
 
 /** Sent in place of the list when the tickets can't be read. */
-export const ticketsUnreadEmail = (origin: string): TicketEmail => ({
-  subject: "Tickets couldn't be read",
+export const ticketsUnreadEmail = (origin: string, now: Date, timeZone: string): TicketEmail => ({
+  subject: `Tickets couldn't be read, ${subjectStamp(now, timeZone)}`,
   text: `The tickets couldn't be read just now, so there is no list this time. See ${origin}/dashboard/tickets`,
   html: `<p style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">The tickets couldn't be read just now, so there is no list this time. <a href="${origin}/dashboard/tickets">Open the tickets page</a>.</p>`,
 });
