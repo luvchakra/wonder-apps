@@ -276,6 +276,64 @@ function Grow() {
   );
 }
 
+function Chat() {
+  return (
+    <>
+      <Drop label="Choose the exported chat" hint="or drop the ZIP or TXT file from WhatsApp here" accept=".zip,.txt,application/zip,text/plain" />
+      <div data-work hidden>
+        <p className="loaded" data-loaded />
+        <div className="options">
+          <label>
+            Which one is you? <select data-me />
+          </label>
+          <label className="check">
+            <input type="checkbox" data-photos /> Include photos
+          </label>
+          <button className="go" type="button" data-go>
+            Create PDF
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
+function EmailToPdf() {
+  return (
+    <>
+      <Drop label="Choose emails" hint="or drop EML or MSG files here" accept=".eml,.msg,message/rfc822,application/vnd.ms-outlook" multiple />
+      <div data-work hidden>
+        <ol className="files" data-list />
+        <div className="options">
+          <label>
+            Save as
+            <select data-mode>
+              <option value="one">One PDF</option>
+              <option value="each">A PDF for each email</option>
+            </select>
+          </label>
+          <label>
+            Order
+            <select data-order>
+              <option value="old">Oldest first</option>
+              <option value="new">Newest first</option>
+              <option value="list">As listed above</option>
+            </select>
+          </label>
+          <label className="check">
+            <input type="checkbox" data-attach defaultChecked /> Add attached PDFs and pictures
+          </label>
+          <button className="go" type="button" data-go>
+            Create PDF
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
 function Sign() {
   return (
     <>
@@ -347,6 +405,10 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <Resize preset={page.preset!} />;
     case "unlock":
       return <Unlock />;
+    case "chat":
+      return <Chat />;
+    case "email":
+      return <EmailToPdf />;
     case "grow":
       return <Grow />;
     case "merge":

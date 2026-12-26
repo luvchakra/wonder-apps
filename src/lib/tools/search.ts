@@ -8,6 +8,8 @@ const SAME_JOB: Record<ToolPage["tool"], string> = {
   merge: "merge join combine add attach together into one single files documents pages pdf",
   split: "split separate extract remove delete take out cut divide pages page part pdf",
   unlock: "unlock open remove delete password protected locked secure bank statement payslip salary slip aadhaar pdf",
+  chat: "whatsapp whats app chat chats export exported backup save print message messages conversation convert zip txt photos media pdf",
+  email: "email emails mail eml msg outlook gmail thunderbird convert save print merge combine many attachment attachments archive pdf",
   grow: "increase bigger larger raise more add grow size kb photo picture image jpg jpeg png minimum",
   sign: "sign signature esign signing autograph draw initials agreement contract lease document pdf",
 };
