@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { sendMail } from "@/lib/dashboard/mail";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { subjectStamp, zonedDate } from "@/lib/dashboard/window";
+import { countSent, routesFor } from "@/lib/emails/store";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
@@ -21,11 +22,13 @@ const own = (app: AppId, l: string[]) => [...new Set(l.filter((t) => t.startsWit
 
 /** Emails the founder when it needs an answer or stopped. A failed send is logged; the page and its alert still say it. */
 async function alert(c: ChangeRow, kind = alertKind(c)) {
-  const to = dashboardConfig.ticketRecipients().length ? dashboardConfig.ticketRecipients() : dashboardConfig.allowedEmails();
-  if (!kind || !to.length) return;
+  if (!kind) return;
+  const { to } = (await routesFor("releases")).releases;
+  if (!to.length) return;
   const mail = buildAlert(c, kind, dashboardConfig.origin());
   const sent = await sendMail({ to, ...mail, subject: `${mail.subject}, ${subjectStamp(new Date(), dashboardConfig.timeZone())}`, messageKey: `change-${c.id}-${kind}-${c.sha.slice(0, 7)}-${c.version}` });
-  if (!sent.ok) console.error("[releases] alert not sent:", sent.reason);
+  if (sent.ok) await countSent("releases");
+  else console.error("[releases] alert not sent:", sent.reason);
 }
 
 /** A comment on each ticket. A ticket problem never stops a release: it is logged and the change request keeps the facts. */

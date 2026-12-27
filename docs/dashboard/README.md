@@ -16,6 +16,7 @@ build-progress section.
 /dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
 /dashboard/tickets/board   the Kanban board: one column per status
 /dashboard/tickets/map     what blocks what, and what to clear first
+/dashboard/emails          every kind of email the apps send the founder, and the address each goes to
 /dashboard/newsletter      preview any period, send a test, send to the list, see the schedule
 ```
 
@@ -406,10 +407,41 @@ unanswered `ask` are listed even when they aren't in the top 8.
   Dynamic email, Developer settings). Everyone else sees the buttons.
 - Code: `ticket-question.ts` (what is asked), `ticket-answer.ts` (links and saving), `ticket-email.ts`, all in `src/lib/plans/`.
 
+## Emails
+
+`/dashboard/emails` lists every kind of email that reaches the founder, by category, with how often it comes, how many
+were sent and an address box. Up to five addresses, separated by commas; an empty box switches the email off (not the
+contact form, which always needs one).
+
+- This site's kinds are in `src/lib/emails/kinds.ts`. A new email to the founder is added there and sent to
+  `routesFor(id)`, then counted with `countSent(id)` (`src/lib/emails/store.ts`).
+- An address saved on the page wins over the hosting setting (`TICKET_EMAIL_TO`, `NOTICE_EMAIL_TO`, `CONTACT_RECIPIENTS`,
+  `NEWSLETTER_RECIPIENTS`, `DASHBOARD_ALLOWED_EMAILS`), which is only the starting value and what is used when the
+  database doesn't answer. Who may sign in is still only `DASHBOARD_ALLOWED_EMAILS`.
+- The address for copies of promotional email is the one on the Promotions page; both pages change the same value.
+- Stored in `private.email_*` (migration `0024`): every address change with who made it, the other apps' lists, and one
+  count per kind and day. These are the founder's own addresses; never put a user's there, and never commit one.
+
+### The other apps
+
+Each app calls `POST /api/app-emails` with `Authorization: Bearer <its key>`:
+
+- `{"emails": [{id, category, name, subject, about, often, to, fixed?, url?}]}` lists what it sends, once per release or
+  daily. It replaces the app's earlier list. `to` is only the starting address. `fixed` says why an address can't be
+  changed here.
+- `{"send": "<id>"}` just before sending answers `{"ok": true, "to": [...]}` and counts one email. An empty list means
+  switched off. With an error, or no answer in 4 seconds, the app uses its own setting.
+
+The app makes the key itself and keeps it in its hosting settings. Only its SHA-256 is stored here:
+`insert into private.email_app_keys (app, sha256) values ('<ark|creator|home|id|wise|works>', '<sha256>');`
+
+Emails from outside services are rows of `private.email_kinds` with a kind starting `service:`, added by hand, with a
+`url` to where the address is changed.
+
 ## Notices
 
-Every 20 minutes `/api/cron/notices` (`src/lib/notices/`) emails `NOTICE_EMAIL_TO` when an app has a new account or a
-free tool was used. There is no default address, so unset means nothing is sent.
+Every 20 minutes `/api/cron/notices` (`src/lib/notices/`) emails the addresses set under Emails when an app has a new
+account or a free tool was used. `NOTICE_EMAIL_TO` is the starting value; unset, nothing is sent.
 
 - New accounts come from each app's `wonderapps_dashboard.new_members_by_source` view, so our own test accounts are left
   out by each app's rules. Tool use comes from `private.site_usage`: files opened and results saved.

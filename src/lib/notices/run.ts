@@ -4,19 +4,20 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { sendMail } from "@/lib/dashboard/mail";
 import type { SiteUsage } from "@/lib/dashboard/types";
 import { addDays, zonedDate } from "@/lib/dashboard/window";
+import { countSent } from "@/lib/emails/store";
 import { MEMBER_APPS, readApp } from "@/lib/marketing/members-store";
 import { memberCounts, newAccounts, newToolUses, NOTICE_DAYS, sameCounts, toolCounts, type Added, type Counts } from "./changes";
 import { newAccountsEmail, toolUseEmail } from "./email";
 
-type Outcome = "first" | "nothing" | "sent" | "not_connected" | "not_recorded" | "failed";
-type Watched = { id: string; read: (from: string) => Promise<Counts | "not_connected" | "not_recorded" | null>; added: (seen: Counts, now: Counts, from: string) => Added[]; email: (added: Added[]) => { subject: string; html: string; text: string } };
+type Outcome = "first" | "nothing" | "sent" | "off" | "not_connected" | "not_recorded" | "failed";
+type Watched = { id: string; kind: "accounts" | "tools"; read: (from: string) => Promise<Counts | "not_connected" | "not_recorded" | null>; added: (seen: Counts, now: Counts, from: string) => Added[]; email: (added: Added[]) => { subject: string; html: string; text: string } };
 
 /**
  * Compares today's totals with those of the last check and emails what was added. The first look at anything only
  * notes where it stands. The totals are noted after the email has left, so a failed send is tried again next time;
  * a repeat carries the same message id and shows as one email.
  */
-export async function runNotices(to: string[], now = new Date()): Promise<Record<string, Outcome>> {
+export async function runNotices(to: Record<"accounts" | "tools", string[]>, now = new Date()): Promise<Record<string, Outcome>> {
   const write_key = process.env.PROGRESS_WRITE_KEY || "";
   const timeZone = dashboardConfig.timeZone();
   const today = zonedDate(now, timeZone);
@@ -26,6 +27,7 @@ export async function runNotices(to: string[], now = new Date()): Promise<Record
     ...MEMBER_APPS.map(
       (a): Watched => ({
         id: `accounts-${a.id}`,
+        kind: "accounts",
         read: async (f) => {
           const r = await readApp(a.id);
           if (r.rows) return memberCounts(r.rows, f);
@@ -38,6 +40,7 @@ export async function runNotices(to: string[], now = new Date()): Promise<Record
     ),
     {
       id: "tools",
+      kind: "tools",
       read: async (f) => toolCounts((await restRpc<SiteUsage>("site_usage", { write_key, p_from: f, p_to: today })).rows, f),
       added: newToolUses,
       email: (added) => toolUseEmail({ ...opts, added }),
@@ -58,13 +61,16 @@ export async function runNotices(to: string[], now = new Date()): Promise<Record
     const store = () => restRpc("notices_seen_store", { write_key, p_id: w.id, p_counts: counts });
     try {
       const added = last ? w.added(last.counts, counts, from) : [];
-      if (last && added.length) {
+      // Switched off: the totals are still noted, so switching it on again doesn't report the past.
+      const off = !to[w.kind].length;
+      if (last && added.length && !off) {
         const total = Object.values(counts).reduce((s, n) => s + n, 0);
-        const sent = await sendMail({ to, ...w.email(added), messageKey: `notice-${w.id}-${Date.parse(last.at)}-${total}` });
+        const sent = await sendMail({ to: to[w.kind], ...w.email(added), messageKey: `notice-${w.id}-${Date.parse(last.at)}-${total}` });
         if (!sent.ok) throw new Error(`send failed: ${sent.reason}`);
+        await countSent(w.kind);
       }
       if (!last || !sameCounts(last.counts, counts)) await store();
-      out[w.id] = !last ? "first" : added.length ? "sent" : "nothing";
+      out[w.id] = !last ? "first" : added.length ? (off ? "off" : "sent") : "nothing";
     } catch (e) {
       console.error(`[notices] ${w.id}:`, e instanceof Error ? e.message : e);
       out[w.id] = "failed";

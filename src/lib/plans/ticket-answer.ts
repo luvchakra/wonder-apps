@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { signToken, verifyToken } from "@/lib/dashboard/tokens";
+import { routesFor } from "@/lib/emails/store";
 import { addComment, readPlans } from "./store";
 import { answerText, questionKey, questionOf, type Answer } from "./ticket-question";
 import { commentsOf, type Ticket } from "./tickets";
@@ -9,7 +10,7 @@ import { commentsOf, type Ticket } from "./tickets";
 /**
  * Answers given from the ticket email, without signing in. The link's signed token opens one ticket
  * for two weeks and can only add an answer or comment to it. It stops working when its address is no
- * longer in TICKET_EMAIL_TO or DASHBOARD_SESSION_VERSION changes. Opening a link records nothing:
+ * longer the ticket email's (/dashboard/emails) or DASHBOARD_SESSION_VERSION changes. Opening a link records nothing:
  * mail scanners open links too.
  */
 const TTL_S = 14 * 24 * 60 * 60;
@@ -17,10 +18,10 @@ export const MAX_NOTE = 2000;
 
 export const ticketToken = (t: Ticket, email: string) => signToken("ticket", { sub: email.toLowerCase(), sv: dashboardConfig.sessionVersion(), id: t.id, q: questionKey(t) }, TTL_S);
 
-function claimsOf(token: string | null | undefined): { id: string; email: string; q: string } | null {
+async function claimsOf(token: string | null | undefined): Promise<{ id: string; email: string; q: string } | null> {
   const c = verifyToken("ticket", token);
   if (!c || typeof c.id !== "string" || typeof c.sub !== "string" || c.sv !== dashboardConfig.sessionVersion()) return null;
-  if (!dashboardConfig.ticketRecipients().includes(c.sub)) return null;
+  if (!(await routesFor("tickets")).tickets.to.includes(c.sub)) return null;
   return { id: c.id, email: c.sub, q: String(c.q ?? "") };
 }
 
@@ -35,7 +36,7 @@ export const PROBLEM: Record<Problem, string> = {
 };
 
 export async function openTicket(token: string | null | undefined): Promise<{ ticket: Ticket; email: string; q: string; appName: string } | { problem: Problem }> {
-  const c = claimsOf(token);
+  const c = await claimsOf(token);
   if (!c) return { problem: "expired" };
   const { state, plans } = await readPlans();
   if (state !== "ok") return { problem: "unread" };

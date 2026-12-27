@@ -24,7 +24,8 @@ afterEach(() => {
 });
 const serve = (...r: Response[]) => {
   const s = scriptedFetch(r);
-  globalThis.fetch = s.f;
+  // Where the ticket email goes is asked first each time; nothing is saved there, so the setting decides.
+  globalThis.fetch = ((u, i) => (String(u).endsWith("/rpc/email_read") ? Promise.resolve(json(200, { kinds: [], routes: [], sent: [], since: null })) : s.f(u, i))) as typeof fetch;
   return s.calls;
 };
 const saved = (calls: ReturnType<typeof serve>) => JSON.parse(calls.at(-1)?.body ?? "{}").p_patch.activity.at(-1);
