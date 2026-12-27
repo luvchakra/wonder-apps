@@ -12,55 +12,78 @@ const MAX_PIXELS = 9_000_000;
 const HINDI = /[\u0900-\u097f]/;
 const FAILED = "The text reader could not load. Check your connection and try again. Very old browsers can’t run it.";
 
-let kept: { langs: string; reader: Promise<Reader> } | null = null;
+const kept = new Map<string, Promise<Reader>>();
 let progress: (part: number) => void = () => {};
 
 /** Starts the reader for these languages once and keeps it for the next page. */
 function start(langs: string) {
-  if (kept?.langs === langs) return kept.reader;
-  void kept?.reader.then((old) => old.terminate(), () => {});
+  const ready = kept.get(langs);
+  if (ready) return ready;
   const reader = import("tesseract.js")
     .then(async ({ createWorker, OEM }) => {
-      const worker = await createWorker(langs.split("+"), OEM.LSTM_ONLY, {
+      const options = {
         workerPath: "/reader/worker.js",
         corePath: "/reader",
         langPath: "/reader",
         workerBlobURL: false,
         // Nothing is kept in the browser's storage; its normal cache holds the files.
         cacheMethod: "none",
-        logger: (m) => m.status === "recognizing text" && progress(m.progress),
+        logger: (m: { status: string; progress: number }) => m.status === "recognizing text" && progress(m.progress),
         errorHandler: () => {},
-      }, { debug_file: "/dev/null" } as object);
+      };
+      const worker = await createWorker(langs.split("+"), OEM.LSTM_ONLY, options, { debug_file: "/dev/null" } as object);
       // Judges dark and light around each letter, so a shadow across the page doesn't hide text.
       await worker.setParameters({ thresholding_method: "2" } as Parameters<Reader["setParameters"]>[0]);
       return worker;
     })
     .catch((error) => {
       console.error(error);
-      kept = null;
+      kept.delete(langs);
       throw new UserError(FAILED);
     });
-  kept = { langs, reader };
+  kept.set(langs, reader);
   return reader;
 }
 
 /** Specks and edges come out as stray marks. A doubtful letter or number stays, so nothing goes missing unseen. */
 const keep = (text: string, sure: number) => /[\p{L}\p{N}]/u.test(text) || (text.trim() !== "" && sure > 55);
 
-async function readPicture(picture: HTMLCanvasElement, langs: string): Promise<{ lines: Line[]; sure: number }> {
+type Box = { x0: number; y0: number; x1: number; y1: number };
+const boxOf = (b: Box) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 });
+
+async function look(picture: HTMLCanvasElement, langs: string) {
   const reader = await start(langs);
   const { data } = await reader.recognize(picture, { rotateAuto: true }, { blocks: true, text: false });
-  const box = (b: { x0: number; y0: number; x1: number; y1: number }) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 });
+  return data;
+}
+
+async function readPicture(picture: HTMLCanvasElement, langs: string): Promise<{ lines: Line[]; sure: number }> {
+  const data = await look(picture, langs);
+  // A Hindi word now and then comes out as a few English letters. Where that may have happened, the Hindi
+  // reader has a second look and settles it.
+  const wordsIn = (found: typeof data) => (found.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
+  const doubtful = (w: { text: string; confidence: number }) => /[a-z]/i.test(w.text) && w.confidence < 85;
+  const hindi = langs !== "eng" && wordsIn(data).some(doubtful) ? wordsIn(await look(picture, "hin")).filter((w) => HINDI.test(w.text)) : [];
+  const better = (word: { text: string; confidence: number; bbox: Box }) => {
+    if (!hindi.length || !doubtful(word)) return undefined;
+    const here = boxOf(word.bbox);
+    return hindi.find(({ bbox, confidence }) => {
+      const there = boxOf(bbox);
+      const shared = Math.min(bbox.x1, word.bbox.x1) - Math.max(bbox.x0, word.bbox.x0);
+      const level = Math.abs(there.y + there.h / 2 - here.y - here.h / 2) < Math.max(there.h, here.h) / 2;
+      return level && shared > Math.max(there.w, here.w) * 0.6 && confidence > word.confidence;
+    })?.text;
+  };
   let part = 0;
   const lines = (data.blocks ?? []).flatMap((block) =>
     block.paragraphs.flatMap((paragraph) => {
       part++;
       return paragraph.lines
         .map((line) => {
-          const words = line.words.filter(({ text, confidence }) => keep(text, confidence)).map((w) => ({ text: w.text, ...box(w.bbox) }));
+          const words = line.words.filter(({ text, confidence }) => keep(text, confidence)).map((w) => ({ text: better(w) ?? w.text, ...boxOf(w.bbox) }));
           // The Hindi full stop is a plain upright line, and is often read as one.
           words.forEach((w, i) => (w.text = HINDI.test(words[i - 1]?.text ?? w.text) ? w.text.replace(/\|$/, "।") : w.text));
-          return { ...box(line.bbox), text: words.map((w) => w.text).join(" ").replace(/ ।/g, "।"), words, part };
+          return { ...boxOf(line.bbox), text: words.map((w) => w.text).join(" ").replace(/(?: ?।)+/g, "।"), words, part };
         })
         .filter((line, i) => /[\p{L}\p{N}]/u.test(line.text) && !(line.text.length < 3 && /^\D+$/.test(line.text) && paragraph.lines[i].confidence < 75));
     }),
@@ -117,7 +140,7 @@ export function mountScan(root: HTMLElement) {
       const step = (text: string) => mine === job && say(root, text);
       const take = async (picture: HTMLCanvasElement, name: string) => {
         progress = (part) => step(`Reading ${name}… ${Math.round(part * 100)}%`);
-        step(kept?.langs === langs.value ? `Reading ${name}…` : "Getting the text reader ready… The first time takes longer, because it loads about 4 to 6 MB.");
+        step(kept.has(langs.value) ? `Reading ${name}…` : "Getting the text reader ready… The first time takes longer, because it loads about 4 to 6 MB.");
         const { lines, sure } = await readPicture(picture, langs.value);
         found.push(lines);
         doubts.push(sure);

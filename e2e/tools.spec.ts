@@ -19,7 +19,8 @@ const test = base.extend<{ quiet: void }>({
     async ({ context, baseURL }, use) => {
       const problems: string[] = [];
       context.on("weberror", (e) => problems.push(e.error().message));
-      context.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+      // The Hindi text reader mentions two settings it no longer has; that is not a fault.
+      context.on("console", (m) => m.type() === "error" && !/^Warning: Parameter not found: /.test(m.text()) && problems.push(m.text()));
       context.on("request", (r) => {
         if (r.method() !== "GET" || (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseURL!))) problems.push(`unexpected request ${r.method()} ${r.url()}`);
       });
