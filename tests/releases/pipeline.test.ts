@@ -32,6 +32,14 @@ test("an update that overwrites stored values is found; filling a new column isn
   assert.deepEqual(dataChange("alter table a add column if not exists b text;\nupdate public.a as t set b = coalesce(c, d) from e where e.id = t.id;"), []);
   assert.equal(dataChange("alter table a add column b text;\nupdate a set b = 1, c = 2;").length, 1);
   assert.equal(dataChange("insert into a (b) values ('update a set b = 1');").length, 0);
+  // Adding rows and overwriting the ones already there.
+  const upsert = "insert into public.a (id, b) values (1, 'x') on conflict (id) do ";
+  assert.deepEqual(dataChange(`${upsert}update set b = excluded.b where a.b is null;`), ["overwrites stored values"]);
+  assert.deepEqual(dataChange(`${upsert}nothing;`), []);
+  assert.deepEqual(dataChange(`create table public.a (id int, b text);\n${upsert}update set b = excluded.b;`), []);
+  assert.equal(dataChange(`create table if not exists public.a (id int, b text);\n${upsert}update set b = excluded.b;`).length, 1);
+  assert.deepEqual(dataChange(`alter table public.a add column b text;\n${upsert}update set b = excluded.b;`), []);
+  assert.equal(dataChange("merge into a using c on a.id = c.id when matched then update set b = c.b when not matched then insert values (c.id);").length, 1);
   assert.equal(dataChange("do $$ begin update a set b = 1; end $$;").length, 1);
 });
 

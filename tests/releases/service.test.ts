@@ -313,6 +313,7 @@ test("tests beside a release that never start, or never finish, count as failed"
   const { id } = await open();
   await send({ action: "gate", id });
   await send({ action: "stage", id, stage: "golive", ...passed });
+  assert.deepEqual((await later(3)).body, { ok: true, approved: [], busy: false, beside: [sha("a")], recheck: [] });
   await later(20);
   assert.deepEqual([(await row1()).late?.status, (await row1()).late?.note], ["failed", "It didn't start."]);
   assert.equal((await beside()).tests, true, "they can still be started");

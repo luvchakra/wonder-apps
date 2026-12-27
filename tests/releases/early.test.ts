@@ -6,9 +6,9 @@ import { test } from "node:test";
 
 /** scripts/release.mjs against stand-ins for the portal, GitHub and the live site. */
 const sha = "b".repeat(40);
-type World = { statuses?: [string, string][]; goesLiveAfter?: number; portal?: Record<string, object>; env?: Record<string, string> };
+type World = { statuses?: [string, string][]; goesLiveAfter?: number; portal?: Record<string, object>; env?: Record<string, string>; mergedAt?: string };
 
-async function run(command: string, { statuses = [], goesLiveAfter = Infinity, portal = {}, env = {} }: World) {
+async function run(command: string, { statuses = [], goesLiveAfter = Infinity, portal = {}, env = {}, mergedAt = "2026-01-01T00:00:00Z" }: World) {
   const seen: string[] = [];
   let asked = 0;
   const server = createServer((req, res) => {
@@ -26,6 +26,10 @@ async function run(command: string, { statuses = [], goesLiveAfter = Infinity, p
         const [state, description] = statuses[Math.min(asked - 1, statuses.length - 1)];
         return reply({ statuses: [{ context: "Vercel", state, description }] });
       }
+      const started = /workflows\/([\w-]+)\.yml\/dispatches/.exec(req.url!)?.[1];
+      if (started) seen.push(`starts ${started} ${json.inputs.sha[0]}`);
+      if (req.url!.endsWith("/commits/main")) return reply({ sha: "c".repeat(40), commit: { committer: { date: mergedAt } } });
+      if (req.url!.endsWith("/pulls")) return reply([{ number: 3, title: "A change" }] as object);
       if (req.url!.includes("/statuses/")) seen.push(`gate ${json.state}`);
       return reply({ value: "token" });
     });
@@ -61,7 +65,7 @@ test("a build dropped for a newer one is no failure", async () => {
 
 test("a release that starts at the merge leaves versions whose tests come first to the built signal", async () => {
   const early = await run("open", { portal: { base: { holds: true } }, env: { EARLY: "true" } });
-  assert.deepEqual(early.seen, ["base"]);
+  assert.deepEqual(early.seen, ["base", "starts release-start b"]);
   assert.match(early.out, /SKIP=true/);
   const built = await run("built", { portal: { merged: { started: false, holds: true } }, env: { CANDIDATE_URL: "https://x.example" } });
   assert.match(built.out, /START_URL=https:\/\/x\.example\nSTART=true/);
@@ -71,4 +75,18 @@ test("the built signal starts a release only when the merge didn't", async () =>
   assert.doesNotMatch((await run("built", { portal: { merged: { started: true, holds: false } } })).out, /START=true/);
   assert.match((await run("built", { portal: { merged: { started: false, holds: false } }, env: { WAIT_SECONDS: "5" } })).out, /START=true/);
   assert.match((await run("built", { portal: { merged: { started: false, approved: true, holds: false } } })).out, /START=true/);
+});
+
+test("a merge nothing has started is started by the next look, once it is ten minutes old", async () => {
+  const next = { approved: [], beside: [] };
+  assert.deepEqual((await run("next", { portal: { next, merged: { started: false, holds: false } } })).seen, ["next", "merged", "starts release-start c"]);
+  assert.deepEqual((await run("next", { portal: { next, merged: { started: true } } })).seen, ["next", "merged"]);
+  assert.deepEqual((await run("next", { portal: { next, merged: { started: false, unbuilt: true } } })).seen, ["next", "merged"]);
+  assert.deepEqual((await run("next", { portal: { next }, mergedAt: new Date().toISOString() })).seen, ["next"]);
+  assert.match((await run("merged", { portal: { merged: { started: false, holds: false } } })).out, /START=true/);
+});
+
+test("tests nobody started beside a live version are started by the next look", async () => {
+  const r = await run("next", { portal: { next: { approved: [], beside: [sha] }, merged: { started: true } } });
+  assert.ok(r.seen.includes("starts release-tests b"), r.out);
 });

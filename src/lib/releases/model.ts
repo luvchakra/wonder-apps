@@ -165,6 +165,8 @@ const UNFINISHED: readonly State[] = ["running", "held", "approved", "failed", "
 
 /** What runs beside a live version should have started by now, or an approval been carried out. After this the portal does it itself. */
 export const START_MS = 10 * 60_000;
+/** The tests beside a version that went live after an approval wait for GitHub's own clock, which can be hours late. */
+export const LATE_MS = 6 * 60 * 60_000;
 /** A merged change whose release hasn't been heard of for this long never started. */
 export const MERGED_MS = 25 * 60_000;
 
