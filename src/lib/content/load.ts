@@ -156,7 +156,7 @@ export const getSiteCopy = cache(async (): Promise<SiteCopy> => {
   return main.data;
 });
 
-/** The apps' social channels that are switched on in the portal's Marketing menu, by public slug. */
+/** The apps' social channels from the portal's Marketing menu, except any that are off, by public slug. */
 export const getSocialAccounts = cache(async () => SocialAccountsSchema.parse(await restGet("rpc/social_accounts", CONTENT)));
 
 /**

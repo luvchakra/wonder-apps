@@ -13,7 +13,7 @@ import { SectionHeading } from "@/components/ui";
 import { deckFile } from "@/content/decks";
 import { waysOfWise, type PortfolioApp } from "@/content/ways-of-wise";
 import { totalsFor } from "@/content/progress";
-import { getLatestProgress, getStartups } from "@/lib/content/load";
+import { getLatestProgress, getSocialAccounts, getStartups } from "@/lib/content/load";
 
 /**
  * The investor home page that stood at / until the free tools replaced it (December 2026), kept whole.
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Portfolio() {
-  const [startups, latest] = await Promise.all([getStartups(), getLatestProgress()]);
+  const [startups, latest, social] = await Promise.all([getStartups(), getLatestProgress(), getSocialAccounts()]);
   // Floored to the hundred so the copy can never overstate what the trackers show.
   const shippedFloor = Math.floor(totalsFor([...latest.values()].flatMap((l) => l.rows)).done / 100) * 100;
   const citedFigures = startups.reduce((n, s) => n + s.market.figures.length, 0);
@@ -125,7 +125,7 @@ export default async function Portfolio() {
           </div>
         </div>
         {apps.map((s, i) => (
-          <Showcase key={s.slug} s={s} index={i} />
+          <Showcase key={s.slug} s={s} accounts={social.filter((a) => a.app === s.slug)} index={i} />
         ))}
       </div>
 

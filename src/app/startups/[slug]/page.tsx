@@ -3,7 +3,7 @@ import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { getDeck, getStartup, getStartups } from "@/lib/content/load";
+import { getDeck, getSocialAccounts, getStartup, getStartups } from "@/lib/content/load";
 import { BusinessModel, DeckSection, FactsStrip, Gallery, HowItWorks, Market, MoatAndTraction, Problem, RoadmapAndAsk, Solution, StartupHero } from "@/components/StartupSections";
 
 type Params = { slug: string };
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function StartupPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  const [startups, deck] = await Promise.all([getStartups(), getDeck(slug)]);
+  const [startups, deck, social] = await Promise.all([getStartups(), getDeck(slug), getSocialAccounts()]);
   const s = startups.find((x) => x.slug === slug);
   if (!s || !deck) notFound();
   const idx = startups.findIndex((x) => x.slug === s.slug);
@@ -32,7 +32,7 @@ export default async function StartupPage({ params }: { params: Promise<Params> 
 
   return (
     <article style={{ "--accent": s.accent, "--accent-soft": s.accentSoft } as React.CSSProperties}>
-      <StartupHero s={s} />
+      <StartupHero s={s} accounts={social.filter((a) => a.app === s.slug)} />
       <FactsStrip s={s} />
       <DeckSection deck={deck} />
       <Problem s={s} />

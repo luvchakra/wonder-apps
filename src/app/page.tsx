@@ -31,6 +31,7 @@ export default async function Home() {
   const [startups, social] = await Promise.all([getStartups(), getSocialAccounts()]);
   const apps = [...startups, waysOfWise];
   const appBySlug = (slug: AdId) => apps.find((s) => s.slug === slug)!;
+  const accountsOf = (slug: string) => social.filter((a) => a.app === slug);
   const data = {
     "@context": "https://schema.org",
     "@graph": [
@@ -60,7 +61,7 @@ export default async function Home() {
                   {c.rows.map((r) => (
                     <div key={r.feature}>
                       <ToolLinks slugs={r.tools} className="tool-links-cols" />
-                      <AdStrip app={appBySlug(r.app)} feature={r.feature} />
+                      <AdStrip app={appBySlug(r.app)} strip={r} accounts={accountsOf(r.app)} />
                     </div>
                   ))}
                 </div>
@@ -69,7 +70,7 @@ export default async function Home() {
           </ToolFinder>
           <FileCounter />
           <div className="mt-4">
-            <AdStrip app={appBySlug(lastStrip.app)} feature={lastStrip.feature} />
+            <AdStrip app={appBySlug(lastStrip.app)} strip={lastStrip} accounts={accountsOf(lastStrip.app)} />
           </div>
         </div>
       </section>
@@ -90,7 +91,7 @@ export default async function Home() {
                   </span>
                   <ArrowUpRight className="size-5 shrink-0" aria-hidden />
                 </a>
-                <SocialLinks name={s.name} accounts={social.filter((a) => a.app === s.slug)} className="px-[1.1rem] pb-1" />
+                <SocialLinks name={s.name} accounts={accountsOf(s.slug)} className="px-[1.1rem] pb-1" />
               </li>
             ))}
           </ul>

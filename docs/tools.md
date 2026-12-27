@@ -39,10 +39,10 @@ one before, or the visitor gets a message and no file. Keep it that way; never a
 ## Ads
 
 - `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each row of up to three tools is followed by one thin advert for a live feature that fits those tools (`categories`), never the same one twice, and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
-- Tools are yellow (`--tool`), ads take the app's colour and always say whose app it is, so an ad never looks like a tool's button. On a tool page the ad comes after the tool and its result.
+- Tools are yellow (`--tool`), ads sit on a soft tint of the app's colour (never a dark or strong block), with the app's logo and picture, and always say whose app it is, so an ad never looks like a tool's button. On a tool page the ad comes after the tool and its result.
 - The Ways of the Wise has no `startup` document (no deck, market figures or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`.
 - Our adverts carry no class or label named like an outside advert (`ad-strip`, `app-ad`): ad blockers hide those.
-- Each app's social handles show in the footer and on its home page card. They come from the portal's Marketing menu through `public.social_accounts()`: give the channel a link there and switch it on, and it appears within about ten minutes. WonderID is left out while its marketing is on hold.
+- Each app's social handles show in the footer, on its home page card, in every advert for it, in its portfolio chapter and on its deep dive. They all come from one place, the channels in the portal's Marketing menu, through `public.social_accounts()`: add the channel's link there and set it to On or Paused, and it appears everywhere within about ten minutes. Off hides it. WonderID is left out while its marketing is on hold.
 - Links to the apps are plain addresses: no `utm_` tags, and `rel="noopener"` without `noreferrer`, so an app can see the visitor came from this site.
 - WonderID has no ad while its marketing is on hold; the home page's card shows only its name and tagline.
 

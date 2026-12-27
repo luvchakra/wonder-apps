@@ -17,11 +17,18 @@ const ICONS = {
 };
 const NAMES = { youtube: "YouTube", instagram: "Instagram" };
 
+const LOOKS = {
+  /** Beside other text. */
+  quiet: "gap-2 text-fg-muted transition-colors hover:text-fg",
+  /** On a thin advert: the icons alone, each still easy to tap. */
+  icons: "min-w-11 justify-center rounded-lg text-fg-muted transition-colors hover:text-fg",
+};
+
 /** An app's own channels. They come from the portal's Marketing menu, so one that isn't set up yet isn't shown. */
-export function SocialLinks({ name, accounts, className = "" }: { name: string; accounts: SocialAccount[]; className?: string }) {
+export function SocialLinks({ name, accounts, look = "quiet", className = "" }: { name: string; accounts: SocialAccount[]; look?: keyof typeof LOOKS; className?: string }) {
   if (!accounts.length) return null;
   return (
-    <ul className={`flex flex-wrap gap-x-5 text-sm ${className}`}>
+    <ul className={`flex text-sm ${look === "icons" ? "" : "flex-wrap gap-x-5"} ${className}`}>
       {accounts.map((a) => (
         <li key={a.platform}>
           <a
@@ -29,12 +36,12 @@ export function SocialLinks({ name, accounts, className = "" }: { name: string; 
             target="_blank"
             rel="noopener"
             aria-label={`${name} on ${NAMES[a.platform]}: @${a.handle}`}
-            className="inline-flex min-h-11 items-center gap-2 text-fg-muted transition-colors hover:text-fg"
+            className={`inline-flex min-h-11 items-center ${LOOKS[look]}`}
           >
             <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden>
               {ICONS[a.platform]}
             </svg>
-            @{a.handle}
+            {look === "icons" ? null : `@${a.handle}`}
           </a>
         </li>
       ))}
