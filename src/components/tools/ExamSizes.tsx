@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { CHECKED, type Exam } from "@/content/exams";
 import { toolPath } from "@/content/tools";
 

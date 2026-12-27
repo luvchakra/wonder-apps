@@ -22,6 +22,8 @@ export async function POST(req: Request) {
   const key = process.env.PROGRESS_WRITE_KEY;
   const [r, trackers, documents] = await Promise.all([collectAndStore(), key ? recordAll(key) : [], key ? recordDocuments(key) : [], collectMembers()]);
   if (trackers.some((t) => t.ok)) revalidateTag("progress", { expire: 0 });
+  // Copy edited in the database shows on the site right away instead of within the hour.
+  revalidateTag("content", { expire: 0 });
   const unread = [...trackers.filter((t) => !t.ok).map((t) => t.slug), ...documents.filter((d) => !d.ok).map((d) => d.source)];
   if (unread.length) console.error(`[progress] refresh couldn't read: ${unread.join(", ")}`);
   console.log(`[dashboard] refresh: stored ${r.stored} rows in ${r.ms} ms; ${r.products.map((p) => `${p.slug}=${p.status}`).join(", ")}`);

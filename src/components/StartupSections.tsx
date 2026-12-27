@@ -1,6 +1,6 @@
 import { accentInk } from "@/lib/accent";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowRight, Check, Download, ExternalLink, Lock, Presentation } from "lucide-react";
 import type { Deck } from "@/content/decks";
 import type { Startup } from "@/content/types";

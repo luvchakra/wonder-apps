@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import type { Job } from "@/lib/careers/wonderjobs";
 import { jobTypeLabel, salaryRange, workModeLabel } from "@/lib/careers/copy";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type PointerEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { categories } from "@/content/ads";
 import { SHOW_ALL_TOOLS } from "./ToolFinder";
 

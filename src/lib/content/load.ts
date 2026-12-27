@@ -22,7 +22,7 @@ import {
 /**
  * Everything the site says is read from here. Copy comes from `content_documents`, numbers from
  * `progress_snapshots`; both are cached for CONTENT_REVALIDATE seconds, so an edit in the
- * database shows on the site within five minutes without a deployment. A read or validation
+ * database shows on the site within an hour (at once after Refresh on the dashboard) without a deployment. A read or validation
  * failure throws: the build fails, or at runtime the last good page keeps being served.
  */
 

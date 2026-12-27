@@ -1,7 +1,7 @@
 import { accentInk } from "@/lib/accent";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/page-meta";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowRight, Download, Presentation } from "lucide-react";
 import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/ui";

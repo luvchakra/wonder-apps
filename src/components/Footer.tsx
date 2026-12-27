@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowUpRight } from "lucide-react";
 import { site } from "@/content/site";
 import { parentOf, toolPath, tools } from "@/content/tools";

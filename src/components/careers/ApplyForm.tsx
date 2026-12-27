@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 
 type Status = { state: "idle" } | { state: "sending" } | { state: "sent" } | { state: "closed" } | { state: "error"; message: string; field?: string };

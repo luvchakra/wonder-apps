@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/page-meta";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowRight } from "lucide-react";
 import { CareersShell, JobFacts, Notice, Skills } from "@/components/careers/parts";
 import { resolveKey } from "@/lib/careers/key";

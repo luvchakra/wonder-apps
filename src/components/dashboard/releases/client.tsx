@@ -5,12 +5,16 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Undo2 } from "lucide-react";
 import { btn, field, fieldStyle, outline, solid } from "@/components/dashboard/plans/client";
 
-/** Asks for the page again every 20 seconds while a change is moving and someone is looking. */
+/** Asks for the page again every 30 seconds while a change is moving and someone is looking, for at most 15 minutes: a tab left open costs server time. */
 export function KeepFresh({ on }: { on: boolean }) {
   const router = useRouter();
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(() => document.visibilityState === "visible" && router.refresh(), 20_000);
+    const until = Date.now() + 15 * 60_000;
+    const t = setInterval(() => {
+      if (Date.now() > until) clearInterval(t);
+      else if (document.visibilityState === "visible") router.refresh();
+    }, 30_000);
     return () => clearInterval(t);
   }, [on, router]);
   return null;

@@ -1,5 +1,5 @@
 import { accentInk } from "@/lib/accent";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import type { ComponentProps } from "react";
 
 type ButtonProps = {

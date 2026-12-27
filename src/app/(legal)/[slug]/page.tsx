@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/page-meta";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { notFound } from "next/navigation";
 import { getLegalDoc, getLegalDocs, getSiteCopy } from "@/lib/content/load";
 import { site } from "@/content/site";

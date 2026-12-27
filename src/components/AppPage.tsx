@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import { cards } from "@/content/ads";
 import type { AppPage as Copy } from "@/content/app-pages";

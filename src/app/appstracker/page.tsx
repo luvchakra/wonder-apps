@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/page-meta";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowUpRight } from "lucide-react";
 import { getTrackerProducts } from "@/lib/content/load";
 import { TrackerClient } from "@/components/TrackerClient";
