@@ -1,67 +1,33 @@
 import type { Metadata } from "next";
-import { pageMeta } from "@/lib/page-meta";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { getDeck, getSocialAccounts, getStartup, getStartups } from "@/lib/content/load";
-import { BusinessModel, DeckSection, FactsStrip, Gallery, HowItWorks, Market, MoatAndTraction, Problem, RoadmapAndAsk, Solution, StartupHero } from "@/components/StartupSections";
+import { AppPage } from "@/components/AppPage";
+import { appPages, inShowOrder } from "@/content/app-pages";
+import { waysOfWise } from "@/content/ways-of-wise";
+import { getSocialAccounts, getStartups } from "@/lib/content/load";
+import { pageMeta } from "@/lib/page-meta";
 
 type Params = { slug: string };
 
 export const dynamicParams = false;
 
+const getApps = async () => inShowOrder([...(await getStartups()), waysOfWise]);
+
 export async function generateStaticParams(): Promise<Params[]> {
-  return (await getStartups()).map((s) => ({ slug: s.slug }));
+  return (await getApps()).map((a) => ({ slug: a.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
-  const s = await getStartup(slug);
-  if (!s) return {};
-  return pageMeta({ title: `${s.name} — ${s.tagline}`, description: s.oneLiner, path: `/startups/${slug}`, image: s.screens[0].src });
+  const app = (await getApps()).find((a) => a.slug === slug);
+  if (!app) return {};
+  return pageMeta({ title: `${app.name}: ${app.tagline}`, description: appPages[slug].lede, path: `/startups/${slug}`, image: app.screens[0].src });
 }
 
-export default async function StartupPage({ params }: { params: Promise<Params> }) {
+export default async function Page({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  const [startups, deck, social] = await Promise.all([getStartups(), getDeck(slug), getSocialAccounts()]);
-  const s = startups.find((x) => x.slug === slug);
-  if (!s || !deck) notFound();
-  const idx = startups.findIndex((x) => x.slug === s.slug);
-  const prev = startups[(idx + startups.length - 1) % startups.length];
-  const next = startups[(idx + 1) % startups.length];
-
-  return (
-    <article style={{ "--accent": s.accent, "--accent-soft": s.accentSoft } as React.CSSProperties}>
-      <StartupHero s={s} accounts={social.filter((a) => a.app === s.slug)} />
-      <FactsStrip s={s} />
-      <DeckSection deck={deck} />
-      <Problem s={s} />
-      <Solution s={s} />
-      <HowItWorks s={s} />
-      <Gallery s={s} />
-      <Market s={s} />
-      <BusinessModel s={s} />
-      <MoatAndTraction s={s} />
-      <RoadmapAndAsk s={s} />
-
-      <nav className="theme-dark border-t border-line bg-bg text-fg" aria-label="More from the portfolio">
-        <div className="container grid divide-y divide-line sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-          <Link href={`/startups/${prev.slug}`} className="group flex items-center gap-4 py-8 sm:pr-8">
-            <ArrowLeft className="size-5 text-fg-subtle transition-transform group-hover:-translate-x-1" />
-            <span>
-              <span className="block text-xs text-fg-subtle">Previous</span>
-              <span className="block text-xl font-semibold tracking-tight">{prev.name}</span>
-            </span>
-          </Link>
-          <Link href={`/startups/${next.slug}`} className="group flex items-center justify-end gap-4 py-8 text-right sm:pl-8">
-            <span>
-              <span className="block text-xs text-fg-subtle">Next</span>
-              <span className="block text-xl font-semibold tracking-tight">{next.name}</span>
-            </span>
-            <ArrowRight className="size-5 text-fg-subtle transition-transform group-hover:translate-x-1" />
-          </Link>
-        </div>
-      </nav>
-    </article>
-  );
+  const [apps, social] = await Promise.all([getApps(), getSocialAccounts()]);
+  const app = apps.find((a) => a.slug === slug);
+  const copy = appPages[slug];
+  if (!app || !copy) notFound();
+  return <AppPage app={app} copy={copy} accounts={social.filter((a) => a.app === slug)} others={apps.filter((a) => a !== app)} />;
 }

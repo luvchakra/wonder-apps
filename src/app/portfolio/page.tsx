@@ -70,10 +70,10 @@ export default async function Portfolio() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium lg:col-span-4 lg:justify-end">
-                    <Link href={`/startups/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-bg transition-opacity hover:opacity-85">
+                    <Link href={`/portfolio/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-bg transition-opacity hover:opacity-85">
                       Deep dive <ArrowRight className="size-3.5" />
                     </Link>
-                    <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-1.5 hover:underline underline-offset-4" style={{ color: accentInk(s.accent) }}>
+                    <Link href={`/portfolio/${s.slug}#deck`} className="inline-flex items-center gap-1.5 hover:underline underline-offset-4" style={{ color: accentInk(s.accent) }}>
                       <Presentation className="size-4" /> View deck
                     </Link>
                     <a href={deckFile(s.slug)} download className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg hover:underline underline-offset-4">

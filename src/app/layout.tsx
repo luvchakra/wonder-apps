@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./tools.css";
+import { inShowOrder } from "@/content/app-pages";
 import { site } from "@/content/site";
+import { waysOfWise } from "@/content/ways-of-wise";
 import { ScrollMemory } from "@/components/ScrollMemory";
 import { UsageCounter } from "@/components/UsageCounter";
 import { SiteChrome } from "@/components/SiteChrome";
@@ -40,7 +42,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [startups, copy, progressAsOf, social] = await Promise.all([getStartups(), getSiteCopy(), getProgressAsOf(), getSocialAccounts()]);
-  const products = startups.map((s) => ({ slug: s.slug, name: s.name, category: s.category }));
+  const products = inShowOrder([...startups, waysOfWise]).map(({ slug, name }) => ({ slug, name }));
   return (
     <html lang="en">
       <body className="min-h-dvh flex flex-col">

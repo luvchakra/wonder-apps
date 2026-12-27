@@ -17,10 +17,10 @@ export type AdApp = Pick<Startup, "slug" | "name" | "url" | "accent" | "screens"
  * are links to our own apps, with no outside ad network and nothing that follows a visitor.
  */
 
-const shotOf = (app: AdApp, name: string) => app.screens.find((s) => s.src.includes(name)) ?? app.screens[0];
+export const shotOf = (app: AdApp, name: string) => app.screens.find((s) => s.src.includes(name)) ?? app.screens[0];
 /** The Ways of the Wise's plum turns grey as a tint, so its cards take the amber of its logo. */
 const base = (app: AdApp) => ({ "--ad": app.accent, ...(app.slug === waysOfWise.slug ? { "--ad-tint": "#f59a23" } : {}) });
-const colours = (app: AdApp) => ({ ...base(app), "--ad-ink": accentInk(app.accent) }) as React.CSSProperties;
+export const appColours = (app: AdApp) => ({ ...base(app), "--ad-ink": accentInk(app.accent) }) as React.CSSProperties;
 
 function Points({ points, className }: { points: string[]; className: string }) {
   return (
@@ -41,7 +41,7 @@ function Points({ points, className }: { points: string[]; className: string }) 
  */
 export function AdStrip({ app, strip, accounts }: { app: AdApp; strip: Strip; accounts: SocialAccount[] }) {
   return (
-    <aside className="feature-strip" style={colours(app)} aria-label={`${app.name}, an app by WonderApps`}>
+    <aside className="feature-strip" style={appColours(app)} aria-label={`${app.name}, an app by WonderApps`}>
       <Image src={ads[strip.app].mark} alt="" width={72} height={72} className="feature-strip-mark" />
       <div className="min-w-0">
         <p className="text-[0.8125rem] text-fg-muted">
@@ -73,7 +73,7 @@ export function AdStrip({ app, strip, accounts }: { app: AdApp; strip: Strip; ac
 export function AppAd({ app, accounts, as: Heading = "h2", className = "" }: { app: AdApp; accounts: SocialAccount[]; as?: "h2" | "h3"; className?: string }) {
   const ad = ads[app.slug as AdId];
   return (
-    <aside className={`app-poster ${className}`} style={colours(app)} aria-label={`${app.name}, an app by WonderApps`}>
+    <aside className={`app-poster ${className}`} style={appColours(app)} aria-label={`${app.name}, an app by WonderApps`}>
       <div className="app-poster-words">
         <p className="flex items-center gap-3 text-sm text-fg-muted">
           <Image src={ad.mark} alt="" width={72} height={72} className="size-10 shrink-0 object-contain" />
@@ -88,11 +88,9 @@ export function AppAd({ app, accounts, as: Heading = "h2", className = "" }: { a
           <a href={app.url} target="_blank" rel="noopener" className="app-poster-cta">
             {ad.cta} <ArrowUpRight className="size-4" aria-hidden />
           </a>
-          {app.slug === waysOfWise.slug ? null : (
-            <Link href={`/startups/${app.slug}`} className="underline underline-offset-4">
-              About {app.name}
-            </Link>
-          )}
+          <Link href={`/startups/${app.slug}`} className="underline underline-offset-4">
+            About {app.name}
+          </Link>
         </div>
         <SocialLinks name={app.name} accounts={accounts} className="mt-3" />
       </div>
@@ -137,6 +135,9 @@ export function AppCard({ app, accounts }: { app: AdApp & Pick<Startup, "tagline
           <a href={app.url} target="_blank" rel="noopener" className="app-poster-cta">
             Open {app.name} <ArrowUpRight className="size-4" aria-hidden />
           </a>
+          <Link href={`/startups/${app.slug}`} className="inline-flex min-h-11 items-center px-1 underline underline-offset-4">
+            More<span className="sr-only"> about {app.name}</span>
+          </Link>
           <SocialLinks name={app.name} accounts={accounts} look="icons" />
         </div>
       </div>

@@ -50,7 +50,7 @@ one before, or the visitor gets a message and no file. Keep it that way; never a
 - The home page's card for each app (`cards` in `ads.ts`) has its picture, what it does, three points and a few facts, always on a light tint: stacked on a phone, wide with a second picture on a computer. WonderID's repeats only what its own public page says.
 - The Ways of the Wise has no `startup` document (no deck, market figures or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`.
 - Our adverts carry no class or label named like an outside advert (`ad-strip`, `app-ad`): ad blockers hide those.
-- Each app's social handles show in the footer, on its home page card, in every advert for it, in its portfolio chapter and on its deep dive. They all come from one place, the channels in the portal's Marketing menu, through `public.social_accounts()`: add the channel's link there and set it to On or Paused, and it appears everywhere within about ten minutes. Off hides it. WonderID is left out while its marketing is on hold.
+- Each app's social handles show in the footer, on its home page card, in every advert for it, in its portfolio chapter on its investor deep dive and on its own page. They all come from one place, the channels in the portal's Marketing menu, through `public.social_accounts()`: add the channel's link there and set it to On or Paused, and it appears everywhere within about ten minutes. Off hides it. WonderID is left out while its marketing is on hold.
 - Links to the apps are plain addresses: no `utm_` tags, and `rel="noopener"` without `noreferrer`, so an app can see the visitor came from this site.
 - WonderID has no ad while its marketing is on hold; the home page's card shows only its name and tagline.
 
