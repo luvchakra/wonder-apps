@@ -4,6 +4,7 @@ import { AdStrip, AppCard } from "@/components/AppAd";
 import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
 import { FileCounter } from "@/components/tools/FileCounter";
 import { FilePromise } from "@/components/tools/FilePromise";
+import { SupportLine } from "@/components/tools/SupportLine";
 import { ToolFinder } from "@/components/tools/ToolFinder";
 import { ToolLinks } from "@/components/tools/ToolLinks";
 import { categories, lastStrip, type AdId } from "@/content/ads";
@@ -71,6 +72,7 @@ export default async function Home() {
           <div className="mt-4">
             <AdStrip app={appBySlug(lastStrip.app)} strip={lastStrip} accounts={accountsOf(lastStrip.app)} />
           </div>
+          <SupportLine className="mt-5" />
         </div>
       </section>
 

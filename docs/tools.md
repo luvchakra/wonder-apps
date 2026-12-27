@@ -46,6 +46,16 @@ one before, or the visitor gets a message and no file. Keep it that way; never a
 - No FAQ or how-to markup for search: Google stopped showing both. No star ratings: we have no reviews.
 - The sitemap follows `tools.ts`. Google Search Console shows which searches find us; let it decide the next tool.
 
+## Support line
+
+`SupportLine` is one small line under the advert on each tool page and under the tools on the home page
+(founder's wish, 2026-12-27: subtle). Its words and address are `support` (`text`, `label`, `url`) in the
+`site/main` document: without it nothing shows, and removing it takes the line down within about ten
+minutes, no release needed. The address can only be a Razorpay-hosted payment page; no payment code or key
+is on this site. Support is optional and buys nothing: never call it a donation to charity, never ask in a
+pop-up or before a download. Before adding the address, pay ₹1 and check that no person's name shows, and
+that the privacy page and terms cover it.
+
 ## Ads
 
 - `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each row of up to three tools is followed by one advert for a live feature (`categories`), never the same one twice, and each app has a card at the end. WonderWorks and The Ways of the Wise are ready to promote, so they get most adverts, on the home page and on tool pages (`app` in `tools.ts`), and the first two cards; the other apps appear once or twice. An advert need not fit the tool beside it. Say only what the product does today; no user counts, ratings, reviews or prices.

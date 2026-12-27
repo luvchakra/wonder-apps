@@ -214,6 +214,8 @@ export async function startTestDb() {
       if (!res.ok) throw new Error(`${fn} answered ${res.status}: ${await res.text()}`);
     };
     const docs = JSON.parse(readFileSync(join(ROOT, "supabase/seed/content.json"), "utf8"));
+    // A made-up support line, so the tests see it whether or not the live site has one.
+    docs.find((d) => d.kind === "site" && d.slug === "main").data.support = { text: "Sample support line.", label: "Support us", url: "https://pages.razorpay.com/sample-support" };
     await until("The REST layer", () => rpc("import_content_documents", { write_key: writeKey, docs }));
     const slugs = docs.filter((d) => d.kind === "tracker").map((d) => d.slug);
     for (const payload of sampleSnapshots(slugs)) await rpc("record_progress_snapshot", { write_key: writeKey, payload });
