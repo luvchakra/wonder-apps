@@ -35,7 +35,7 @@ export default async function Home() {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "WebSite", name: site.name, url: site.url },
-      { "@type": "Organization", name: site.name, url: site.url, logo: `${site.url}/apple-icon.png`, sameAs: site.accounts.map((a) => a.url) },
+      { "@type": "Organization", name: site.name, url: site.url, logo: `${site.url}/apple-icon.png`, ...(site.accounts.length ? { sameAs: site.accounts.map((a) => a.url) } : {}) },
     ],
   };
   return (
@@ -80,10 +80,12 @@ export default async function Home() {
             Free tools for the small jobs. <span className="text-gradient">Apps for the big ones.</span>
           </h2>
           <p className="mt-5 max-w-xl text-lg text-fg-muted">Fix a photo or a PDF right here. No sign-up, no watermark, and your file never leaves your device.</p>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 text-sm">
-            <p>Follow {site.name}</p>
-            <SocialLinks name={site.name} accounts={site.accounts} />
-          </div>
+          {site.accounts.length ? (
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 text-sm">
+              <p>Follow {site.name}</p>
+              <SocialLinks name={site.name} accounts={site.accounts} />
+            </div>
+          ) : null}
           <ul className="app-cards mt-10">
             {inShowOrder(apps).map((s) => (
               <AppCard key={s.slug} app={s} accounts={accountsOf(s.slug)} />
