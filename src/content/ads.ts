@@ -160,7 +160,7 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
         detail: "WonderWorks removes the duplicates, names the source of every listing and explains how well it fits you.",
         points: ["Jobs, internships and scholarships", "Résumé and answers prepared for you", "You choose how much it handles"],
         shot: "home-desktop" },
-      { tools: ["increase-image-size-in-kb", "picture-to-svg"], app: "waysofwise", feature: "Cartoons that teach children science, maths, English and computers.",
+      { tools: ["sharpen-blurry-photo", "increase-image-size-in-kb", "picture-to-svg"], app: "waysofwise", feature: "Cartoons that teach children science, maths, English and computers.",
         detail: "An engaging way to learn, one short animated story at a time, instead of endless scrolling.",
         points: ["8 series, 269 episodes", "For ages 2 to 16", "No ads"],
         shot: "/screenshots/waysofwise/friends-desktop.webp" },

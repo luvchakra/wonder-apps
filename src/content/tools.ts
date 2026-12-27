@@ -8,7 +8,7 @@ import { examFor } from "./exams";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "qr" | "fill" | "scan" | "bank" | "resume";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "qr" | "fill" | "scan" | "sharpen" | "bank" | "resume";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -761,6 +761,27 @@ export const tools: ToolPage[] = [
     ],
     app: "wonderworks",
     related: ["sign-pdf", "merge-pdf", "signature-resizer"],
+  },
+  {
+    slug: "sharpen-blurry-photo",
+    tool: "sharpen",
+    name: "Sharpen a blurry photo",
+    blurb: "Make a soft or slightly blurry photo clear, and compare before and after.",
+    title: "Sharpen a blurry photo online, free, no watermark",
+    description: "Make a blurry or soft photo clear in your browser. Compare before and after, then save it, even at twice the size. Free, no watermark, not uploaded.",
+    h1: "Sharpen a blurry photo",
+    intro: "Add a soft, old or slightly blurry photo and see it get clearer. It works on your own device, so the photo stays with you.",
+    steps: ["Choose a photo. It is sharpened by itself.", "Move the slider to compare. Pick Light or Strong if you like.", "Choose the size and select Download JPG."],
+    faq: [
+      privacy,
+      { q: "Can it fix any blurry photo?", a: "No. It works well when the photo is a little out of focus, enlarged or squeezed by a chat app. If the camera shook hard or a face is only a smudge, the detail was never in the photo and can’t be brought back." },
+      { q: "Does it change faces?", a: "It sharpens the edges that are there. It does not invent a new face, but fine skin and hair can look smoother than in real life. Choose Light if it looks painted." },
+      { q: "Can I use it for a passport or exam photo?", a: "Better not. Many offices refuse photos that were changed by software. Take a new photo in good light instead." },
+      { q: "How long does it take?", a: "Usually well under a minute. The first photo is slower, because about 8 MB loads once, and phones take longer than computers." },
+      { q: "How large is the result?", a: "The same size as your photo or twice as wide, up to about 9 megapixels. There is no watermark." },
+    ],
+    app: "waysofwise",
+    related: ["photo-resizer", "remove-background", "compress-image"],
   },
   {
     slug: "image-to-word-excel",

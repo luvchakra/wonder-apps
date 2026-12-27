@@ -17,7 +17,7 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-// These two workers, for removing backgrounds and reading text in photos, may compile WebAssembly; the pages may not.
+// These workers, for removing backgrounds, sharpening photos and reading text in them, may compile WebAssembly; the pages may not.
 const workerCsp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
 
 const securityHeaders = [
@@ -36,6 +36,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/((?!api/).*)", headers: securityHeaders },
       { source: "/cutout/worker.mjs", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
+      { source: "/sharpen/worker.mjs", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
       { source: "/reader/worker.js", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
       // The applicant's status link carries a private token: never pass it on as a referrer.
       { source: "/careers/status", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
