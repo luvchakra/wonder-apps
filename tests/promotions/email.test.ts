@@ -51,3 +51,8 @@ test("links to our own sites say which email they came from; others are left alo
   assert.ok(m.text.includes("https://works.wonderapps.biz/learn?a=1&utm_source=email&utm_medium=email&utm_campaign=one"));
   assert.ok(render(sampleWording({ link: "https://notwonderapps.biz/" }), sampleBrand(), "", "", "one").text.includes("Have a look: https://notwonderapps.biz/\n"));
 });
+
+test("a name that starts with The isn't given a second one", () => {
+  const m = render(sampleWording(), sampleBrand({ name: "The Sample" }), "", "");
+  for (const x of [m.html, m.text]) assert.ok(x.includes("The Sample team") && !x.includes("The The"));
+});

@@ -286,6 +286,8 @@ sees the app: its sender name, logo and colour. Only the address is shared.
   the first problem.
 - Addresses are never stored: the database keeps a salted hash (`private.promo_hash`). A list lives only in the
   browser while it is being sent.
+- With an address under Mailbox, "Send me a copy of every email", each email that went out is sent again to it as a
+  separate email. The subject names the recipient; copies don't count towards the limit.
 - "Send me a test" goes to the signed-in person, is marked `[Test]`, isn't counted and works while an app is on hold.
 - Replies, including "no thanks", arrive in the shared mailbox. Add each no under Mailbox, Don't write again.
 - Local trial without Google: `PROMO_SMTP_HOST` and `PROMO_SMTP_PORT` point at another mail server.
