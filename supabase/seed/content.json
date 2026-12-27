@@ -392,7 +392,7 @@
         {
           "heading": "2. Purpose of the site",
           "paragraphs": [
-            "This site provides an informational overview of five software startups for prospective investors, partners and the curious. Nothing on it is an offer to sell, or a solicitation of an offer to buy, any security in any jurisdiction. See the Investor Disclaimer."
+            "This site provides an informational overview of software startups for prospective investors, partners and the curious. Nothing on it is an offer to sell, or a solicitation of an offer to buy, any security in any jurisdiction. See the Investor Disclaimer."
           ]
         },
         {
@@ -483,7 +483,7 @@
         {
           "heading": "2. Early-stage risk",
           "paragraphs": [
-            "Each of the five startups is early-stage. They have limited operating history and, at the date of this site, are pre-revenue or early-revenue. Investing in early-stage companies involves a high degree of risk, including the total loss of capital. Past build velocity is not a guarantee of future commercial performance."
+            "Each of the startups is early-stage. They have limited operating history and, at the date of this site, are pre-revenue or early-revenue. Investing in early-stage companies involves a high degree of risk, including the total loss of capital. Past build velocity is not a guarantee of future commercial performance."
           ]
         },
         {
@@ -762,7 +762,7 @@
           "items": [
             "Switch on payments when paid plans begin",
             "Reminders on WhatsApp",
-            "Connect outside calendars and forwarded email"
+            "Connect Google and Outlook calendar accounts, and forward emails to WonderHome"
           ],
           "horizon": "Next"
         },
@@ -1525,9 +1525,9 @@
           "value": "23 of 24 done"
         },
         {
-          "note": "Authorisation and data-isolation tests against a real database, plus browser flows at desktop and 360px",
-          "label": "Security tests (P0 gate)",
-          "value": "306 tests"
+          "note": "Run against a real database, including who may see what and keeping each creator’s data apart",
+          "label": "Automated database tests",
+          "value": "More than 650 tests"
         },
         {
           "note": "Free until 31 March 2027. Licence payments between creators are built and not switched on yet",
