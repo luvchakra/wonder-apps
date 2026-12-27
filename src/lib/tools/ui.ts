@@ -7,14 +7,17 @@ export function el<T extends HTMLElement = HTMLElement>(root: ParentNode, select
   return found;
 }
 
+/** The site's header covers this much of the top of the screen, in pixels. */
+const HEADER = 72;
+
 /** An error whose message is written for the visitor. */
 export class UserError extends Error {}
 
-type State = { last: number; active: Set<number>; held: Set<HTMLButtonElement>; breath: number; focus: HTMLElement | null };
+type State = { last: number; active: Set<number>; held: Set<HTMLButtonElement>; breath: number; focus: HTMLElement | null; place: { from: number; to: number } | null };
 const states = new WeakMap<ParentNode, State>();
 const stateOf = (root: ParentNode) => {
   let state = states.get(root);
-  if (!state) states.set(root, (state = { last: 0, active: new Set(), held: new Set(), breath: 0, focus: null }));
+  if (!state) states.set(root, (state = { last: 0, active: new Set(), held: new Set(), breath: 0, focus: null, place: null }));
   return state;
 };
 
@@ -26,6 +29,7 @@ const stateOf = (root: ParentNode) => {
 export async function working(root: HTMLElement, part?: number, note = "") {
   const state = stateOf(root);
   keepFocus(root);
+  const from = scrollY;
   root.toggleAttribute("data-working", true);
   const busy = el(root, "[data-busy]");
   const label = el(busy, "[data-busy-note]");
@@ -46,6 +50,12 @@ export async function working(root: HTMLElement, part?: number, note = "") {
     state.held.add(button);
   }
   busy.hidden = false;
+  if (!state.place) {
+    // The page gets shorter, so the bar may need bringing into sight.
+    const { top, bottom } = busy.getBoundingClientRect();
+    if (top < HEADER || bottom > innerHeight) busy.scrollIntoView({ block: "center", behavior: "instant" });
+    state.place = { from, to: scrollY };
+  }
 
   if (performance.now() - state.breath < 50) return;
   await new Promise((done) => setTimeout(done, 20));
@@ -65,12 +75,16 @@ function giveFocus(root: HTMLElement) {
 }
 
 function idle(root: HTMLElement) {
-  const { held } = stateOf(root);
+  const state = stateOf(root);
+  const { held, place } = state;
   root.removeAttribute("data-working");
   el(root, "[data-busy]").hidden = true;
   held.forEach((button) => (button.disabled = false));
   held.clear();
   giveFocus(root);
+  // Back to where the visitor was, unless they have scrolled since.
+  if (place && Math.abs(scrollY - place.to) < 3) scrollTo({ top: place.from, behavior: "instant" });
+  state.place = null;
 }
 
 /** Tells the visitor how it ended, and takes the progress bar away. */
@@ -81,7 +95,7 @@ export function say(root: HTMLElement, text: string, kind: "info" | "error" = "i
   box.dataset.kind = kind;
   // On a small screen the result can land below what is in sight.
   const ready = [...root.querySelectorAll(".ready :is(.go, .save)")].find((button) => button.getClientRects().length);
-  if (kind === "info" && ready && ready.getBoundingClientRect().bottom > innerHeight) box.scrollIntoView({ block: "start" });
+  if (kind === "info" && ready && ready.getBoundingClientRect().bottom > innerHeight) box.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
 /**

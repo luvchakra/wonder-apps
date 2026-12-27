@@ -1312,6 +1312,8 @@ test("shows only a progress bar until the picture is ready", async ({ context })
   await expect(page.getByRole("progressbar")).toBeInViewport();
   // The length isn't known yet, so no percentage is claimed.
   await expect(page.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
+  // The page follows right under the bar, with no empty space.
+  expect((await page.locator(".tool").boundingBox())!.height).toBe((await page.locator("[data-busy]").boundingBox())!.height);
   for (const part of ["[data-drop]", "[data-result]", "[data-go]", "[data-way]", "[data-status]"]) await expect(page.locator(part)).toBeHidden();
   arrive();
   await status(page).filter({ hasText: "Done, 1200 × 900" }).waitFor({ timeout: 30_000 });
@@ -1351,6 +1353,28 @@ test("brings the finished result into sight on a phone", async ({ context }) => 
   await give(page, save("letter.jpg", letter));
   await status(page).filter({ hasText: /^Found/ }).waitFor({ timeout: 60_000 });
   await expect(page.locator("[data-word]")).toBeInViewport({ ratio: 1 });
+});
+
+test("keeps the page where it was when a setting under the result is changed", async ({ context }) => {
+  const page = await open(context, "/tools/picture-to-svg");
+  await page.setViewportSize({ width: 390, height: 640 });
+  await give(page, save("1.jpg", await picture(context, 600, 1200)));
+  await status(page).filter({ hasText: "colour" }).waitFor();
+  const colours = page.locator("[data-colours]");
+  await colours.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(200);
+  const bar = page.evaluate(() => new Promise<boolean>((done) => {
+    const busy = document.querySelector("[data-busy]")!;
+    new MutationObserver(() => requestAnimationFrame(() => {
+      const { top, bottom } = busy.getBoundingClientRect();
+      if (bottom > top) done(top >= 0 && bottom <= innerHeight);
+    })).observe(busy, { attributes: true });
+  }));
+  await colours.selectOption("4");
+  expect(await bar).toBe(true);
+  await status(page).filter({ hasText: "colour" }).waitFor();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(before);
 });
 
 test("gives the keyboard its place back after the work", async ({ context }) => {

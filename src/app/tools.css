@@ -98,7 +98,7 @@
 .tool .status {
   min-height: 1.6rem;
   margin-block: 1rem;
-  scroll-margin-top: 1rem;
+  scroll-margin-top: 5.5rem;
   font-weight: 550;
 }
 .tool .status[data-kind="error"],
@@ -106,22 +106,23 @@
   color: var(--bad) !important;
 }
 
-/* While a tool works there is only the bar. The rest keeps its place, so the page doesn't jump. */
+/* While a tool works there is only the bar, and the page follows right under it. The rest is out of sight and
+   takes no room, but keeps its width, because some tools measure it while they work. */
 .tool {
   position: relative;
 }
 .tool[data-working] {
+  overflow: clip;
+}
+.tool[data-working] > :not(.busy) {
+  position: absolute;
+  inset: 0 0 auto;
   visibility: hidden;
 }
-.tool .busy {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  visibility: visible;
+html:has(.tool[data-working]) {
+  overflow-anchor: none;
 }
 .tool .busy > div {
-  position: sticky;
-  top: 1rem;
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
