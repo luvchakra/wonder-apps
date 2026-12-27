@@ -1061,3 +1061,32 @@ test("reads the words in a photo, a scan and a table, and saves them as Word and
   await expect(text).toHaveValue(/नल बंद रखें।/);
   await maker.close();
 });
+
+test("a blurry photo comes out sharper, at its own size or twice that", async ({ context }) => {
+  test.slow();
+  const maker = await context.newPage();
+  await maker.setViewportSize({ width: 320, height: 200 });
+  await maker.setContent('<body style="margin:0;background:#9bb"><div style="filter:blur(2.5px);font:800 64px sans-serif;padding:30px;color:#421">Hello<br>there</div>');
+  const blurry = await maker.screenshot({ type: "jpeg", quality: 90 });
+  /** The steepest steps between neighbours: high when edges are crisp. */
+  const crisp = (bytes: Buffer) =>
+    maker.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob());
+      const x = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+      x.drawImage(image, 0, 0);
+      const { data: p } = x.getImageData(0, 0, image.width, image.height);
+      const steps = Array.from({ length: p.length / 4 - 1 }, (_, i) => Math.abs(p[i * 4] - p[i * 4 + 4])).sort((a, b) => b - a);
+      return steps[Math.round(steps.length / 100)];
+    }, bytes.toString("base64"));
+
+  const page = await open(context, "/tools/sharpen-blurry-photo");
+  await give(page, save("soft.jpg", blurry));
+  await expect(status(page)).toHaveText(/^Done, 320 × 200/, { timeout: 90_000 });
+  const same = await saved(page, () => page.click("[data-go]"));
+  expect(same.name).toBe("soft-sharp.jpg");
+  expect(jpegSize(same.bytes)).toEqual([320, 200]);
+  expect(await crisp(same.bytes)).toBeGreaterThan((await crisp(blurry)) * 1.5);
+  await page.selectOption("[data-size]", "2");
+  expect(jpegSize((await saved(page, () => page.click("[data-go]"))).bytes)).toEqual([640, 400]);
+  await maker.close();
+});

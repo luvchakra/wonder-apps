@@ -207,6 +207,20 @@ const art: Record<string, ReactNode> = {
       <path d="m28.5 46.5 2 2 4-5M31 21.5h12" className="art-line" />
     </>
   ),
+  "sharpen-blurry-photo": (
+    <>
+      <rect x="4" y="12" width="36" height="40" rx="3" className="art-shade" />
+      <circle cx="22" cy="28" r="7" className="art-ink" opacity=".25" />
+      <circle cx="22" cy="28" r="5" className="art-ink" opacity=".3" />
+      <path d="M9 52c0-11 5-16 13-16s13 5 13 16z" className="art-ink" opacity=".25" />
+      <path d="M12 52c0-8 4-13 10-13s10 5 10 13z" className="art-ink" opacity=".3" />
+      <Arrow x={45} />
+      <rect x="60" y="12" width="32" height="40" rx="3" className="art-paper" />
+      <circle cx="76" cy="28" r="6.5" className="art-on" />
+      <path d="M65 51c0-9 4-14 11-14s11 5 11 14z" className="art-on" />
+      <path d="M88 4v8M84 8h8" className="art-line" />
+    </>
+  ),
   "image-to-word-excel": (
     <>
       <Photo x={4} y={14} w={34} h={34} />

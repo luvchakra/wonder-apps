@@ -623,6 +623,46 @@ function QrCode() {
   );
 }
 
+function Sharpen() {
+  return (
+    <>
+      <Drop label="Choose a photo" hint="or drop a JPG, PNG or WebP photo here" accept={IMAGES} />
+      <Status />
+      <div data-work hidden>
+        <div className="compare" data-compare>
+          <canvas data-before role="img" aria-label="Your photo before" />
+          <canvas data-after role="img" aria-label="Your photo after sharpening" />
+        </div>
+        <label className="zoom">
+          Before
+          <input type="range" data-slide min="0" max="100" defaultValue="50" aria-label="Compare before and after" />
+          After
+        </label>
+        <div className="options">
+          <label>
+            Strength
+            <select data-strength defaultValue="1">
+              <option value="0.6">Light</option>
+              <option value="1">Normal</option>
+              <option value="1.7">Strong</option>
+            </select>
+          </label>
+          <label>
+            Save at
+            <select data-size>
+              <option value="1">Same size</option>
+              <option value="2">Twice as wide</option>
+            </select>
+          </label>
+          <button className="go" type="button" data-go>
+            Download JPG
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function Scan() {
   return (
     <>
@@ -898,6 +938,8 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <RemoveBackground />;
     case "qr":
       return <QrCode />;
+    case "sharpen":
+      return <Sharpen />;
     case "scan":
       return <Scan />;
     case "fill":
