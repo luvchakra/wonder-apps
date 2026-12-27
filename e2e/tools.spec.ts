@@ -692,7 +692,7 @@ test("the home page has every tool but the fixed sizes, and a card for each app"
   expect(listed.map((path) => path!.split("/").at(-1)).sort()).toEqual(shown.map((t) => t.slug).sort());
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of listed) expect(xml).toContain(`${path}</loc>`);
-  expect(await hosts(page.locator(".app-cards > li > a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".app-cards .app-poster-cta"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
   expect(await hosts(page.locator(".feature-strip-link"))).toEqual([...["creator", "creator", "ark", "home", "works", "works", "home", "ark", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
   const lines = await page.locator(".feature-strip-link").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
