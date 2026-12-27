@@ -13,7 +13,9 @@ async function sentBy(context: BrowserContext) {
     sent.push(route.request().postDataJSON());
     await route.fulfill({ status: 204 });
   });
-  await context.route("https://*.wonderapps.biz/**", (route) => route.fulfill({ contentType: "text/html", body: "ok" }));
+  for (const apps of ["https://*.wonderapps.biz/**", "https://waysofwise.com/**"]) {
+    await context.route(apps, (route) => route.fulfill({ contentType: "text/html", body: "ok" }));
+  }
   return sent;
 }
 
@@ -33,7 +35,7 @@ test("a visit, a tool used to the end and a click to an app are counted without 
   const [app] = await Promise.all([context.waitForEvent("page"), page.locator("a.app-poster-cta").click()]);
   await app.waitForLoadState();
   // The app gets a plain address and learns only which site the visitor came from.
-  expect(app.url()).toBe("https://ark.wonderapps.biz/");
+  expect(app.url()).toBe("https://waysofwise.com/");
   expect(await app.evaluate(() => document.referrer)).toBe(new URL("/", page.url()).href);
 
   await expect.poll(() => sent.length).toBe(5);
@@ -42,7 +44,7 @@ test("a visit, a tool used to the end and a click to an app are counted without 
     { kind: "view", page: "/tools/merge-pdf" },
     { kind: "file", page: "/tools/merge-pdf" },
     { kind: "done", page: "/tools/merge-pdf" },
-    { kind: "click", page: "/tools/merge-pdf", app: "ark" },
+    { kind: "click", page: "/tools/merge-pdf", app: "waysofwise" },
   ]);
   expect(await context.cookies()).toEqual([]);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);

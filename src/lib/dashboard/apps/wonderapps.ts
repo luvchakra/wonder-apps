@@ -65,7 +65,7 @@ export const wonderapps: AppDashboard = {
     { id: "page-views", kind: "stat", section: "engagement", format: "int", headline: true, label: "Pages viewed", hint: "Every time a public page was shown.", from: count(is("view")) },
     { id: "tools-opened", kind: "stat", section: "engagement", format: "int", headline: true, label: "Tool pages opened", hint: "Views of the free tools' own pages.", from: count(toolOpened) },
     { id: "tools-finished", kind: "stat", section: "engagement", format: "int", headline: true, label: "Tools used to the end", hint: "A result was saved. Counted once per opened tool page.", from: count(is("done")) },
-    { id: "app-clicks", kind: "stat", section: "product", format: "int", headline: true, label: "Clicks to the apps", hint: "Links from this site to one of the five apps, ads included.", from: count(is("click")) },
+    { id: "app-clicks", kind: "stat", section: "product", format: "int", headline: true, label: "Clicks to the apps", hint: "Links from this site to one of our apps, ads included.", from: count(is("click")) },
     { id: "phone-share", kind: "stat", section: "audience", format: "pct", good: "neutral", headline: true, label: "Visits from phones", hint: "Share of visits made on a phone.", from: share((r) => r.detail === "Phone", is("visit")) },
 
     { id: "visits-per-day", kind: "series", section: "audience", format: "int", style: "bars", fromFirstPoint: true, label: "Visits per day", hint: "Starts on the first day that was counted.", from: daily(is("visit")) },

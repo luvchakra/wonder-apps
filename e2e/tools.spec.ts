@@ -692,8 +692,11 @@ test("the home page has every tool but the fixed sizes, and a card for each app"
   expect(listed.map((path) => path!.split("/").at(-1)).sort()).toEqual(shown.map((t) => t.slug).sort());
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of listed) expect(xml).toContain(`${path}</loc>`);
-  expect(await hosts(page.locator(".app-cards .app-poster-cta"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".feature-strip-link"))).toEqual([...["creator", "creator", "ark", "home", "works", "works", "home", "ark", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  expect(await hosts(page.locator(".app-cards .app-poster-cta"))).toEqual(["works.wonderapps.biz", "waysofwise.com", ...["home", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`)]);
+  const adverts = await hosts(page.locator(".feature-strip-link"));
+  const promoted = adverts.filter((h) => h === "works.wonderapps.biz" || h === "waysofwise.com");
+  expect(promoted.length, "WonderWorks and The Ways of the Wise get most adverts").toBeGreaterThan(adverts.length / 2);
+  expect(adverts).not.toContain("id.wonderapps.biz");
   const lines = await page.locator(".feature-strip-link").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
 });
@@ -703,7 +706,7 @@ test("links to the apps are plain addresses that still say where the visitor cam
     await page.goto(path);
     const links = await page.locator("a[href^='http']").evaluateAll((all) =>
       (all as HTMLAnchorElement[])
-        .filter((a) => /^(home|works|creator|ark|id)\.wonderapps\.biz$/.test(new URL(a.href).hostname))
+        .filter((a) => /^((home|works|creator|ark|id)\.wonderapps\.biz|waysofwise\.com)$/.test(new URL(a.href).hostname))
         .map((a) => ({ href: a.href, rel: a.rel })),
     );
     if (path !== "/portfolio") expect(links.length).toBeGreaterThan(0);

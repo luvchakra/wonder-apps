@@ -9,13 +9,14 @@ export const SOURCES = [
   "Google", "Other search engines", "AI assistants", "YouTube", "Instagram", "Facebook", "LinkedIn", "WhatsApp", "X", "Reddit", "Email", "Our own apps", "Other websites", "Direct or unknown",
 ] as const;
 
-/** Address of each app (`<key>.wonderapps.biz`) → its page on this site and its name. */
+/** Address of each app (`<key>.wonderapps.biz`, or its own `<key>.com` for The Ways of the Wise) → its page on this site and its name. */
 export const APP_HOSTS = {
   home: { slug: "wonderhome", name: "WonderHome" },
   works: { slug: "wonderworks", name: "WonderWorks" },
   creator: { slug: "wondercreator", name: "Wonder Creator" },
   ark: { slug: "wonderark", name: "WonderArk" },
   id: { slug: "wonderid", name: "WonderID" },
+  waysofwise: { slug: "waysofwise", name: "The Ways of the Wise" },
 } as const;
 const APP_KEYS = Object.keys(APP_HOSTS) as (keyof typeof APP_HOSTS)[];
 
