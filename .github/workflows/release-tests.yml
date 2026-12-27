@@ -45,7 +45,7 @@ jobs:
           ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
       - if: env.RUN_TESTS == 'true' || env.RUN_LIVE == 'true'
-        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+        run: npm ci --no-audit --no-fund
 
       - name: Live check
         id: live
@@ -53,6 +53,7 @@ jobs:
         continue-on-error: true
         env:
           SMOKE_URL: ${{ env.LIVE_URL }}
+          SMOKE_CHANNEL: chrome # already on the machine; downloading a browser took up to three minutes
           SMOKE_REPORT: test-results/live.json
         run: npx playwright test -c playwright.smoke.config.ts
       - name: Report the live check
@@ -68,6 +69,8 @@ jobs:
         env:
           NODE_OPTIONS: --test-reporter=junit --test-reporter-destination=unit.xml
         run: npm test --silent
+      - if: always() && env.RUN_TESTS == 'true'
+        run: npx playwright install --with-deps chromium
       - name: Browser tests
         id: e2e
         if: always() && env.RUN_TESTS == 'true'

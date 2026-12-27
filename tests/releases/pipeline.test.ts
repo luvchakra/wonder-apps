@@ -27,6 +27,42 @@ test("a migration that removes or changes stored data is found; comments and fun
   assert.equal(dataChange("alter table a rename to b;").length, 1);
 });
 
+test("dropped, renamed and retyped columns are found however they are written", () => {
+  const [gone, renamed, typed] = ["removes stored data or its structure", "renames stored data", "changes the type of stored data"];
+  for (const [sql, what] of [
+    ["alter table t drop a;", gone],
+    ["alter table if exists only public.t drop if exists a cascade;", gone],
+    ['alter table "My table" add b int, drop "a";', gone],
+    ["drop materialized view v;", gone],
+    ["drop owned by someone;", gone],
+    ["alter table t rename a to b;", renamed],
+    ["alter type mood rename value 'ok' to 'fine';", renamed],
+    ["alter table t alter a type bigint;", typed],
+    ["alter table t add c int, alter a set data type bigint;", typed],
+  ]) assert.deepEqual(dataChange(sql), [what], sql);
+  for (const sql of [
+    "alter table t drop constraint t_a_check, add constraint t_a_check check (a in (1, 2));",
+    "alter table t rename constraint x to y;",
+    "alter table t alter column a drop default, alter b drop not null;",
+    "alter table t add a int;\nupdate t set a = 1;",
+    "drop index i; drop function f();",
+    "alter table backdrop add a int; alter table t drop  constraint x;",
+  ]) assert.deepEqual(dataChange(sql), [], sql);
+});
+
+test("SQL that a migration runs through a function of its own, or writes as text, is looked into", () => {
+  const f = "create or replace function private.tidy(n int) returns void language plpgsql as $$ declare i int; begin if n > 1 then alter table t drop a; end if; end $$;\n";
+  assert.deepEqual(dataChange(f), []);
+  assert.deepEqual(dataChange(`${f}grant execute on function private.tidy(int) to someone;`), []);
+  assert.equal(dataChange(`${f}select private.tidy(1);`).length, 1);
+  assert.equal(dataChange(`${f}do $x$ begin perform private.tidy(1); end $x$;`).length, 1);
+  assert.equal(dataChange(`create function b() returns void as $$ begin perform private.tidy(2); end $$ language plpgsql;\n${f}select b();`).length, 1, "one calls the other");
+  assert.equal(dataChange("do $$ begin execute 'drop table a'; end $$;").length, 1);
+  assert.equal(dataChange("do $$ declare r record; begin for r in select 1 loop execute format('alter table %I drop a', r.x); end loop; end $$;").length, 1);
+  assert.deepEqual(dataChange("do $$ begin raise notice 'drop table a'; execute 'create index i on t (a)'; end $$;"), ["removes stored data or its structure"], "in doubt it asks");
+  assert.deepEqual(dataChange("create function loops() returns void as $$ begin perform loops(); delete from a; end $$ language plpgsql; select loops();"), ["deletes stored rows"]);
+});
+
 test("an update that overwrites stored values is found; filling a new column isn't one", () => {
   assert.deepEqual(dataChange("update a set b = 'x; y' where c = 1;"), ["overwrites stored values"]);
   assert.deepEqual(dataChange("alter table a add column if not exists b text;\nupdate public.a as t set b = coalesce(c, d) from e where e.id = t.id;"), []);
