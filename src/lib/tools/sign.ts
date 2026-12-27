@@ -1,25 +1,19 @@
-import type { PDFDocumentProxy, PageViewport } from "pdfjs-dist";
 import { canvasOf, decode, flat, toBlob, trim, whiten } from "./image";
+import { openForView, PageViewer } from "./pdf-view";
 import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
 
 type Placed = { page: number; png: Blob; url: string; ratio: number; x: number; y: number; w: number };
 
 export function mountSign(root: HTMLElement) {
   const sheet = el(root, "[data-sheet]");
-  const pageCanvas = el<HTMLCanvasElement>(root, "[data-page]");
   const pad = el<HTMLCanvasElement>(root, "[data-pad]");
   const ink = pad.getContext("2d")!;
   const go = el<HTMLButtonElement>(root, "[data-go]");
   const add = el<HTMLButtonElement>(root, "[data-add]");
-  const prev = el<HTMLButtonElement>(root, "[data-prev]");
-  const next = el<HTMLButtonElement>(root, "[data-next]");
+  const viewer = new PageViewer(root, () => drawPlaced());
 
   let file: File;
-  let pdf: PDFDocumentProxy | null = null;
-  let current = 1;
-  let view: PageViewport;
   let placed: Placed[] = [];
-  let rendering = 0;
 
   // ---- Making the signature
   const how = () => el<HTMLInputElement>(root, "input[name=how]:checked").value;
@@ -87,29 +81,9 @@ export function mountSign(root: HTMLElement) {
   }
 
   // ---- Showing the page
-  async function showPage() {
-    if (!pdf) return;
-    const mine = ++rendering;
-    el(root, "[data-where]").textContent = `Page ${current} of ${pdf.numPages}`;
-    prev.disabled = current === 1;
-    next.disabled = current === pdf.numPages;
-    const page = await pdf.getPage(current);
-    const plain = page.getViewport({ scale: 1 });
-    const sharp = page.getViewport({ scale: Math.min(4, 1400 / Math.max(plain.width, 1)) });
-    const { canvas } = canvasOf(sharp.width, sharp.height);
-    await page.render({ canvas, viewport: sharp }).promise;
-    if (mine !== rendering) return;
-    view = plain;
-    pageCanvas.width = canvas.width;
-    pageCanvas.height = canvas.height;
-    pageCanvas.getContext("2d")!.drawImage(canvas, 0, 0);
-    pageCanvas.dataset.shown = String(current);
-    drawPlaced();
-  }
-
   /** Positions are fractions of the page width (x, w) and height (y). */
   function keepInside(p: Placed) {
-    const tall = p.ratio * (view.width / view.height);
+    const tall = p.ratio * (viewer.view.width / viewer.view.height);
     p.w = Math.max(0.04, Math.min(p.w, 1, 1 / tall));
     p.x = Math.min(1 - p.w, Math.max(0, p.x));
     p.y = Math.min(1 - p.w * tall, Math.max(0, p.y));
@@ -118,7 +92,7 @@ export function mountSign(root: HTMLElement) {
   function drawPlaced() {
     sheet.querySelectorAll(".placed").forEach((n) => n.remove());
     go.disabled = !placed.length;
-    for (const p of placed.filter((q) => q.page === current)) {
+    for (const p of placed.filter((q) => q.page === viewer.current)) {
       const box = document.createElement("div");
       box.className = "placed";
       box.tabIndex = 0;
@@ -186,38 +160,20 @@ export function mountSign(root: HTMLElement) {
       // Check first that the file can be saved again, so nobody signs a PDF we can't write.
       const { openPdf } = await import("./pdf");
       await openPdf(picked);
-      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      pdfjs.GlobalWorkerOptions.workerSrc = `/pdfjs/pdf.worker.min.mjs?v=${pdfjs.version}`;
-      const opened = await pdfjs.getDocument({
-        data: await picked.arrayBuffer(),
-        cMapUrl: "/pdfjs/cmaps/",
-        standardFontDataUrl: "/pdfjs/standard_fonts/",
-        wasmUrl: "/pdfjs/wasm/",
-        // The site's security policy allows no WebAssembly; pdf.js has a plain script for each decoder.
-        useWasm: false,
-      }).promise;
-      pdf?.loadingTask.destroy();
+      const opened = await openForView(picked);
       placed.forEach((p) => URL.revokeObjectURL(p.url));
-      [pdf, file, placed, current] = [opened, picked, [], 1];
+      [file, placed] = [picked, []];
       el(root, "[data-work]").hidden = false;
-      await showPage();
+      await viewer.open(opened);
       say(root, "");
     }),
   );
 
-  const turn = (by: number) => {
-    if (!pdf || current + by < 1 || current + by > pdf.numPages) return;
-    current += by;
-    run(root, null, showPage);
-  };
-  prev.addEventListener("click", () => turn(-1));
-  next.addEventListener("click", () => turn(1));
-
   add.addEventListener("click", () =>
     run(root, add, async () => {
       const { png, ratio } = await signature();
-      const w = Math.min(0.3, 0.12 / (ratio * (view.width / view.height)));
-      placed.push({ page: current, png, url: URL.createObjectURL(png), ratio, x: 0.6, y: 0.75, w });
+      const w = Math.min(0.3, 0.12 / (ratio * (viewer.view.width / viewer.view.height)));
+      placed.push({ page: viewer.current, png, url: URL.createObjectURL(png), ratio, x: 0.6, y: 0.75, w });
       drawPlaced();
       sheet.querySelector<HTMLElement>(".placed:last-child")?.focus({ preventScroll: true });
       if (sheet.getBoundingClientRect().bottom > innerHeight) sheet.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -231,7 +187,7 @@ export function mountSign(root: HTMLElement) {
       const { pdfBlob, stamp } = await import("./pdf");
       const stamps = [];
       for (const p of placed) {
-        const v = (await pdf!.getPage(p.page)).getViewport({ scale: 1 });
+        const v = (await viewer.pdf!.getPage(p.page)).getViewport({ scale: 1 });
         const bottom = p.y * v.height + p.w * v.width * p.ratio;
         stamps.push({
           page: p.page - 1,

@@ -489,6 +489,201 @@ function RemoveBackground() {
   );
 }
 
+function QrCode() {
+  return (
+    <div className="qr">
+      <div>
+        <div className="options first">
+          <label>
+            What should it open?
+            <select data-kind>
+              <option value="link">A web link</option>
+              <option value="upi">UPI payment</option>
+              <option value="wifi">WiFi</option>
+              <option value="whatsapp">WhatsApp chat</option>
+              <option value="contact">Contact card</option>
+              <option value="email">Email</option>
+              <option value="text">Plain text</option>
+            </select>
+          </label>
+        </div>
+        <div className="options first" data-for="link">
+          <label>
+            Web address
+            <input type="text" data-field="link" autoComplete="off" inputMode="url" placeholder="example.com/menu" />
+          </label>
+        </div>
+        <div className="options first" data-for="upi" hidden>
+          <label>
+            UPI ID
+            <input type="text" data-field="upi" autoComplete="off" inputMode="email" placeholder="name@bank" />
+          </label>
+          <label>
+            Name shown to the payer
+            <input type="text" data-field="payee" autoComplete="off" />
+          </label>
+          <label>
+            Amount in rupees (optional)
+            <input type="text" data-field="amount" autoComplete="off" inputMode="decimal" />
+          </label>
+          <label>
+            Note (optional)
+            <input type="text" data-field="note" autoComplete="off" />
+          </label>
+        </div>
+        <div className="options first" data-for="wifi" hidden>
+          <label>
+            WiFi name
+            <input type="text" data-field="network" autoComplete="off" />
+          </label>
+          <label>
+            Password
+            <input type="text" data-field="password" autoComplete="off" />
+          </label>
+        </div>
+        <div className="options first" data-for="whatsapp" hidden>
+          <label>
+            Phone number
+            <input type="text" data-field="number" autoComplete="off" inputMode="tel" placeholder="+91 98765 43210" />
+          </label>
+          <label>
+            First message (optional)
+            <input type="text" data-field="message" autoComplete="off" />
+          </label>
+        </div>
+        <div className="options first" data-for="contact" hidden>
+          <label>
+            Name
+            <input type="text" data-field="name" autoComplete="off" />
+          </label>
+          <label>
+            Phone (optional)
+            <input type="text" data-field="mobile" autoComplete="off" inputMode="tel" />
+          </label>
+          <label>
+            Email (optional)
+            <input type="text" data-field="mail" autoComplete="off" inputMode="email" />
+          </label>
+          <label>
+            Company (optional)
+            <input type="text" data-field="company" autoComplete="off" />
+          </label>
+          <label>
+            Website (optional)
+            <input type="text" data-field="site" autoComplete="off" inputMode="url" />
+          </label>
+        </div>
+        <div className="options first" data-for="email" hidden>
+          <label>
+            Email address
+            <input type="text" data-field="to" autoComplete="off" inputMode="email" />
+          </label>
+          <label>
+            Subject (optional)
+            <input type="text" data-field="subject" autoComplete="off" />
+          </label>
+        </div>
+        <div className="options first" data-for="text" hidden>
+          <label>
+            Your words
+            <input type="text" data-field="text" autoComplete="off" maxLength={2000} />
+          </label>
+        </div>
+        <div className="options">
+          <label className="swatch">
+            Code colour
+            <input type="color" data-ink defaultValue="#000000" />
+          </label>
+          <label className="swatch">
+            Background
+            <input type="color" data-paper defaultValue="#ffffff" />
+          </label>
+          <label>
+            Logo in the middle (optional)
+            <input type="file" data-logo accept={IMAGES} />
+          </label>
+          <button className="link" type="button" data-no-logo hidden>
+            Remove logo
+          </button>
+        </div>
+      </div>
+      <div className="qr-out">
+        <canvas data-result role="img" aria-label="Your QR code" hidden />
+        <Status />
+        <div className="options">
+          <button className="go" type="button" data-go disabled>
+            Download PNG
+          </button>
+          <button className="save" type="button" data-svg disabled>
+            Download SVG
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FillPdf() {
+  return (
+    <>
+      <Drop label="Choose a PDF form" hint="or drop one PDF file here" accept={PDFS} />
+      <div data-work hidden>
+        <div className="options">
+          <fieldset className="choices tabs">
+            <legend>Tap the page to add</legend>
+            <label>
+              <input type="radio" name="add" value="text" defaultChecked /> Text
+            </label>
+            <label>
+              <input type="radio" name="add" value="date" /> Date
+            </label>
+            <label>
+              <input type="radio" name="add" value="tick" /> Tick
+            </label>
+            <label>
+              <input type="radio" name="add" value="cross" /> Cross
+            </label>
+          </fieldset>
+          <label>
+            Text size
+            <select data-size defaultValue="11">
+              {[7, 8, 9, 10, 11, 12, 14, 16, 20, 26].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <Status />
+        <div className="pager">
+          <button className="icon" type="button" data-prev aria-label="Previous page">
+            ←
+          </button>
+          <span data-where />
+          <button className="save" type="button" data-zoom>
+            Zoom in
+          </button>
+          <button className="icon" type="button" data-next aria-label="Next page">
+            →
+          </button>
+        </div>
+        <div className="sheet-scroll">
+          <div className="sheet" data-sheet>
+            <canvas data-page />
+          </div>
+        </div>
+        <div className="options">
+          <label className="check" hidden>
+            <input type="checkbox" data-lock defaultChecked /> Lock the answers
+          </label>
+          <button className="go" type="button" data-go>
+            Save filled PDF
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function PictureToSvg() {
   return (
     <>
@@ -645,6 +840,10 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <ResumeChecker />;
     case "cutout":
       return <RemoveBackground />;
+    case "qr":
+      return <QrCode />;
+    case "fill":
+      return <FillPdf />;
     case "svg":
       return <PictureToSvg />;
     case "email":
