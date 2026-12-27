@@ -29,6 +29,10 @@ test("everyday words find the right tool", () => {
     ["qr code", "qr-code-generator"],
     ["upi qr", "qr-code-generator"],
     ["fill form", "fill-pdf-form"],
+    ["image to text", "image-to-word-excel"],
+    ["pdf to word", "image-to-word-excel"],
+    ["photo to excel", "image-to-word-excel"],
+    ["ocr hindi", "image-to-word-excel"],
     ["type on pdf", "fill-pdf-form"],
     ["png to svg", "picture-to-svg"],
     ["vectorize logo", "picture-to-svg"],
@@ -54,7 +58,7 @@ test("a half-typed word already finds something", () => {
 });
 
 test("what no tool does shows the closest tools and says so", () => {
-  for (const typed of ["pdf to word", "calculator", "compress to 200 kb", "🙂", "the"]) {
+  for (const typed of ["pdf to powerpoint", "calculator", "compress to 200 kb", "🙂", "the"]) {
     const { found, exact } = searchTools(typed);
     assert.ok(found.length > 0, typed);
     if (typed !== "the") assert.equal(exact, false, typed);

@@ -623,6 +623,62 @@ function QrCode() {
   );
 }
 
+function Scan() {
+  return (
+    <>
+      <div className="options first">
+        <label>
+          Language on the page
+          <select data-lang>
+            <option value="eng">English</option>
+            <option value="eng+hin">Hindi, or Hindi and English</option>
+          </select>
+        </label>
+        <label>
+          What is on it
+          <select data-layout>
+            <option value="text">Text</option>
+            <option value="table">A table, bill or list</option>
+          </select>
+        </label>
+      </div>
+      <Drop label="Choose photos or a PDF" hint="or drop JPG, PNG, WebP or PDF files here" accept={`${IMAGES},${PDFS}`} multiple />
+      <Status />
+      <div data-work hidden>
+        <label className="advert">
+          What it says. Correct anything before you save.
+          <textarea data-text rows={14} spellCheck={false} />
+        </label>
+        <div className="options">
+          <label>
+            Turn the photos
+            <select data-turn>
+              <option value="0">No turn</option>
+              <option value="90">Right</option>
+              <option value="270">Left</option>
+              <option value="180">Upside down</option>
+            </select>
+          </label>
+          <button className="save" type="button" data-again>
+            Read again
+          </button>
+        </div>
+        <div className="options">
+          <button className="save" type="button" data-copy>
+            Copy text
+          </button>
+          <button className="save" type="button" data-excel>
+            Save Excel
+          </button>
+          <button className="go" type="button" data-word>
+            Save Word
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function FillPdf() {
   return (
     <>
@@ -842,6 +898,8 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <RemoveBackground />;
     case "qr":
       return <QrCode />;
+    case "scan":
+      return <Scan />;
     case "fill":
       return <FillPdf />;
     case "svg":

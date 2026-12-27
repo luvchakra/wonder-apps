@@ -787,7 +787,7 @@ test("the search box finds a tool from everyday words, and what is typed goes no
   const box = page.getByRole("searchbox", { name: "Search the tools" });
   await box.fill("join pdf");
   await expect(names.first()).toHaveText("Merge PDF");
-  await box.fill("pdf to word");
+  await box.fill("pdf to powerpoint");
   await expect(page.getByText("No exact match. These are the closest:")).toBeVisible();
   expect(await names.count()).toBeGreaterThan(0);
   await box.fill("");
@@ -1012,4 +1012,52 @@ test("fills in a form's own boxes and writes anywhere on a turned page", async (
   const [x, y] = (await shown.getPage(2)).getViewport({ scale: 1 }).convertToViewportPoint(room.transform[4], room.transform[5]);
   expect(Math.abs(x - 0.2 * 500)).toBeLessThan(3);
   expect(Math.abs(y - 0.25 * 400)).toBeLessThan(8);
+});
+
+test("reads the words in a photo, a scan and a table, and saves them as Word and Excel", async ({ context }) => {
+  test.slow();
+  const maker = await context.newPage();
+  await maker.setViewportSize({ width: 800, height: 420 });
+  const shot = async (html: string) => {
+    await maker.setContent(`<body style="margin:0;padding:40px;background:#e4e0d8;font:24px/1.6 sans-serif">${html}`);
+    return maker.screenshot({ type: "jpeg", quality: 85 });
+  };
+  const letter = await shot("<p>The water supply will be closed on Saturday morning.<p>Please call the office on 0120 555 0134.");
+  const rows = [["Item", "Qty", "Amount"], ["Basmati rice", "2", "1,280.00"], ["Toor dal", "3", "496.50"]];
+  const bill = await shot(`<table width="600">${rows.map((r) => `<tr>${r.map((c) => `<td>${c}`).join("")}`).join("")}</table>`);
+
+  const page = await open(context, "/tools/image-to-word-excel");
+  const text = page.locator("[data-text]");
+  const read = async (...files: string[]) => {
+    await give(page, ...files);
+    await expect(status(page)).toHaveText(/^Found/, { timeout: 60_000 });
+  };
+  await read(save("letter.jpg", letter));
+  await expect(text).toHaveValue("The water supply will be closed on Saturday morning.\n\nPlease call the office on 0120 555 0134.");
+  // What the visitor corrects is what gets saved.
+  await text.fill("The office is closed.\n\nItem\tQty\nRice\t2");
+  const word = await saved(page, () => page.getByRole("button", { name: "Save Word" }).click());
+  expect(word.name).toBe("letter-text.docx");
+  const body = new TextDecoder().decode(unzipSync(word.bytes)["word/document.xml"]);
+  expect(body).toContain("The office is closed.");
+  expect(body.match(/<w:tc>/g)).toHaveLength(4);
+
+  await page.selectOption("[data-layout]", "table");
+  await read(save("bill.jpg", bill));
+  await expect(text).toHaveValue(rows.map((r) => r.join("\t")).join("\n"));
+  const excel = await saved(page, () => page.getByRole("button", { name: "Save Excel" }).click());
+  expect(new TextDecoder().decode(unzipSync(excel.bytes)["xl/worksheets/sheet1.xml"])).toContain("<v>1280</v>");
+
+  // One page with real text, one that is only a picture.
+  const doc = await PDFDocument.create();
+  doc.addPage([400, 300]).drawText("Typed page with real words in it", { x: 30, y: 200, size: 14 });
+  doc.addPage([800, 420]).drawImage(await doc.embedJpg(letter), { x: 0, y: 0, width: 800, height: 420 });
+  await page.selectOption("[data-layout]", "text");
+  await read(save("both.pdf", await doc.save()));
+  await expect(text).toHaveValue(/^Typed page with real words in it\n\nThe water supply will be closed[^]*0120 555 0134\.$/);
+
+  await page.selectOption("[data-lang]", "eng+hin");
+  await read(save("hindi.jpg", await shot("<p>कृपया सभी नल बंद रखें।")));
+  await expect(text).toHaveValue(/नल बंद रखें।/);
+  await maker.close();
 });

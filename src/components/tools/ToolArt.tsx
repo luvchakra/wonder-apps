@@ -207,6 +207,17 @@ const art: Record<string, ReactNode> = {
       <path d="m28.5 46.5 2 2 4-5M31 21.5h12" className="art-line" />
     </>
   ),
+  "image-to-word-excel": (
+    <>
+      <Photo x={4} y={14} w={34} h={34} />
+      <Arrow x={43} />
+      <rect x="60" y="6" width="32" height="24" rx="3" className="art-paper" />
+      <path d="M65 13h22M65 18h22M65 23h13" className="art-line" />
+      <rect x="60" y="35" width="32" height="24" rx="3" className="art-paper" />
+      <rect x="60" y="35" width="32" height="7" rx="2" className="art-on" />
+      <path d="M60 50.5h32M71 42v17M82 42v17" className="art-line" />
+    </>
+  ),
   "picture-to-svg": (
     <>
       <Photo x={4} y={16} w={34} h={30} />

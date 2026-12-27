@@ -22,6 +22,8 @@
     "@cantoo/pdf-lib": "^2.11.1",
     "@fontsource/caveat": "^6.0.0",
     "@kenjiuno/msgreader": "^1.29.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
     "docx": "^9.20.0",
     "fflate": "^0.8.4",
     "framer-motion": "^13.4.0",
@@ -41,6 +43,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "server-only": "^0.0.1",
+    "tesseract.js": "^7.0.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
