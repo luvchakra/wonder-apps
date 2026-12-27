@@ -212,7 +212,7 @@ export function TrackerClient({ initial }: { initial: ProductProgress[] }) {
                       {t.done}/{t.total - t.setAside} · {t.activeCompletionPct}%
                     </span>
                   </h3>
-                  <Link href={`/startups/${p.slug}`} className="text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+                  <Link href={`/portfolio/${p.slug}`} className="text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
                     Investor deep dive →
                   </Link>
                 </div>

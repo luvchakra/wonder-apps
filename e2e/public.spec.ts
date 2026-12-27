@@ -44,7 +44,9 @@ test("no public page or its source names the code host or the stack", async ({ p
 });
 
 test("each deep dive links to its live product and carries its deck", async ({ page }) => {
-  const deepDives = (await sitemapPaths(page)).filter((p) => p.startsWith("/startups/"));
+  await page.goto("/decks");
+  const links = await page.locator("main a[href^='/portfolio/']").evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+  const deepDives = [...new Set(links)];
   expect(deepDives).toHaveLength(5);
   for (const path of deepDives) {
     await page.goto(path);
@@ -59,12 +61,25 @@ test("each deep dive links to its live product and carries its deck", async ({ p
   }
 });
 
+test("each app's page is about its user, with nothing for investors", async ({ page }) => {
+  const pages = (await sitemapPaths(page)).filter((p) => p.startsWith("/startups/"));
+  expect(pages).toHaveLength(6);
+  for (const path of pages) {
+    await page.goto(path);
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { name: "What it does for you" }), path).toBeVisible();
+    await expect(main.getByRole("link", { name: /^Open / }).first(), path).toHaveAttribute("href", /^https:\/\/([a-z]+\.wonderapps\.biz|waysofwise\.com)\//);
+    expect(await main.innerText(), path).not.toMatch(/invest|\bdeck\b|market|funding|founder|traction|roadmap|\bCAGR\b|\bepics?\b/i);
+    await expect(main.locator('a[href*="/portfolio"], a[href*="/decks"], a[href*="/appstracker"]'), path).toHaveCount(0);
+  }
+});
+
 test("the portfolio page shows The Ways of the Wise and never counts the startups", async ({ page }) => {
   await page.goto("/portfolio");
   const chapter = page.locator("#waysofwise");
   await expect(chapter.getByRole("heading", { name: "The Ways of the Wise" })).toBeVisible();
   await expect(chapter.getByRole("link", { name: "Open the live product" })).toHaveAttribute("href", "https://waysofwise.com/");
-  await expect(page.locator('a[href*="/startups/waysofwise"]')).toHaveCount(0);
+  await expect(page.locator('main a[href*="/portfolio/waysofwise"]')).toHaveCount(0);
   const counted = /\b(five|six|seven|\d+)\s+(AI-native\s+|live\s+|software\s+)?(startups|apps|markets|products|companies)\b/i;
   expect(await page.locator("main").innerText()).not.toMatch(counted);
   expect(await page.locator("head").innerHTML()).not.toMatch(counted);

@@ -63,10 +63,10 @@ export function Showcase({ s, accounts, index }: { s: PortfolioApp; accounts: So
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-[15px] font-medium">
               {s.deepDive ? (
                 <>
-                  <Link href={`/startups/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-5 py-2.5 text-bg transition-opacity hover:opacity-85">
+                  <Link href={`/portfolio/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-5 py-2.5 text-bg transition-opacity hover:opacity-85">
                     Investor deep dive <ArrowRight className="size-4" />
                   </Link>
-                  <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg hover:underline underline-offset-4">
+                  <Link href={`/portfolio/${s.slug}#deck`} className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg hover:underline underline-offset-4">
                     <Presentation className="size-4" /> Deck
                   </Link>
                 </>

@@ -36,13 +36,13 @@ export default async function DecksPage() {
                 <p className="mt-2 text-fg-muted">{s.oneLiner}</p>
                 <p className="mt-4 text-sm text-fg-subtle">{d.slides.length} slides · PDF</p>
                 <div className="mt-auto flex flex-wrap items-center gap-3 pt-7 text-sm font-medium">
-                  <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-2 rounded-full bg-fg px-5 py-2.5 text-bg transition-opacity hover:opacity-85">
+                  <Link href={`/portfolio/${s.slug}#deck`} className="inline-flex items-center gap-2 rounded-full bg-fg px-5 py-2.5 text-bg transition-opacity hover:opacity-85">
                     <Presentation className="size-4" /> View deck
                   </Link>
                   <a href={d.file} download={d.fileName} className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 hover:bg-fg/5">
                     <Download className="size-4" /> Download PDF
                   </a>
-                  <Link href={`/startups/${s.slug}`} className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg">
+                  <Link href={`/portfolio/${s.slug}`} className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg">
                     Deep dive <ArrowRight className="size-3.5" />
                   </Link>
                 </div>

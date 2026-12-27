@@ -35,7 +35,7 @@ const PAGES: Record<string, string> = {
   "/security": "Security",
   "/other": "Other pages",
   ...Object.fromEntries(tools.map((t) => [`/tools/${t.slug}`, t.name])),
-  ...Object.fromEntries(Object.values(APP_HOSTS).flatMap((a) => [[`/startups/${a.slug}`, `${a.name} page`], [`/decks/${a.slug}`, `${a.name} deck`]])),
+  ...Object.fromEntries(Object.values(APP_HOSTS).flatMap((a) => [[`/startups/${a.slug}`, `${a.name} page`], [`/portfolio/${a.slug}`, `${a.name} investor page`], [`/decks/${a.slug}`, `${a.name} deck`]])),
 };
 export const pageName = (key: string) => PAGES[key] ?? key;
 

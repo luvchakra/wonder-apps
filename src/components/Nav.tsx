@@ -10,7 +10,7 @@ import { Wordmark } from "./Logo";
 import { AnimatedMark } from "./AnimatedMark";
 import { BackToMain } from "./BackToMain";
 
-export type NavProduct = Pick<Startup, "slug" | "name" | "category">;
+export type NavProduct = Pick<Startup, "slug" | "name">;
 
 export function Nav({ products: startups }: { products: NavProduct[] }) {
   const [scrolled, setScrolled] = useState(false);
@@ -41,7 +41,7 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
             <Wordmark className="text-[16px]" />
           </Link>
           </div>
-          <ul className="hidden items-center gap-6 whitespace-nowrap xl:flex">
+          <ul className="hidden items-center gap-4 whitespace-nowrap xl:flex 2xl:gap-6">
             <li>
               <Link href="/#tools" className="text-[13px] text-fg-muted transition-colors hover:text-fg">
                 Free tools
@@ -59,7 +59,7 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
                 Investors
               </Link>
             </li>
-            <li>
+            <li className="max-2xl:hidden">
               <Link href="/careers" className="text-[13px] text-fg-muted transition-colors hover:text-fg">
                 Careers
               </Link>
@@ -97,7 +97,6 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
                 <motion.li key={s.slug} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * i }}>
                   <Link href={`/startups/${s.slug}`} className="flex items-center justify-between py-3 text-2xl font-semibold tracking-tight" onClick={() => setOpen(false)}>
                     {s.name}
-                    <span className="text-sm font-normal text-fg-subtle">{s.category.split("·")[0]}</span>
                   </Link>
                 </motion.li>
               ))}
@@ -110,7 +109,7 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
               ))}
               <li className="pt-4">
                 <Link href={site.contactPath} className="block rounded-full bg-fg py-3 text-center font-medium text-bg" onClick={() => setOpen(false)}>
-                  Talk to the founder
+                  Contact us
                 </Link>
               </li>
             </ul>

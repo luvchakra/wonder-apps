@@ -367,7 +367,7 @@ function Ask({ s, deck, index, slide }: { s: Startup; deck: Deck; index: number;
           {[
             { k: "Talk to the founder", v: site.contactEmail },
             { k: "Try the product", v: host(s.url) },
-            { k: "Investor materials", v: `wonderapps.biz/startups/${s.slug}` },
+            { k: "Investor materials", v: `wonderapps.biz/portfolio/${s.slug}` },
           ].map((c) => (
             <div key={c.k} style={{ padding: "22px 34px", borderRadius: 22, background: panel, border: `1px solid ${rule}` }}>
               <p style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: s.accent }}>{c.k}</p>

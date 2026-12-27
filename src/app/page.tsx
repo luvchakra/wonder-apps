@@ -7,6 +7,7 @@ import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolFinder } from "@/components/tools/ToolFinder";
 import { ToolLinks } from "@/components/tools/ToolLinks";
 import { categories, lastStrip, type AdId } from "@/content/ads";
+import { inShowOrder } from "@/content/app-pages";
 import { site } from "@/content/site";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { getSocialAccounts, getStartups } from "@/lib/content/load";
@@ -28,9 +29,6 @@ export default async function Home() {
   const [startups, social] = await Promise.all([getStartups(), getSocialAccounts()]);
   const apps = [...startups, waysOfWise];
   const appBySlug = (slug: AdId) => apps.find((s) => s.slug === slug)!;
-  // The two apps that are ready to promote come first.
-  const lead = [appBySlug("wonderworks"), appBySlug("waysofwise")];
-  const cardOrder = [...lead, ...apps.filter((s) => !lead.includes(s))];
   const accountsOf = (slug: string) => social.filter((a) => a.app === slug);
   const data = {
     "@context": "https://schema.org",
@@ -82,7 +80,7 @@ export default async function Home() {
           </h2>
           <p className="mt-5 max-w-xl text-lg text-fg-muted">Fix a photo or a PDF right here. No sign-up, no watermark, and your file never leaves your device.</p>
           <ul className="app-cards mt-10">
-            {cardOrder.map((s) => (
+            {inShowOrder(apps).map((s) => (
               <AppCard key={s.slug} app={s} accounts={accountsOf(s.slug)} />
             ))}
           </ul>

@@ -31,7 +31,8 @@ src/components/     Hero, Showcase (landing chapter per product), StartupSection
                     Reveal, Stats (count-up), ContactForm, Nav, Footer
 src/app/
   page.tsx                  landing
-  startups/[slug]/page.tsx  deep dive, pre-rendered per product (new products need a build)
+  startups/[slug]/page.tsx  each app's page for its users (words: src/content/app-pages.ts)
+  portfolio/[slug]/page.tsx investor deep dive and deck, pre-rendered per product (new products need a build)
   decks/page.tsx            index of the five decks
   decks/[slug]/print/       printable 1920x1080 slides → source of the PDFs
   (legal)/[slug]/page.tsx   legal pages, pre-rendered from the legal documents

@@ -3,7 +3,6 @@ import { ArrowUpRight } from "lucide-react";
 import { site } from "@/content/site";
 import { parentOf, toolPath, tools } from "@/content/tools";
 import type { Startup } from "@/content/types";
-import { waysOfWise } from "@/content/ways-of-wise";
 import type { SiteCopy, SocialAccount } from "@/lib/content/schema";
 import { BackToMain } from "./BackToMain";
 import { EmailCTA } from "./EmailCTA";
@@ -11,7 +10,7 @@ import { Logo, Wordmark } from "./Logo";
 import { SocialLinks } from "./SocialLinks";
 
 export function Footer({ products: startups, copy, progressAsOf, social }: { products: Pick<Startup, "slug" | "name">[]; copy: SiteCopy; progressAsOf: string; social: SocialAccount[] }) {
-  const channels = [...startups, waysOfWise, { slug: "wonderapps", name: site.name }]
+  const channels = [...startups, { slug: "wonderapps", name: site.name }]
     .map((app) => ({ ...app, accounts: social.filter((a) => a.app === app.slug) }))
     .filter((app) => app.accounts.length);
   return (
@@ -61,7 +60,7 @@ export function Footer({ products: startups, copy, progressAsOf, social }: { pro
           </div>
 
           <div>
-            <p className="eyebrow text-fg-subtle">Portfolio</p>
+            <p className="eyebrow text-fg-subtle">Our apps</p>
             <ul className="mt-4 space-y-2.5 text-sm">
               {startups.map((s) => (
                 <li key={s.slug}>
@@ -70,11 +69,9 @@ export function Footer({ products: startups, copy, progressAsOf, social }: { pro
                   </Link>
                 </li>
               ))}
-              <li>
-                <a href={waysOfWise.url} target="_blank" rel="noopener" className="text-fg-muted transition-colors hover:text-fg">
-                  {waysOfWise.name}
-                </a>
-              </li>
+            </ul>
+            <p className="eyebrow mt-8 text-fg-subtle">Company</p>
+            <ul className="mt-4 space-y-2.5 text-sm">
               <li>
                 <Link href="/portfolio" className="text-fg-muted transition-colors hover:text-fg">
                   Investor portfolio

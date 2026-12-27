@@ -1105,6 +1105,38 @@
   }
 }
 
+/* An app's own page: white, with two bands in a soft tint of its colour. */
+.app-page {
+  --ad-ink: color-mix(in oklab, var(--ad) 82%, #000);
+}
+.app-page-top {
+  background: color-mix(in oklab, var(--ad-tint, var(--ad)) 8%, #fff);
+}
+.app-page-benefit {
+  padding-top: 0.9rem;
+  border-top: 2px solid color-mix(in oklab, var(--ad-tint, var(--ad)) 40%, #fff);
+}
+.app-page-shot {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+}
+.app-page-step {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ad-ink);
+  font-weight: 700;
+}
+
 /* Links to tools */
 .tool-links li {
   border-top: 1px solid var(--line);
