@@ -1,5 +1,10 @@
 model.onnx is the small U-2-Net model (u2netp), copyright its authors, unchanged apart from its file format,
-used under the Apache License 2.0, which follows.
+used under the Apache License 2.0.
+
+The large model, kept on our file host as cutout/1/fine.part1 and fine.part2, is "ormbg" (Open Remove
+Background Model) by its author schirrmacher, which builds on the IS-Net design of "Highly Accurate
+Dichotomous Image Segmentation". We changed how its weights are stored (packed into bytes) to make the file
+smaller. It is used under the Apache License 2.0 too, which follows.
 
 
                                  Apache License

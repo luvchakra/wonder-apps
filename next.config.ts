@@ -36,7 +36,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/((?!api/).*)", headers: securityHeaders },
-      { source: "/cutout/worker.mjs", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
+      { source: "/cutout/worker.mjs", headers: [{ key: "Content-Security-Policy", value: `${workerCsp} ${FILES_HOST}` }] },
+      // Cut off from other sites, so the browser lets Remove background use several processor cores.
+      { source: "/tools/remove-background", headers: [{ key: "Cross-Origin-Embedder-Policy", value: "require-corp" }] },
+      { source: "/cutout/:path*", headers: [{ key: "Cross-Origin-Embedder-Policy", value: "require-corp" }] },
       { source: "/sharpen/worker.mjs", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
       // Its speech model is too large for this site, so this worker may also fetch from our file host.
       { source: "/listen/worker.mjs", headers: [{ key: "Content-Security-Policy", value: `${workerCsp} ${FILES_HOST}` }] },

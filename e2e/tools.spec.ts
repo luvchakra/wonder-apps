@@ -893,8 +893,20 @@ test("every tool has its own title and description, short enough for a search re
   }
 });
 
-test("removes a background, takes fixes with the brush, and saves at full size", async ({ context }) => {
-  const maker = await context.newPage();
+/** Answers for the file host with a stand-in model, in the same two parts: whatever is red is the subject. */
+async function fineModel(context: BrowserContext) {
+  const model = readFileSync("e2e/fixtures/cutout/fine.onnx");
+  const asked: string[] = [];
+  await context.route(`${FILES_HOST}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    asked.push(path);
+    const body = path.endsWith(".part1") ? model.subarray(0, 100) : model.subarray(100);
+    return route.fulfill({ body, contentType: "application/octet-stream", headers: { "access-control-allow-origin": "*" } });
+  });
+  return asked;
+}
+/** A red ball before a grey wall, 1200 by 900. */
+async function ballPhoto(maker: Page) {
   const jpg = await maker.evaluate(() => {
     const c = Object.assign(document.createElement("canvas"), { width: 1200, height: 900 });
     const x = c.getContext("2d")!;
@@ -912,8 +924,15 @@ test("removes a background, takes fixes with the brush, and saves at full size",
     x.fill();
     return c.toDataURL("image/jpeg", 0.95).split(",")[1];
   });
+  return Buffer.from(jpg, "base64");
+}
+
+test("removes a background, takes fixes with the brush, and saves at full size", async ({ context }) => {
+  const asked = await fineModel(context);
+  const maker = await context.newPage();
   const page = await open(context, "/tools/remove-background");
-  await give(page, save("ball.jpg", Buffer.from(jpg, "base64")));
+  await expect(page.locator(".tool")).toContainText("from our separate file host");
+  await give(page, save("ball.jpg", await ballPhoto(maker)));
   await status(page).filter({ hasText: "Done, 1200 × 900" }).waitFor({ timeout: 30_000 });
   const at = async (bytes: Buffer, type: string, points: number[][]) =>
     maker.evaluate(
@@ -951,6 +970,30 @@ test("removes a background, takes fixes with the brush, and saves at full size",
   expect(px[0]).toEqual([255, 255, 255, 255]);
   expect(px[1][0]).toBeLessThan(215);
   expect(px[3][1]).toBeLessThan(120);
+  // Downloaded once, however often the picture is changed.
+  await page.selectOption("[data-way]", "main");
+  await status(page).filter({ hasText: "Done, 1200 × 900" }).waitFor();
+  expect(asked.sort()).toEqual(["/cutout/1/fine.part1", "/cutout/1/fine.part2"]);
+});
+
+test("the simple cut-out stays when the finer one can’t be downloaded, and the next picture tries again", async ({ context }) => {
+  let up = false;
+  const model = readFileSync("e2e/fixtures/cutout/fine.onnx");
+  await context.route(`${FILES_HOST}/**`, (route) => {
+    const headers = { "access-control-allow-origin": "*" };
+    // Only the first half arrives: half a model must never be used.
+    if (route.request().url().endsWith(".part1")) return route.fulfill({ body: model.subarray(0, 100), headers });
+    return up ? route.fulfill({ body: model.subarray(100), headers }) : route.fulfill({ status: 204, headers });
+  });
+  const photo = save("ball.jpg", await ballPhoto(await context.newPage()));
+  const page = await open(context, "/tools/remove-background");
+  await give(page, photo);
+  await status(page).filter({ hasText: "The finer cut-out could not load" }).waitFor({ timeout: 30_000 });
+  await saved(page, () => page.click("[data-go]"));
+  up = true;
+  await give(page, photo);
+  await expect(status(page)).toHaveText(/^Done, 1200 × 900 pixels/, { timeout: 30_000 });
+  await expect(status(page)).not.toContainText("simple one");
 });
 
 test("makes QR codes a scanner reads, also with a logo and in Hindi", async ({ context }) => {
