@@ -136,7 +136,7 @@ for (const kb of [20, 50, 100]) {
 
 test("compresses several, zips them, and reports a broken image", async ({ context }) => {
   const page = await open(context, "/tools/compress-image");
-  await give(page, save("a.jpg", await picture(context, 900, 900)), save("a.png", await picture(context, 700, 700, "image/png")), save("bad.jpg", "nope"));
+  await give(page, save("a.jpg", await picture(context, 900, 900)), save("a.png", await picture(context, 2400, 2400, "image/png")), save("bad.jpg", "nope"));
   await status(page).filter({ hasText: "2 images are ready" }).waitFor();
   expect(await page.locator("[data-list]").innerText()).toMatch(/bad\.jpg could not be opened/);
   const out = await saved(page, () => page.click("[data-zip]"));
@@ -1121,4 +1121,81 @@ test("a blurry photo comes out sharper, at its own size or twice that", async ({
   await page.selectOption("[data-size]", "2");
   expect(jpegSize((await saved(page, () => page.click("[data-go]"))).bytes)).toEqual([640, 400]);
   await maker.close();
+});
+
+test("every tool answers a broken file in plain words", async ({ context }) => {
+  test.slow();
+  for (const tool of tools) {
+    const page = await open(context, `/tools/${tool.slug}`);
+    const drop = page.locator("[data-drop] input");
+    if (await drop.count()) {
+      const kinds = (await drop.getAttribute("accept")) ?? "";
+      const ending = [".zip", ".eml", ".pdf"].find((e) => kinds.includes(e)) ?? ".jpg";
+      const broken = save(`broken${ending}`, ending === ".zip" ? "PK\x03\x04 cut short" : "not what it says it is");
+      await give(page, ...(tool.slug === "merge-pdf" ? [await pdf("whole.pdf", 1), broken] : [broken]));
+      // A password form opens before the file does.
+      if (tool.slug === "remove-pdf-password") await page.fill("[data-password]", "x");
+      const go = page.locator("[data-go]:visible:enabled");
+      if (!(await status(page).textContent()) && (await go.count())) await go.click();
+      await expect(page.locator(".tool"), tool.slug).toContainText(/broken\.\w+ (could not be|is damaged)/, { timeout: 15_000 });
+    }
+    await page.close();
+  }
+});
+
+test("a picture already under the limit is left as it is", async ({ context }) => {
+  const page = await open(context, "/tools/compress-image");
+  const small = await picture(context, 120, 90, "image/png");
+  await give(page, save("small.png", small));
+  const out = await saved(page, () => page.getByRole("button", { name: "Download small.png" }).click());
+  expect(out.name).toBe("small.png");
+  expect(out.bytes.equals(small)).toBe(true);
+});
+
+test("a size that can’t be made is refused, not changed without a word", async ({ context }) => {
+  const photo = save("face.jpg", await picture(context, 600, 800));
+  for (const [path, tries, answer] of [
+    ["/tools/photo-resizer", ["", "0", "99999"], "width from 16 to 4,000 pixels"],
+    ["/tools/passport-photo-sheet", ["", "0", "500"], "width from 10 to 300 mm"],
+  ] as const) {
+    const page = await open(context, path);
+    await give(page, photo);
+    await status(page).filter({ hasText: "Drag the picture" }).waitFor();
+    for (const width of tries) {
+      await page.fill("[data-width]", width);
+      await page.click("[data-go]");
+      await status(page).filter({ hasText: answer }).waitFor();
+    }
+    await page.fill("[data-width]", "35");
+    await saved(page, () => page.click("[data-go]"));
+  }
+});
+
+test("says what is wrong with a PDF that was cut short or locked against changes", async ({ context }) => {
+  const locked = await pdf("rules.pdf", 1, (d) => d.encrypt({ userPassword: "", ownerPassword: "owner" }));
+  const page = await open(context, "/tools/split-pdf");
+  const whole = readFileSync(await pdf("whole.pdf", 3));
+  await give(page, save("cut.pdf", whole.subarray(0, whole.length / 2)));
+  await status(page).filter({ hasText: "cut.pdf is cut short" }).waitFor();
+  await give(page, locked);
+  await status(page).filter({ hasText: "opens without a password, but its maker locked it against changes" }).waitFor();
+  const unlock = await open(context, "/tools/remove-pdf-password");
+  await give(unlock, locked);
+  await unlock.fill("[data-password]", "guess");
+  await unlock.click("[data-go]");
+  await status(unlock).filter({ hasText: "Only the password they set for that lock removes it" }).waitFor();
+});
+
+test("reads a page that lies on its side, and says when a picture has no clear text", async ({ context }) => {
+  test.slow();
+  const maker = await context.newPage();
+  const words = "The water supply will be closed on Saturday morning.";
+  await maker.setViewportSize({ width: 420, height: 800 });
+  await maker.setContent(`<body style="margin:0;background:#fff"><p style="position:absolute;transform-origin:0 0;transform:translate(300px,40px) rotate(90deg);width:720px;margin:0;font:24px/1.6 sans-serif">${words}<br>Please call the office on 0120 555 0134.`);
+  const side = await maker.screenshot({ type: "jpeg", quality: 85 });
+  const page = await open(context, "/tools/image-to-word-excel");
+  await give(page, save("side.jpg", side));
+  await expect(page.locator("[data-text]")).toHaveValue(new RegExp(words), { timeout: 60_000 });
+  await give(page, save("dots.jpg", await picture(context, 500, 400)));
+  await expect(status(page)).toHaveText(/no text that is clear enough|No text was found/, { timeout: 60_000 });
 });

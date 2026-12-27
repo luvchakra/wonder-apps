@@ -51,6 +51,15 @@ export function mountResize(root: HTMLElement) {
     h: Math.min(4000, Math.max(16, Math.round(Number(field("height").value) * unit) || 16)),
   });
 
+  /** The preview follows any number being typed; a saved file needs a real one. */
+  function checkSize() {
+    const [least, most, name] = kind === "sheet" ? [10, 300, "mm"] : [16, 4000, "pixels"];
+    for (const side of ["width", "height"]) {
+      const value = Number(field(side).value);
+      if (!(value >= least && value <= most)) throw new UserError(`Enter a ${side} from ${least} to ${most.toLocaleString("en")} ${name}.`);
+    }
+  }
+
   /** Height left for the picture once the name strip is taken off. */
   const room = (h: number) => (kind === "named" ? h - Math.round(h * STRIP) : h);
 
@@ -197,6 +206,7 @@ export function mountResize(root: HTMLElement) {
 
   go.addEventListener("click", () =>
     run(root, go, async () => {
+      checkSize();
       if (kind === "sheet") return saveSheet();
       if (kind === "named" && !field("name").value.trim()) throw new UserError("Type the name to print under the photo.");
       const { w, h } = frame();

@@ -37,12 +37,17 @@ export function mountChat(root: HTMLElement) {
       let chatFile = file.name;
       let text = "";
       if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-        const found = unzipSync(bytes, {
-          filter: (f) => {
-            entries.set(f.name.split("/").pop()!, f.name);
-            return /\.txt$/i.test(f.name);
-          },
-        });
+        let found: Record<string, Uint8Array>;
+        try {
+          found = unzipSync(bytes, {
+            filter: (f) => {
+              entries.set(f.name.split("/").pop()!, f.name);
+              return /\.txt$/i.test(f.name);
+            },
+          });
+        } catch {
+          throw new UserError(`${file.name} is damaged or was not fully downloaded. Export the chat again and add the new file.`);
+        }
         // A shared text document can sit beside the chat itself, so take the file that reads as a chat.
         const best = Object.entries(found)
           .map(([name, data]) => ({ name: name.split("/").pop()!, text: new TextDecoder().decode(data) }))

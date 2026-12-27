@@ -19,6 +19,8 @@ const card = (text: string) => text.replace(/([\\;,])/g, "\\$1").replace(/\r?\n/
 
 function phone(value: string | undefined) {
   const digits = need(value, "Type the phone number with its country code, such as +91 98765 43210.").replace(/[^\d+]/g, "").replace(/^00/, "+").replace(/^\+/, "");
+  // An Indian mobile number on its own: WhatsApp would take its first digits for a country code.
+  if (/^[6-9]\d{9}$/.test(digits) && !/^\s*(\+|00)/.test(value ?? "")) throw new UserError("Start the number with + and the country code, such as +91 98765 43210.");
   if (!/^\d{8,15}$/.test(digits)) throw new UserError("Type the full phone number with its country code, such as +91 98765 43210.");
   return digits;
 }
@@ -29,6 +31,7 @@ export function qrText(kind: QrKind, v: Values): string {
     case "link": {
       const typed = need(v.link, "Type or paste a web address.");
       const link = /^[a-z][a-z\d+.-]*:/i.test(typed) && !/^[^/]+:\d+(\/|$)/.test(typed) ? typed : `https://${typed}`;
+      if (/^(javascript|data|vbscript|file|blob):/i.test(link)) throw new UserError("Phones won’t open that kind of link from a code. Use a web address, such as wonderapps.biz");
       if (/\s/.test(link) || (/^https?:/i.test(link) && !/^https?:\/\/[^/]+\.[^/.]{2,}/i.test(link))) throw new UserError("That doesn’t look like a web address. An example: wonderapps.biz");
       return link;
     }

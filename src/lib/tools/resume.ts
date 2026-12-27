@@ -52,6 +52,7 @@ export function mountResume(root: HTMLElement) {
       say(root, "Reading your resume…");
       el(root, "[data-result]").hidden = true;
       resume = null;
+      if (!/\.(pdf|docx|txt)$/i.test(file.name) && file.type !== "application/pdf") throw new UserError(`${file.name} isn’t a PDF, DOCX or text file. Save your resume as PDF or DOCX and try again.`);
       const next = /\.docx$/i.test(file.name) ? await fromDocx(file) : /\.txt$/i.test(file.name) ? { text: await file.text(), pages: null, outside: "" } : await fromPdf(file);
       if (next.text.replace(/\s/g, "").length < 60)
         throw new UserError("Almost no text was found, so this file is probably a picture or a scan. Software that sorts applications can’t read it either. Save your resume from the program you wrote it in.");

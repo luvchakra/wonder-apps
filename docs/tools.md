@@ -33,6 +33,7 @@ one before, or the visitor gets a message and no file. Keep it that way; never a
 
 ## Being found in search
 
+- A tool never changes what was asked without saying so: a size that can't be made is refused, a picture already under the limit is left alone, a PDF that was cut short is refused (it would open with pages missing), and a PDF whose maker locked it against changes is not unlocked without that lock's own password. Every tool must answer a broken file in plain words (`e2e/tools.spec.ts` tries each one).
 - Fixed-size pages ("Compress image to 50 KB") are for search only: the home page, ribbon and footer leave them out (`isFixedSize`), and "Compress image to a set size" links to them.
 - One page per real need, with something only that page has. Google treats near-identical pages that differ only in a number as doorway pages, so a new size page needs its own facts.
 - Exam pages (`src/content/exams.ts`): one per exam whose organiser's own notice was read, all listed on `/tools/exam-photo-signature-size`. Each has facts only it has. Never add one from a coaching site, and read the notices again each season (`CHECKED`). Lists show the hub instead (`parentOf`).
