@@ -117,6 +117,7 @@ export function mountListen(root: HTMLElement) {
     }
     if (!still()) return;
     if (!found.length) throw new UserError("No speech was heard. This works for spoken English, not for songs or other languages.");
+    finish();
     say(root, "Done. Check names and numbers before you use it.");
   };
 
