@@ -13,6 +13,7 @@ const SAME_JOB: Record<ToolPage["tool"], string> = {
   labels: "meesho flipkart shipping label labels crop cut courier thermal printer 4x6 a4 sku sort invoice seller order orders print ecommerce pdf",
   bank: "bank statement passbook account convert excel xlsx csv tally xml spreadsheet transactions accounting hdfc sbi icici axis kotak pdf",
   resume: "resume cv ats checker check scan score keywords job description advert match apply application friendly biodata",
+  cutout: "remove remover delete erase change background bg transparent see through cut out cutout white plain backdrop photo picture image product logo png",
   svg: "svg vector vectorize trace convert png jpg jpeg picture image logo cricut sticker cut file scalable",
   grow: "increase bigger larger raise more add grow size kb photo picture image jpg jpeg png minimum",
   sign: "sign signature esign signing autograph draw initials agreement contract lease document pdf",

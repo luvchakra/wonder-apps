@@ -12,8 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Copied from pdfjs-dist by scripts/copy-pdfjs.mjs.
+    // Copied from packages by scripts/copy-tool-files.mjs.
     "public/pdfjs/**",
+    "public/cutout/run/**",
   ]),
 ]);
 

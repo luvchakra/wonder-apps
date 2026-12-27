@@ -11,7 +11,8 @@ and advertise our own apps. There is no outside ad network.
 - `ToolFinder` is the home page: a search box (`src/lib/tools/search.ts`, which knows everyday words for each job) over every tool. A new tool needs its slug in `categories` (`src/content/ads.ts`), its picture in `ToolArt.tsx` and its words in `search.ts`.
 - `CategoryRibbon` lists the categories under the header, on the home page and every tool page.
 - `FileCounter` below it takes a file and passes it to the chosen tool in memory (`handoff.ts`).
-- `scripts/copy-pdfjs.mjs` copies pdf.js's run-time files to `public/pdfjs/` after every install; they are not committed.
+- `cutout.ts` (Remove background) runs a small model in `public/cutout/worker.mjs`, the only script allowed to use WebAssembly (its own policy in `next.config.ts`; the pages stay without). The model is committed with its licence (`public/cutout/LICENSE.txt`, Apache 2.0, fine beside adverts). Bigger models cut hair better but weigh 40 MB or more for every visitor; several good ones forbid commercial use, so read the licence before swapping it.
+- `scripts/copy-tool-files.mjs` copies the run-time files of pdf.js and the model runner to `public/pdfjs/` and `public/cutout/run/` after every install; they are not committed.
 
 Files never leave the browser. The privacy page says so and `e2e/tools.spec.ts` fails on any request that
 isn't a page load, or anything kept in browser storage. `FilePromise` says it beside every file picker.
