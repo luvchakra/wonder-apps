@@ -193,7 +193,8 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
    `apps/web/vercel.json`) in `release.yml` and `release-start.yml`. If several Vercel projects build the
    repository, set `VERCEL_STATUS` to the name of the live project's commit status in `release.yml`,
    `release-start.yml` and `release-approved.yml`.
-2. Add `/api/version`, answering `{ "version": <first 12 characters of the commit> }`, and read-only
+2. Add `/api/version`, answering `{ "version": <first 12 characters of the commit> }` without a sign-in (another address
+   goes in `VERSION_PATHS` in `src/lib/releases/hosting.ts` and in the workflows' `VERSION_PATH`), and read-only
    checks like `smoke/` that are safe on the live site.
 3. If the test site or new versions are behind the hosting login, add a Trusted Sources rule to the app's
    Vercel project (`PATCH /v1/projects/<id>/trusted-sources`; it replaces the lists, so keep what is
