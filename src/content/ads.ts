@@ -184,11 +184,11 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     id: "forms",
     title: "Forms and signatures",
     rows: [
-      { tools: ["signature-resizer", "sign-pdf", "fill-pdf-form"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word.",
+      { tools: ["exam-photo-signature-size", "signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word.",
         detail: "Fill in one career profile. WonderWorks makes the résumé from it, and a cover letter for each job.",
         points: ["Every job match explained", "Applications tracked in one place", "People to learn and build with"],
         shot: "control-desktop" },
-      { tools: ["photo-with-name-and-date", "passport-photo-sheet"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel.",
+      { tools: ["fill-pdf-form", "photo-with-name-and-date", "passport-photo-sheet"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel.",
         detail: "Wonder Creator keeps your photos, notes and voice memos together and helps you shape them into finished work.",
         points: ["Writing, images, audio and video plans", "AI suggests, you decide", "Every version kept"],
         shot: "studio-desktop" },

@@ -7,6 +7,11 @@ const first = (q: string) => searchTools(q).found[0].slug;
 test("everyday words find the right tool", () => {
   for (const [typed, slug] of [
     ["reduce photo size", "compress-image"],
+    ["ssc signature", "ssc-signature-resizer"],
+    ["neet photo size", "neet-photo-signature-resizer"],
+    ["sbi po signature", "bank-exam-photo-signature-resizer"],
+    ["upsc", "upsc-photo-signature-resizer"],
+    ["exam photo", "exam-photo-signature-size"],
     ["make picture smaller", "compress-image"],
     ["unlock pdf", "remove-pdf-password"],
     ["bank statement password", "remove-pdf-password"],

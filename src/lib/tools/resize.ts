@@ -26,11 +26,12 @@ function nameStrip(ctx: CanvasRenderingContext2D, w: number, top: number, height
 }
 
 export function mountResize(root: HTMLElement) {
-  const kind = root.dataset.kind as "photo" | "signature" | "sheet" | "named";
-  const isPhoto = kind !== "signature";
+  const kind = root.dataset.kind as "photo" | "signature" | "sheet" | "named" | "exam";
   const view = el<HTMLCanvasElement>(root, "[data-view]");
   const zoom = el<HTMLInputElement>(root, "[data-zoom]");
   const preset = el<HTMLSelectElement>(root, "[data-preset]");
+  /** Ink on paper starts whole, so nothing is cut off; a photo starts filling the frame. */
+  const isInk = () => kind === "signature" || preset.selectedOptions[0]?.hasAttribute("data-ink");
   const whitenBox = root.querySelector<HTMLInputElement>("[data-whiten]");
   const go = el<HTMLButtonElement>(root, "[data-go]");
   const field = (name: string) => el<HTMLInputElement>(root, `[data-${name}]`);
@@ -67,7 +68,7 @@ export function mountResize(root: HTMLElement) {
     const b = h / picture!.height;
     const whole = Math.min(a, b);
     const fill = Math.max(a, b);
-    zoom.value = String(isPhoto ? Math.ceil((Math.log(fill / whole) / Math.log((fill * 4) / whole)) * 200) / 200 : 0);
+    zoom.value = String(!isInk() ? Math.ceil((Math.log(fill / whole) / Math.log((fill * 4) / whole)) * 200) / 200 : 0);
     [cx, cy] = [0.5, 0.5];
   }
 
@@ -121,15 +122,21 @@ export function mountResize(root: HTMLElement) {
     }),
   );
 
-  whitenBox?.addEventListener("change", () => {
+  function clean() {
     if (!original) return;
-    picture = whitenBox.checked ? whiten(original) : original;
+    picture = whitenBox?.checked ? whiten(original) : original;
     show();
-  });
+  }
+  whitenBox?.addEventListener("change", clean);
   zoom.addEventListener("input", show);
   preset.addEventListener("change", () => {
     if (!preset.value) return field("width").select();
     preset.value.split(",").forEach((v, i) => (fields[i].value = v));
+    if (kind === "exam" && whitenBox) {
+      whitenBox.checked = isInk();
+      clean();
+      if (picture) say(root, `Set for ${preset.selectedOptions[0].text}. Choose that picture above if this isn’t it.`);
+    }
     if (picture) fillFrame();
     show();
   });

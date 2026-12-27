@@ -115,7 +115,7 @@ test("every page but the home page offers a way back to it", async ({ page, isMo
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("pages send the security headers and robots.txt keeps AI crawlers out", async ({ page }) => {
+test("pages send the security headers and robots.txt opens the tools to AI assistants but not the investor pages", async ({ page }) => {
   const res = await page.request.get("/");
   const h = res.headers();
   expect(h["x-powered-by"]).toBeUndefined();
@@ -124,6 +124,14 @@ test("pages send the security headers and robots.txt keeps AI crawlers out", asy
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["cross-origin-opener-policy"]).toBe("same-origin");
   const robots = await (await page.request.get("/robots.txt")).text();
-  expect(robots).toMatch(/User-Agent: GPTBot[\s\S]*?Disallow: \/\n/);
+  const rules = (bot: string) => robots.split("\n\n").find((block) => block.includes(`User-Agent: ${bot}\n`))!;
+  for (const bot of ["GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot"]) {
+    expect(rules(bot)).toContain("Allow: /\n");
+    expect(rules(bot)).not.toMatch(/Disallow: \/(\n|$)/);
+    for (const closed of ["/dashboard", "/decks", "/portfolio", "/appstracker"]) expect(rules(bot)).toContain(`Disallow: ${closed}`);
+  }
+  expect(rules("Bytespider")).toMatch(/Disallow: \/(\n|$)/);
+  const list = await (await page.request.get("/llms.txt")).text();
+  expect(list).toContain("/tools/merge-pdf)");
   expect(robots).toMatch(/User-Agent: \*\nAllow: \//);
 });

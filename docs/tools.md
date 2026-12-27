@@ -34,6 +34,9 @@ one before, or the visitor gets a message and no file. Keep it that way; never a
 
 - Fixed-size pages ("Compress image to 50 KB") are for search only: the home page, ribbon and footer leave them out (`isFixedSize`), and "Compress image to a set size" links to them.
 - One page per real need, with something only that page has. Google treats near-identical pages that differ only in a number as doorway pages, so a new size page needs its own facts.
+- Exam pages (`src/content/exams.ts`): one per exam whose organiser's own notice was read, all listed on `/tools/exam-photo-signature-size`. Each has facts only it has. Never add one from a coaching site, and read the notices again each season (`CHECKED`). Lists show the hub instead (`parentOf`).
+- AI assistants may read the tools and app pages (`robots.ts`); `/llms.txt` lists the tools for them.
+- `npm run indexnow` tells Bing and others about the pages once they are live. Its key is the 32-letter file in `public/`, public on purpose. Google takes no part: it reads the sitemap, submitted in Search Console on 2026-12-27.
 - `src/content/asked-sizes.ts`: sizes real forms ask for, each read in the publisher's own document.
 - Titles use the words people type ("compress or resize image to 50 KB"), up to 65 characters.
 - No FAQ or how-to markup for search: Google stopped showing both. No star ratings: we have no reviews.
