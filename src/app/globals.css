@@ -10,7 +10,7 @@
   --line: rgba(0, 0, 0, 0.08);
   --card: #ffffff;
   --card-border: rgba(0, 0, 0, 0.06);
-  --glass: rgba(255, 255, 255, 0.72);
+  --bar: #ffffff;
   --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06), 0 24px 60px -30px rgba(0, 0, 0, 0.25);
   --shadow-device: 0 30px 80px -20px rgba(0, 0, 0, 0.45), 0 12px 24px -12px rgba(0, 0, 0, 0.25);
   --accent: #6132fd;
@@ -44,7 +44,7 @@
   --line: rgba(255, 255, 255, 0.12);
   --card: #141416;
   --card-border: rgba(255, 255, 255, 0.08);
-  --glass: rgba(20, 20, 22, 0.88);
+  --bar: #141416;
   --accent-ink: #9d85ff;
   --accent-keep: 55%;
   --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.5), 0 24px 60px -30px rgba(0, 0, 0, 0.8);
@@ -63,7 +63,7 @@
     --line: rgba(255, 255, 255, 0.12);
     --card: #141416;
     --card-border: rgba(255, 255, 255, 0.08);
-    --glass: rgba(20, 20, 22, 0.88);
+    --bar: #141416;
     --accent-ink: #9d85ff;
     --accent-keep: 55%;
     --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.5), 0 24px 60px -30px rgba(0, 0, 0, 0.8);
@@ -87,7 +87,7 @@
   --line: rgba(255, 255, 255, 0.12);
   --card: #141416;
   --card-border: rgba(255, 255, 255, 0.08);
-  --glass: rgba(20, 20, 22, 0.88);
+  --bar: #141416;
   --accent-ink: #9d85ff;
   --accent-keep: 55%;
   color-scheme: dark;
@@ -201,10 +201,9 @@ video {
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
-.glass {
-  background: var(--glass);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+/* The header: solid, because see-through bars let the page’s words show under its own on some phones. */
+.bar {
+  background: var(--bar);
 }
 .hairline {
   border-color: var(--line);
