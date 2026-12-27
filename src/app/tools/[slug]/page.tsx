@@ -4,6 +4,7 @@ import { AppAd } from "@/components/AppAd";
 import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
 import { ExamSizes } from "@/components/tools/ExamSizes";
 import { FilePromise } from "@/components/tools/FilePromise";
+import { SupportLine } from "@/components/tools/SupportLine";
 import { ToolLinks } from "@/components/tools/ToolLinks";
 import { ToolMount } from "@/components/tools/ToolMount";
 import { ToolScreen } from "@/components/tools/screens";
@@ -65,6 +66,7 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
         {exam ? <ExamSizes exams={[exam]} /> : t.slug === EXAM_HUB ? <ExamSizes exams={exams} /> : null}
 
         {app ? <AppAd app={app} accounts={(await getSocialAccounts()).filter((a) => a.app === app.slug)} className="app-poster-wide mt-12" /> : null}
+        <SupportLine className="mt-5" />
 
         <div className="mt-14 grid gap-12 md:grid-cols-5">
           <section className="md:col-span-2" aria-labelledby="how-title">

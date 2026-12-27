@@ -103,6 +103,8 @@ export const SiteCopySchema = z.object({
   lastUpdated: text,
   /** The free-use line at the foot of every public page. Remove it from the document to take the line down. */
   freeUse: z.object({ headline: text, body: text }).optional(),
+  /** The quiet "support us" line under the free tools. Without it there is no line. The address can only be a Razorpay-hosted page. */
+  support: z.object({ text, label: text, url: z.string().regex(/^https:\/\/(pages\.razorpay\.com|rzp\.io)\/[\w/-]+$/) }).optional(),
 });
 
 /** How the tracker presents a product. The numbers themselves come from progress snapshots. */

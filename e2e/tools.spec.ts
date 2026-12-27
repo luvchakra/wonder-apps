@@ -781,6 +781,21 @@ test("the categories are pills with a scroll bar on a phone, and our own adverts
   }
 });
 
+test("one quiet support line on the home page and each tool page, outside the tool, and nowhere else", async ({ page }) => {
+  const link = page.locator("a[href*='razorpay.com']");
+  for (const path of ["/", "/tools/merge-pdf"]) {
+    await page.goto(path);
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAccessibleName("Support us");
+    await expect(link).toHaveAttribute("href", "https://pages.razorpay.com/sample-support");
+    await expect(page.locator(".tool a[href*='razorpay.com']")).toHaveCount(0);
+  }
+  for (const path of ["/portfolio", "/startups/wonderworks", "/contact"]) {
+    await page.goto(path);
+    await expect(link).toHaveCount(0);
+  }
+});
+
 test("an app's social handles show wherever the app does, only for channels that aren't off", async ({ page }) => {
   const works = ["https://www.youtube.com/sample-wonderworks", "https://www.instagram.com/sample-wonderworks"];
   const ark = ["https://www.youtube.com/sample-wonderark"];
