@@ -813,6 +813,9 @@ test("links to sections of the old home page reach the archived one", async ({ p
   await page.goto("/#founder");
   await expect(page).toHaveURL(/\/portfolio#founder$/);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.locator(".back-to-main:visible")).toHaveCount(0);
+  await page.goto("/startups/wonderark");
+  await expect(page.locator("button.back-to-main:visible")).toHaveCount(2);
   await page.goto("/tools");
   await expect(page).toHaveURL(/\/#tools$/);
 });

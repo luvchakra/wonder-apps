@@ -21,7 +21,7 @@ short rules are in the Pages and components section of `CLAUDE.md`.
 
 ## Way back to the main page
 
-- `BackToMain` sits in the nav bar and above the footer. It is hidden on `/`. It returns to `/`
+- `BackToMain` sits in the nav bar and above the footer. It is hidden on `/` and `/portfolio`. It returns to `/`
   at the scroll position the reader left.
 - `ScrollMemory` (in the layout) stores the main page's `scrollY` and restores it after the
   Back button or the browser's back.

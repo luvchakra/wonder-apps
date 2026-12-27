@@ -112,7 +112,7 @@
 }
 
 /* The way back to the main page isn't shown on the main page itself. */
-body:has([data-home]) .back-to-main {
+body:has([data-home], [data-no-back]) .back-to-main {
   display: none;
 }
 
