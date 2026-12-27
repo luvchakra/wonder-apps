@@ -31,7 +31,7 @@ export function mountChat(root: HTMLElement) {
   onFiles(root, ([file]) =>
     run(root, go, async () => {
       work.hidden = true;
-      await working(root, "Reading the chat…");
+      await working(root);
       let bytes: Uint8Array | null = new Uint8Array(await file.arrayBuffer());
       const entries = new Map<string, string>();
       let chatFile = file.name;
@@ -80,7 +80,7 @@ export function mountChat(root: HTMLElement) {
 
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      await working(root, "Creating your PDF…", 0);
+      await working(root, 0);
       const { breathe, MARGIN, Writer } = await import("./writer");
       const { pdfBlob } = await import("./pdf");
       const out = await Writer.create();
@@ -95,7 +95,7 @@ export function mountChat(root: HTMLElement) {
       let [day, speaker, unread]: [string, string | null, number] = ["", null, 0];
       for (const [i, m] of messages.entries()) {
         if (i % 40 === 39) {
-          void working(root, "Creating your PDF…", i / messages.length);
+          void working(root, i / messages.length);
           await breathe();
         }
         const centre = async (text: string) => {

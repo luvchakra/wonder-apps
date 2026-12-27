@@ -21,7 +21,7 @@ export function mountBank(root: HTMLElement) {
       if (!file) return;
       work.hidden = true;
       statement = null;
-      await working(root, "Reading the statement…");
+      await working(root, 0);
       let pdf;
       try {
         pdf = await readPdf(file, password.value || undefined);
@@ -33,7 +33,7 @@ export function mountBank(root: HTMLElement) {
       password.value = "";
       const pages = [];
       for (let n = 1; n <= pdf.numPages; n++) {
-        await working(root, `Reading page ${n} of ${pdf.numPages}…`, (n - 1) / pdf.numPages);
+        await working(root, (n - 1) / pdf.numPages);
         pages.push(await wordsOf(await pdf.getPage(n)));
       }
       void pdf.loadingTask.destroy();
@@ -85,7 +85,7 @@ export function mountBank(root: HTMLElement) {
       if (!file || !statement) return;
       const name = baseName(file.name);
       const { entries } = statement;
-      await working(root, "Making your file…");
+      await working(root);
       if (as.value === "xlsx") download(new Blob([workbook(entries) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${name}.xlsx`);
       else if (as.value === "csv") download(new Blob([csv(entries)], { type: "text/csv" }), `${name}.csv`);
       else {

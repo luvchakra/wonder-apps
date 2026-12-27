@@ -47,6 +47,13 @@
   flex-wrap: wrap;
   padding: 0.9rem;
 }
+/* Nothing can be dropped on a phone, and the result should be near the top. */
+@media (max-width: 40rem) {
+  .drop:has(~ [data-work]:not([hidden])) > span:last-child,
+  .drop:has(~ .files > li) > span:last-child {
+    display: none;
+  }
+}
 .drop input {
   position: absolute;
   opacity: 0;
@@ -91,6 +98,7 @@
 .tool .status {
   min-height: 1.6rem;
   margin-block: 1rem;
+  scroll-margin-top: 1rem;
   font-weight: 550;
 }
 .tool .status[data-kind="error"],
@@ -98,36 +106,49 @@
   color: var(--bad) !important;
 }
 
-/* Stays in sight while the tool works, however long its page is. */
+/* While a tool works there is only the bar. The rest keeps its place, so the page doesn't jump. */
+.tool {
+  position: relative;
+}
+.tool[data-working] {
+  visibility: hidden;
+}
 .tool .busy {
-  position: sticky;
+  position: absolute;
   z-index: 5;
-  top: 0.75rem;
-  bottom: 0.75rem;
+  inset: 0;
+  visibility: visible;
+}
+.tool .busy > div {
+  position: sticky;
+  top: 1rem;
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 0.75rem 1.25rem;
-  margin-block: 1.25rem;
-  padding: 1.1rem 1.25rem 1.25rem;
+  gap: 0.75rem 1rem;
+  padding: 2rem 1.25rem;
   border: 1.5px solid var(--line);
   border-radius: 1rem;
   background: var(--card);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
 }
 .tool .busy p {
   grid-column: 1 / -1;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  font-weight: 600;
-  font-size: 1.05rem;
+}
+.tool .busy p:empty,
+.tool .busy b:empty {
+  display: none;
+}
+.tool .bar:has(+ b:empty) {
+  grid-column: 1 / -1;
+}
+.tool .busy .save {
+  grid-column: 1 / -1;
+  justify-self: center;
 }
 .tool .busy b {
   font-variant-numeric: tabular-nums;
 }
 .tool .bar {
-  grid-column: 1;
   height: 0.9rem;
   overflow: hidden;
   border-radius: 999px;
@@ -166,12 +187,6 @@
     background: repeating-linear-gradient(135deg, var(--tool-deep) 0 0.6rem, transparent 0.6rem 1.2rem);
   }
 }
-@media (max-width: 40rem) {
-  .tool .busy {
-    grid-template-columns: 1fr;
-  }
-}
-
 .tool label {
   font-weight: 600;
   font-size: 0.95rem;
@@ -206,6 +221,21 @@
 }
 .tool .options .go {
   margin-left: auto;
+}
+/* What to save, right under how it ended. */
+.tool .options.ready {
+  margin-block: 0 1.25rem;
+}
+.tool .ready .go {
+  margin-left: 0;
+}
+/* The note on the one-time download has done its work. */
+.tool .loaded:has(~ [data-work]:not([hidden])) {
+  display: none;
+}
+.tool .hint {
+  margin-top: 1rem;
+  color: var(--fg-muted);
 }
 .tool .options.first {
   margin: 0 0 1rem;

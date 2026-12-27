@@ -240,7 +240,7 @@ export function mountFill(root: HTMLElement) {
 
   onFiles(root, ([picked]) =>
     run(root, null, async () => {
-      await working(root, "Opening…");
+      await working(root);
       // Check first that the file can be saved again, so nobody fills in a PDF we can't write.
       const { openPdf } = await import("./pdf");
       await openPdf(picked);
@@ -260,7 +260,7 @@ export function mountFill(root: HTMLElement) {
     run(root, go, async () => {
       const written = items.filter((i) => i.kind === "tick" || i.kind === "cross" || i.text.trim());
       if (!written.length && !answers.size) throw new UserError("Nothing has been filled in yet. Tap the page where you want to write.");
-      await working(root, "Saving your PDF…");
+      await working(root);
       const marks: Mark[] = [];
       for (const i of written) {
         const view = (await viewer.pdf!.getPage(i.page)).getViewport({ scale: 1 });

@@ -19,7 +19,7 @@ export function mountGrow(root: HTMLElement) {
     run(root, go, async () => {
       const kb = Number(target.value);
       if (!(kb >= 1 && kb <= 20_000)) throw new UserError("Enter a size between 1 and 20,000 KB.");
-      await working(root, "Making your picture…");
+      await working(root);
       const image = await decode(file);
       const { width, height } = image;
       let bytes = new Uint8Array(await file.arrayBuffer());

@@ -1,4 +1,5 @@
 import "@fontsource/caveat/latin-600.css";
+import type { ReactNode } from "react";
 import { examFor, exams } from "@/content/exams";
 import type { ToolPage } from "@/content/tools";
 
@@ -19,19 +20,21 @@ function Drop({ label, hint, accept, multiple = false }: { label: string; hint: 
   );
 }
 
-/** What the tool is doing, then how it ended. While it works, a bar shows and Download is grey (`working` in ui.ts). */
-const Status = () => (
+/** While a tool works, only this bar shows (`working` in ui.ts). Then the line says how it ended. */
+const Status = ({ children }: { children?: ReactNode }) => (
   <>
     <div className="busy" data-busy hidden>
-      <p>
-        <span data-busy-text role="status" /> <b data-busy-part aria-hidden="true" />
-      </p>
-      <div className="bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100}>
-        <i />
+      <div>
+        <span className="sr-only" role="status">
+          Working…
+        </span>
+        <div className="bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100}>
+          <i />
+        </div>
+        <b data-busy-part aria-hidden="true" />
+        <p data-busy-note />
+        {children}
       </div>
-      <button className="go" type="button" data-busy-go disabled>
-        Download
-      </button>
     </div>
     <p className="status" data-status role="status" />
   </>
@@ -49,13 +52,13 @@ function Compress({ targetKb }: { targetKb: number }) {
         </label>
       </div>
       <Drop label="Choose images" hint="or drop JPG, PNG or WebP files here" accept={IMAGES} multiple />
-      <ul className="files" data-list />
-      <div className="options" data-all hidden>
+      <Status />
+      <div className="options ready" data-all hidden>
         <button className="go" type="button" data-zip>
           Download all
         </button>
       </div>
-      <Status />
+      <ul className="files" data-list />
     </>
   );
 }
@@ -401,24 +404,10 @@ function Bank() {
           Open
         </button>
       </div>
+      <Status />
       <div data-work hidden>
         <p className="loaded" data-loaded />
         <ul className="facts" data-totals />
-        <div className="first-rows">
-          <table>
-            <caption>The first rows</caption>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Withdrawal</th>
-                <th>Deposit</th>
-                <th>Balance</th>
-              </tr>
-            </thead>
-            <tbody data-rows />
-          </table>
-        </div>
         <div className="options">
           <label>
             Save as
@@ -442,8 +431,22 @@ function Bank() {
             Save file
           </button>
         </div>
+        <div className="first-rows">
+          <table>
+            <caption>The first rows</caption>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Withdrawal</th>
+                <th>Deposit</th>
+                <th>Balance</th>
+              </tr>
+            </thead>
+            <tbody data-rows />
+          </table>
+        </div>
       </div>
-      <Status />
     </>
   );
 }
@@ -491,7 +494,13 @@ function RemoveBackground() {
       <p className="loaded">Your first photo also downloads the part that finds the subject, about 45 MB, from our separate file host. The photo itself never leaves your device.</p>
       <Status />
       <div data-work hidden>
+        <div className="options ready">
+          <button className="go" type="button" data-go>
+            Download PNG
+          </button>
+        </div>
         <canvas className="vector" data-result role="img" aria-label="Your picture without its background" />
+        <p className="hint">Something missing or left over? Change Cut-out or use the brush.</p>
         <div className="options">
           <label>
             Cut-out
@@ -531,9 +540,6 @@ function RemoveBackground() {
           </label>
           <button className="link" type="button" data-undo hidden disabled>
             Undo
-          </button>
-          <button className="go" type="button" data-go>
-            Download PNG
           </button>
         </div>
       </div>
@@ -681,6 +687,11 @@ function Sharpen() {
       <Drop label="Choose a photo" hint="or drop a JPG, PNG or WebP photo here" accept={IMAGES} />
       <Status />
       <div data-work hidden>
+        <div className="options ready">
+          <button className="go" type="button" data-go>
+            Download JPG
+          </button>
+        </div>
         <div className="compare" data-compare>
           <canvas data-before role="img" aria-label="Your photo before" />
           <canvas data-after role="img" aria-label="Your photo after sharpening" />
@@ -690,6 +701,7 @@ function Sharpen() {
           <input type="range" data-slide min="0" max="100" defaultValue="50" aria-label="Compare before and after" />
           After
         </label>
+        <p className="hint">Still soft? Choose Strong. Looks painted? Choose Light.</p>
         <div className="options">
           <label>
             Strength
@@ -706,9 +718,6 @@ function Sharpen() {
               <option value="2">Twice as wide</option>
             </select>
           </label>
-          <button className="go" type="button" data-go>
-            Download JPG
-          </button>
         </div>
       </div>
     </>
@@ -719,13 +728,23 @@ function Listen() {
   return (
     <>
       <Drop label="Choose a recording" hint="or drop an audio or video file here" accept="audio/*,video/*,.m4a,.opus,.ogg" />
-      <div className="options">
+      <Status>
         <button className="save" type="button" data-stop hidden>
           Stop
         </button>
-      </div>
-      <Status />
+      </Status>
       <div data-work hidden>
+        <div className="options ready">
+          <button className="save" type="button" data-copy>
+            Copy text
+          </button>
+          <button className="save" type="button" data-txt>
+            Save TXT
+          </button>
+          <button className="go" type="button" data-word>
+            Save Word
+          </button>
+        </div>
         <label className="advert">
           What was said. Correct anything before you save.
           <textarea data-text rows={14} />
@@ -738,17 +757,6 @@ function Listen() {
               <option value="times">Text with times</option>
             </select>
           </label>
-        </div>
-        <div className="options">
-          <button className="save" type="button" data-copy>
-            Copy text
-          </button>
-          <button className="save" type="button" data-txt>
-            Save TXT
-          </button>
-          <button className="go" type="button" data-word>
-            Save Word
-          </button>
         </div>
       </div>
     </>
@@ -777,6 +785,17 @@ function Scan() {
       <Drop label="Choose photos or a PDF" hint="or drop JPG, PNG, WebP or PDF files here" accept={`${IMAGES},${PDFS}`} multiple />
       <Status />
       <div data-work hidden>
+        <div className="options ready">
+          <button className="save" type="button" data-copy>
+            Copy text
+          </button>
+          <button className="save" type="button" data-excel>
+            Save Excel
+          </button>
+          <button className="go" type="button" data-word>
+            Save Word
+          </button>
+        </div>
         <label className="advert">
           What it says. Correct anything before you save.
           <textarea data-text rows={14} spellCheck={false} />
@@ -793,17 +812,6 @@ function Scan() {
           </label>
           <button className="save" type="button" data-again>
             Read again
-          </button>
-        </div>
-        <div className="options">
-          <button className="save" type="button" data-copy>
-            Copy text
-          </button>
-          <button className="save" type="button" data-excel>
-            Save Excel
-          </button>
-          <button className="go" type="button" data-word>
-            Save Word
           </button>
         </div>
       </div>
@@ -876,7 +884,13 @@ function PictureToSvg() {
   return (
     <>
       <Drop label="Choose a picture" hint="or drop a PNG, JPG or WebP file here" accept={IMAGES} />
+      <Status />
       <div data-work hidden>
+        <div className="options ready">
+          <button className="go" type="button" data-go>
+            Download SVG
+          </button>
+        </div>
         {/* eslint-disable-next-line @next/next/no-img-element -- made in the browser from the visitor's own file */}
         <img className="vector" data-result alt="Your picture as an SVG" />
         <div className="options">
@@ -902,12 +916,8 @@ function PictureToSvg() {
           <label className="check">
             <input type="checkbox" data-clear /> Remove the background
           </label>
-          <button className="go" type="button" data-go>
-            Download SVG
-          </button>
         </div>
       </div>
-      <Status />
     </>
   );
 }

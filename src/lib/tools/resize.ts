@@ -116,7 +116,7 @@ export function mountResize(root: HTMLElement) {
 
   onFiles(root, ([file]) =>
     run(root, null, async () => {
-      await working(root, "Opening the picture…");
+      await working(root);
       const image = await decode(file);
       // 2,400 pixels is plenty for forms and keeps dragging smooth.
       original = flat(image, Math.min(1, 2400 / Math.max(image.width, image.height)));
@@ -179,7 +179,7 @@ export function mountResize(root: HTMLElement) {
   });
 
   async function saveSheet() {
-    await working(root, "Making your photo sheet…");
+    await working(root);
     const { w, h } = frame();
     const { canvas } = canvasOf(w, h);
     paint(canvas, w, h);
@@ -215,7 +215,7 @@ export function mountResize(root: HTMLElement) {
       const max = Number(field("max").value) || 0;
       if (max < 3) throw new UserError("Enter a maximum of 3 KB or more.");
       if (min >= max) throw new UserError("The minimum KB must be lower than the maximum.");
-      await working(root, "Making your JPG…");
+      await working(root);
       const { canvas } = canvasOf(w, h);
       paint(canvas, w, h);
       const best = await bestQuality(canvas, max * 1000, 0.2);

@@ -58,7 +58,7 @@ export function mountSvg(root: HTMLElement) {
   const draw = () =>
     run(root, go, async () => {
       if (!source) return;
-      await working(root, "Drawing the shapes…");
+      await working(root);
       clear.disabled = colours.value === "1";
       const { svg, colours: used } = trace(source.pixels, { colours: Number(colours.value), tidy: Number(tidy.value), clear: clear.checked, width: source.width, height: source.height });
       made = new Blob([svg], { type: "image/svg+xml" });
@@ -69,7 +69,7 @@ export function mountSvg(root: HTMLElement) {
 
   onFiles(root, ([file]) =>
     run(root, go, async () => {
-      await working(root, "Opening the picture…");
+      await working(root);
       const image = await decode(file);
       const scale = Math.min(4, WORK / Math.max(image.width, image.height));
       const { canvas, ctx } = canvasOf(image.width * scale, image.height * scale);

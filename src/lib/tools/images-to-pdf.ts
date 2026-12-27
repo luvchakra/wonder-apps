@@ -16,13 +16,13 @@ export function mountImagesToPdf(root: HTMLElement) {
   });
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      await working(root, "Creating your PDF…", 0);
+      await working(root, 0);
       const { imagesToPdf, pdfBlob } = await import("./pdf");
       const paper = el<HTMLSelectElement>(root, "[data-paper]").value as "a4" | "letter" | "image";
       const files = items.map((i) => i.file);
       const margin = Number(el<HTMLSelectElement>(root, "[data-margin]").value);
-      const doc = await imagesToPdf(files, paper, margin, (part) => working(root, "Creating your PDF…", part));
-      await working(root, "Saving your PDF…");
+      const doc = await imagesToPdf(files, paper, margin, (part) => working(root, part));
+      await working(root, 1);
       const blob = await pdfBlob(doc);
       download(blob, `${baseName(files[0].name)}.pdf`);
       say(root, `PDF saved: ${files.length} ${files.length === 1 ? "page" : "pages"}, ${size(blob.size)}.`);

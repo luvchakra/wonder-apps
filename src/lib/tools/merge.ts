@@ -15,10 +15,10 @@ export function mountMerge(root: HTMLElement) {
   });
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      await working(root, "Merging your PDFs…", 0);
+      await working(root, 0);
       const { merge, pdfBlob } = await import("./pdf");
-      const doc = await merge(items.map((i) => i.file), (part) => working(root, "Merging your PDFs…", part));
-      await working(root, "Saving the merged PDF…");
+      const doc = await merge(items.map((i) => i.file), (part) => working(root, part));
+      await working(root, 1);
       const blob = await pdfBlob(doc);
       download(blob, "merged.pdf");
       say(root, `Merged PDF saved: ${doc.getPageCount()} pages, ${size(blob.size)}.`);

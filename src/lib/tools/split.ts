@@ -9,7 +9,7 @@ export function mountSplit(root: HTMLElement) {
 
   onFiles(root, ([picked]) =>
     run(root, go, async () => {
-      await working(root, "Opening…");
+      await working(root);
       const { openPdf } = await import("./pdf");
       total = (await openPdf(picked)).getPageCount();
       file = picked;
@@ -25,13 +25,13 @@ export function mountSplit(root: HTMLElement) {
       const { extract, parsePages } = await import("./pdf");
       const name = baseName(file.name);
       if (mode() === "each") {
-        await working(root, "Splitting your PDF…", 0);
+        await working(root, 0);
         const blobs = await extract(
           file,
           Array.from({ length: total }, (_, i) => [i]),
-          (part) => working(root, "Splitting your PDF…", part),
+          (part) => working(root, part),
         );
-        await working(root, "Packing the pages…");
+        await working(root, 1);
         const digits = String(total).length;
         await downloadZip(
           blobs.map((blob, i) => ({ blob, name: `${name}-page-${String(i + 1).padStart(digits, "0")}.pdf` })),
@@ -41,7 +41,7 @@ export function mountSplit(root: HTMLElement) {
       } else {
         const pages = parsePages(el<HTMLInputElement>(root, "[data-pages]").value, total);
         // One file is one step, so there is nothing to measure.
-        const [blob] = await extract(file, [pages], () => working(root, "Splitting your PDF…"));
+        const [blob] = await extract(file, [pages], () => working(root));
         download(blob, `${name}-pages.pdf`);
         say(root, `PDF saved: ${pages.length} ${pages.length === 1 ? "page" : "pages"}, ${size(blob.size)}.`);
       }

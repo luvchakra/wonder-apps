@@ -49,7 +49,7 @@ export function mountResume(root: HTMLElement) {
 
   onFiles(root, ([file]) =>
     run(root, go, async () => {
-      await working(root, "Reading your resume…");
+      await working(root);
       el(root, "[data-result]").hidden = true;
       resume = null;
       if (!/\.(pdf|docx|txt)$/i.test(file.name) && file.type !== "application/pdf") throw new UserError(`${file.name} isn’t a PDF, DOCX or text file. Save your resume as PDF or DOCX and try again.`);

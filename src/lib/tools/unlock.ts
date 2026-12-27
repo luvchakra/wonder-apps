@@ -19,7 +19,7 @@ export function mountUnlock(root: HTMLElement) {
     e.preventDefault();
     run(root, go, async () => {
       if (!password.value) throw new UserError("Type the password you use to open this PDF.");
-      await working(root, "Removing the password…");
+      await working(root);
       const { pdfBlob, unlock } = await import("./pdf");
       const doc = await unlock(file, password.value);
       if (!doc) return say(root, "This PDF already opens without a password, so there is nothing to remove.");

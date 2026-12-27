@@ -210,7 +210,6 @@ export function mountCutout(root: HTMLElement) {
     show();
   };
 
-  /** Shows what was found; brush strokes made meanwhile stay. */
   const apply = (found: Look | null) => {
     source!.subject = found && prepare(source!.photo, found);
     el(root, "[data-work]").hidden = false;
@@ -221,7 +220,7 @@ export function mountCutout(root: HTMLElement) {
     say(
       root,
       done
-        ? `Done, ${view.width} × ${view.height} pixels.${note || " If something is missing or left over, try the other choices under Cut-out, or fix it with the brush."}`
+        ? `Done, ${view.width} × ${view.height} pixels.${note}`
         : "Nothing stands out in this picture. Choose Bring back and paint over what you want to keep.",
     );
 
@@ -240,7 +239,7 @@ export function mountCutout(root: HTMLElement) {
     stop("Another picture was chosen.");
     return run(root, go, async () => {
       const now = source!;
-      await working(root, "Finding the subject…");
+      await working(root);
       try {
         const rough = await quick(now.photo);
         if (!still()) return;
@@ -251,14 +250,11 @@ export function mountCutout(root: HTMLElement) {
         throw new UserError(FAILED);
       }
       if (!fineWorks) return settle(WEAK);
-      if (now.rough) apply(now.rough);
-      await working(root, "This is a first version. Making the edges clean…");
-      if (!still()) return;
       try {
         const best = await fine(now.photo, (part) => {
           if (!still()) return;
-          if (part < 1) void working(root, "This is a first version. Downloading the finer cut-out, once, about 45 MB…", part);
-          else void working(root, "This is a first version. Making the edges clean… This can take up to a minute on a phone.");
+          if (part < 1) void working(root, part, "Downloading the background remover, about 45 MB. This happens only once.");
+          else void working(root);
         });
         if (!still()) return;
         now.best = best;
@@ -277,7 +273,7 @@ export function mountCutout(root: HTMLElement) {
   onFiles(root, ([file]) => {
     const mine = ++opening;
     void run(root, null, async () => {
-      await working(root, "Opening the picture…");
+      await working(root);
       const image = await decode(file);
       const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (image.width * image.height)));
       const { canvas: photo, ctx } = canvasOf(image.width * scale, image.height * scale);
@@ -340,7 +336,7 @@ export function mountCutout(root: HTMLElement) {
   go.addEventListener("click", () =>
     run(root, go, async () => {
       if (!source) return;
-      await working(root, "Making your picture…");
+      await working(root);
       show();
       const clear = backdrop.value === "clear";
       const blob = await toBlob(view, clear ? "image/png" : "image/jpeg", 0.95);
