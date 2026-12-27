@@ -59,12 +59,14 @@ test("a web page in place of an answer is asked again, not taken as a refusal", 
 test("an app's own key is kept only when it opens that app's project and nothing else", async () => {
   Object.assign(process.env, { PROGRESS_WRITE_KEY: "k", CONNECTIONS_KEY_SECRET: "s".repeat(40) });
   const key = "vcp_".padEnd(40, "a");
-  const answers = (self: () => Response, alias = () => Response.json({ projectId: "prj_home" })) => {
+  const answers = (self: () => Response, alias = () => Response.json({ projectId: "prj_home" }), broken = false) => {
     const saved: Record<string, unknown>[] = [];
     globalThis.fetch = (async (input: URL | string, init?: RequestInit) => {
-      const { pathname } = new URL(input);
+      const { pathname, searchParams } = new URL(input);
       if (pathname === "/v4/aliases/home.wonderapps.biz") return alias();
-      if (pathname === "/v5/user/tokens/current") return self();
+      // The real one answers 400 to any key when a team is named.
+      if (pathname === "/v5/user/tokens/current") return searchParams.has("teamId") ? Response.json({}, { status: 400 }) : self();
+      if (broken) return Response.json({}, { status: 500 });
       assert.match(pathname, /release_key_set$/);
       saved.push(JSON.parse(String(init?.body)));
       return Response.json(null);
@@ -90,6 +92,8 @@ test("an app's own key is kept only when it opens that app's project and nothing
     assert.equal(saved.length, 0);
   }
   saved = answers(() => Response.json({}, { status: 500 }));
-  await assert.rejects(handOver("home", "team_1", key));
+  assert.match(JSON.stringify(await handOver("home", "team_1", key)), /The check failed/);
   assert.equal(saved.length, 0);
+  answers(limited, undefined, true);
+  assert.match(JSON.stringify(await handOver("home", "team_1", key)), /saving it failed/);
 });
