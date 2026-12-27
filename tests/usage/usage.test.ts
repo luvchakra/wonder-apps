@@ -23,6 +23,11 @@ test("only known names are counted, whatever a browser sends", () => {
   assert.deepEqual(countsFor({ kind: "done", page: "/contact" }, PHONE), []);
   assert.deepEqual(countsFor({ kind: "view", page: "/" }, "Mozilla/5.0 (compatible; Googlebot/2.1)"), []);
   assert.deepEqual(countsFor("nonsense", PHONE), []);
+  assert.deepEqual(countsFor({ kind: "file", page: "/tools/merge-pdf", source: "Google", after: "/tools/split-pdf" }, PHONE), [
+    { kind: "file", name: "/tools/merge-pdf", detail: "Phone|Google" },
+    { kind: "next", name: "/tools/merge-pdf", detail: "/tools/split-pdf" },
+  ]);
+  assert.deepEqual(countsFor({ kind: "done", page: "/tools/merge-pdf", after: "/someone@example.com" }, PHONE), [{ kind: "done", name: "/tools/merge-pdf", detail: "Phone|" }]);
 });
 
 test("a visitor's origin becomes a kind of website, never an address", () => {
@@ -66,7 +71,8 @@ test("messages become daily totals, and the dashboard's numbers", async () => {
   for (const [body, ua] of [
     [{ kind: "view", page: "/", source: "Google" }, PHONE],
     [{ kind: "view", page: tool }, PHONE],
-    [{ kind: "file", page: tool }, PHONE],
+    [{ kind: "file", page: tool, source: "Google", after: "/tools/split-pdf" }, PHONE],
+    [{ kind: "failed", page: tool, source: "Google" }, PHONE],
     [{ kind: "done", page: tool }, PHONE],
     [{ kind: "click", page: tool, app: "ark" }, PHONE],
     [{ kind: "view", page: "/", source: "Direct or unknown" }, COMPUTER],
@@ -82,6 +88,12 @@ test("messages become daily totals, and the dashboard's numbers", async () => {
   assert.deepEqual((s.results["top-pages"] as { items: unknown }).items, [{ label: "Home page", value: 2 }, { label: "Merge PDF", value: 1 }]);
   assert.deepEqual((s.results["tool-funnel"] as { steps: { value: number }[] }).steps.map((x) => x.value), [1, 1, 1]);
   assert.deepEqual((s.results["clicks-by-app"] as { items: unknown }).items, [{ label: "WonderArk", value: 1 }]);
+  assert.deepEqual((s.results["tool-users-from"] as { items: unknown }).items, [{ label: "Google", value: 1 }]);
+
+  const { ToolUses } = await import("../../src/components/dashboard/ToolUses");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const lines = renderToStaticMarkup(await ToolUses({ w })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(lines, /Merge PDF used 1, saved 1, errors 1 .*came from Google\..*after: Split PDF.*Went on to: WonderArk/);
   assert.match(s.note ?? "", /^Counting began on /);
 });
 

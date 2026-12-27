@@ -8,6 +8,7 @@ import { appBySlug } from "@/lib/dashboard/registry";
 import { requireSession } from "@/lib/dashboard/session";
 import { windowLabel } from "@/lib/dashboard/window";
 import { asOfLabel, NoStoredData, StaleNotice } from "@/components/dashboard/StoreNotice";
+import { ToolUses } from "@/components/dashboard/ToolUses";
 import { AppHistory } from "@/components/dashboard/History";
 import { appColor } from "@/lib/dashboard/colors";
 import { readStatHistory } from "@/lib/dashboard/store";
@@ -48,6 +49,7 @@ export default async function AppPage({ params, searchParams }: { params: Promis
       </div>
       <StaleNotice name={startup.name} snap={snap} tz={w.tz} />
       <AppHistory h={history} app={data.app} color={appColor(slug)} />
+      {data.app.source === "site" ? <ToolUses w={w} /> : null}
       <AppView app={data.app} snap={snap} w={w} />
     </div>
   );

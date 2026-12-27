@@ -447,7 +447,9 @@ Every 20 minutes `/api/cron/notices` (`src/lib/notices/`) emails the addresses s
 account or a free tool was used. `NOTICE_EMAIL_TO` is the starting value; unset, nothing is sent.
 
 - New accounts come from each app's `wonderapps_dashboard.new_members_by_source` view, so our own test accounts are left
-  out by each app's rules. Tool use comes from `private.site_usage`: files opened and results saved.
+  out by each app's rules. Tool use comes from `private.site_usage`: how far it got
+  (file opened, error shown, result saved), the kind of device and website, tools used before it in the same visit, apps
+  opened from it, and how often the tool was used today and in seven days (`src/lib/usage/uses.ts`).
 - It compares the last seven days' totals with those of the check before (`private.notices_seen`, migration `0022`).
   Everything since that check goes in one email per app, and one for the tools. The first check of an app only notes
   where it stands.
@@ -464,6 +466,9 @@ it has a page and an Overview card but never adds to the totals across products.
 - `UsageCounter` in the root layout sends one small message per page view, tool step and click to an app
   (`src/lib/usage/client.ts`). `POST /api/usage` matches it against fixed lists (`src/lib/usage/events.ts`) and adds one
   to that day's total in `private.site_usage` (migration `0019`). There is no row per visitor or visit.
+- A tool step carries the kind of device and of website as `Phone|Google`, held in the open page only, never stored on the
+  device. `failed` is an error shown for a file; `next` is a tool used after another in the same visit (migration `0025`).
+  "Tool use, day by day" on the page reads these totals live, one line per tool and day.
 - Never sent or stored: file names, sizes or contents, IP addresses, identifiers, cookies, the address a visitor
   came from (only its kind, such as Google). So it counts visits, not different people.
 - Left out: automated browsers, robots, the portal and anyone signed in to it.

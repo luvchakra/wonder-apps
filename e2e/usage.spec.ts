@@ -42,8 +42,8 @@ test("a visit, a tool used to the end and a click to an app are counted without 
   expect(sent).toEqual([
     { kind: "view", page: "/", source: "Google" },
     { kind: "view", page: "/tools/merge-pdf" },
-    { kind: "file", page: "/tools/merge-pdf" },
-    { kind: "done", page: "/tools/merge-pdf" },
+    { kind: "file", page: "/tools/merge-pdf", source: "Google" },
+    { kind: "done", page: "/tools/merge-pdf", source: "Google" },
     { kind: "click", page: "/tools/merge-pdf", app: "waysofwise" },
   ]);
   expect(await context.cookies()).toEqual([]);

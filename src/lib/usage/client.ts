@@ -50,6 +50,9 @@ export function sourceOf(referrer: string, search: string): string {
 
 let first = true;
 let steps = new Set<string>();
+/** For this visit only, and gone with the page: the kind of website it came from, and the last tool used. */
+let cameFrom = "";
+let lastTool = "";
 
 /** A page was shown. The first page after arriving from outside also counts as a visit; a reload doesn't. */
 export function countView(path: string) {
@@ -57,14 +60,18 @@ export function countView(path: string) {
   const arrived = first && (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate";
   first = false;
   const inside = document.referrer.startsWith(`${location.origin}/`);
-  send({ kind: "view", page: path, ...(arrived && !inside ? { source: sourceOf(document.referrer, location.search) } : {}) });
+  if (arrived && !inside) cameFrom = sourceOf(document.referrer, location.search);
+  send({ kind: "view", page: path, ...(arrived && !inside ? { source: cameFrom } : {}) });
 }
 
-/** A free tool was given a file, or saved its result. Each counts once per opened page. */
-export function countTool(step: "file" | "done") {
-  if (steps.has(step)) return;
+/** A free tool was given a file, showed an error with it, or saved its result. Each counts once per opened page. */
+export function countTool(step: "file" | "failed" | "done") {
+  if (steps.has(step) || (step === "failed" && !steps.has("file"))) return;
+  const page = location.pathname;
+  const after = !steps.size && lastTool !== page ? lastTool : "";
   steps.add(step);
-  send({ kind: step, page: location.pathname });
+  lastTool = page;
+  send({ kind: step, page, ...(cameFrom ? { source: cameFrom } : {}), ...(after ? { after } : {}) });
 }
 
 /** A link to one of our apps was opened. */
