@@ -11,8 +11,10 @@ import { heldBy } from "@/lib/marketing/rules";
 import { APPS, KINDS, MODES, PLACES, PLATFORMS, READY_LEAST, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
 import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost } from "@/lib/marketing/store";
 import { addDays } from "@/lib/dashboard/window";
+import { videoRows, videoTally } from "@/lib/marketing/videos";
 import { Calendar, type CalendarChoice } from "./calendar";
 import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PauseChannel, PlanEditor, ReadNow } from "./client";
+import { VideoTable } from "./videos";
 
 const ink2 = { color: "var(--d-ink-2)" };
 const soft = { color: "var(--d-ink-3)" };
@@ -75,7 +77,7 @@ export function ActivityList({ list, m, today, empty, short }: { list: StoredAct
       {list.map((a) => {
         const held = heldBy(a, m.controls, m.accounts.find((x) => x.app === a.app && x.platform === a.platform) ?? null, m.activities);
         const waiting = a.status === "planned" || a.status === "approved";
-        const late = waiting && a.day && a.day < today;
+        const late = waiting && !a.making && a.day && a.day < today;
         const post = postOf(a, m.posts);
         const joined = a.status === "done" ? fromActivity(m.members, a) : null;
         return (
@@ -87,7 +89,7 @@ export function ActivityList({ list, m, today, empty, short }: { list: StoredAct
                   {a.title}
                 </span>
                 <span className="mt-1 block pl-6 text-xs" style={soft}>
-                  {[STATUSES[a.status], readyForBank(a, m) && a.day !== today ? "as soon as it is ready" : a.day ? `${a.status === "running" ? "since " : ""}${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", ...(short ? [] : [appOf(a.app).name]), PLACES[a.platform], ...((KINDS[a.kind] as string) === PLACES[a.platform] ? [] : [KINDS[a.kind]])].join(" · ")}
+                  {[a.making ? "Being made" : STATUSES[a.status], readyForBank(a, m) && a.day !== today ? "as soon as it is ready" : a.day ? `${a.status === "running" ? "since " : ""}${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", ...(short ? [] : [appOf(a.app).name]), PLACES[a.platform], ...((KINDS[a.kind] as string) === PLACES[a.platform] ? [] : [KINDS[a.kind]])].join(" · ")}
                 </span>
                 {a.ask && a.status !== "done" && a.status !== "skipped" ? <span className="mt-1 block pl-6 text-sm" style={{ color: "#ffd479" }}>{a.ask}</span> : null}
                 {a.status === "running" && progressOf(a) ? <span className="mt-1 block pl-6 text-sm" style={ink2}>{count(progressOf(a)!.done)} of {count(progressOf(a)!.total)}</span> : null}
@@ -122,7 +124,9 @@ export function ActivityList({ list, m, today, empty, short }: { list: StoredAct
 
 const soonest = (a: StoredActivity, b: StoredActivity) => `${a.day || "9999"}${a.time || "99"}`.localeCompare(`${b.day || "9999"}${b.time || "99"}`) || a.title.localeCompare(b.title, "en", { numeric: true });
 const latest = (a: StoredActivity, b: StoredActivity) => soonest(b, a);
-const waitingOnes = (l: StoredActivity[]) => l.filter((a) => a.status === "planned" || a.status === "approved").sort(soonest);
+/** Videos without a date are only in the app's table of videos, so that they don't fill the lists. */
+const inTableOnly = (a: StoredActivity) => Boolean(a.video && !a.day && a.status !== "done");
+const waitingOnes = (l: StoredActivity[]) => l.filter((a) => !inTableOnly(a)).filter((a) => a.status === "planned" || a.status === "approved").sort(soonest);
 
 /** Approved for a channel that is building a bank: it goes out when it is ready, so its date can't be missed. */
 const readyForBank = (a: StoredActivity, m: Marketing) => a.status === "approved" && !a.ask && Boolean(bankSince(a, m.accounts));
@@ -158,6 +162,8 @@ function AppCard({ m, app, today }: Props) {
   const l = m.activities.filter((a) => a.app === app);
   const jobs = l.filter((a) => a.status === "running" && progressOf(a));
   const channels = m.accounts.filter((a) => a.app === app && a.url);
+  const videos = videoRows(l, app);
+  const v = videoTally(videos);
   return (
     <section className="dash-card p-5" aria-label={appOf(app).name}>
       <header className="mb-3 flex items-center justify-between gap-3">
@@ -165,6 +171,7 @@ function AppCard({ m, app, today }: Props) {
         <Link href={`/dashboard/marketing/activities?app=${app}`} className="text-xs underline underline-offset-2" style={ink2}>Everything</Link>
       </header>
       {jobs.length ? <Row label="Under way" more={<ActivityList list={jobs} m={m} today={today} empty="" short />}>{jobs.map((a) => <Progress key={a.id} a={a} />)}</Row> : null}
+      {videos.length ? <Row label="Videos" more={<VideoTable rows={videos} />}><span className="tabular-nums">{[`${v.live} live`, ...(v.planned ? [`${v.planned} planned`] : []), ...(v.ready ? [`${v.ready} ready`] : []), ...(v.making ? [`${v.making} being made`] : [])].join(" · ")}</span></Row> : null}
       {channels.map((a) => {
         const t = totals(m.days, a.app, a.platform)?.data;
         const mine = l.filter((x) => x.platform === a.platform);
@@ -346,7 +353,7 @@ function ChannelStrip({ m, a, waiting }: { m: Marketing; a: StoredAccount; waiti
 
 /** One page to run an app's marketing from: what needs the founder, what goes out next, then everything folded by place. */
 export function Activities({ m, app, today }: Omit<Props, "app"> & { app: AppId | null }) {
-  const l = m.activities.filter((a) => !app || a.app === app);
+  const l = m.activities.filter((a) => (!app || a.app === app) && !inTableOnly(a));
   const needs = needsYou(l.filter((x) => !readyForBank(x, m)), today, m.controls.approval);
   const next = waitingOnes(l).filter((a) => !needs.includes(a));
   const places = (Object.keys(PLACES) as Place[]).map((p) => ({ p, list: inOrder(l.filter((a) => a.platform === p)), account: app ? m.accounts.find((a) => a.app === app && a.platform === p) : undefined })).filter((x) => x.list.length || x.account?.url);
@@ -399,7 +406,7 @@ export function PlanView({ m }: { m: Marketing }) {
                   <tr key={a.id} className="border-t" style={{ borderColor: "var(--d-line)" }}>
                     <td className="whitespace-nowrap py-2 pr-4 tabular-nums" style={ink2}>{dayText(a.day)}{a.time ? `, ${a.time}` : ""}</td>
                     <td className="py-2 pr-4">{a.title}</td>
-                    <td className="py-2" style={ink2}>{STATUSES[a.status]}</td>
+                    <td className="py-2" style={ink2}>{a.making ? "Being made" : STATUSES[a.status]}</td>
                   </tr>
                 ))}
               </tbody>

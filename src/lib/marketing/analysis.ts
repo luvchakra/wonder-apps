@@ -36,12 +36,12 @@ export function weekly(list: StoredActivity[], today: string, weeks: number) {
 }
 
 /** Planned and overdue: the day has passed and nobody marked it done or skipped. */
-export const overdue = (list: StoredActivity[], today: string) => list.filter((a) => (a.status === "planned" || a.status === "approved") && a.day && a.day < today);
+export const overdue = (list: StoredActivity[], today: string) => list.filter((a) => (a.status === "planned" || a.status === "approved") && !a.making && a.day && a.day < today);
 
 /** What waits for the founder now: overdue work, wording to approve that goes out today or in the next two days, and open questions. */
 export function needsYou(list: StoredActivity[], today: string, approval: boolean) {
   const late = overdue(list, today);
-  const soon = list.filter((a) => approval && a.status === "planned" && a.day >= today && a.day <= addDays(today, 2));
+  const soon = list.filter((a) => approval && a.status === "planned" && !a.making && a.day >= today && a.day <= addDays(today, 2));
   const asked = list.filter((a) => a.ask && a.status !== "done" && a.status !== "skipped");
   const due = (a: StoredActivity) => `${a.day || "9999"} ${a.time || "99"}`;
   return [...new Set([...late, ...soon, ...asked])].sort((a, b) => due(a).localeCompare(due(b)));

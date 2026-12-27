@@ -94,12 +94,16 @@ export const activity = z.object({
   ask: text(300).optional(),
   /** How far a job of many parts is, such as 3 of 26. A total of 0 shows nothing. */
   progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0).max(100_000) }).refine((p) => p.done <= p.total, "More is done than there is in total.").optional(),
+  /** A marketing video: what it is about and its language. With the platform and the kind this places it in the app's list of videos. */
+  video: z.object({ subject: text(60).min(1), lang: z.enum(["en", "hi"]) }).optional(),
+  /** The video isn't finished yet: it can't go out, and there is nothing to approve. */
+  making: z.boolean().optional(),
   /** For work under way with a fixed rhythm: the times of a day, and each part in order. A part with a link is out. */
   series: z.object({
     times: z.array(clock).min(1).max(12),
     parts: z.array(z.object({ title: text(120).min(1), link: https.or(z.literal("")), day: ymd.optional(), time: clock.or(z.literal("")).optional() })).min(1).max(400),
   }).optional(),
-}).refine((a) => a.day || a.status === "idea" || a.status === "skipped", { error: "Pick a date. Only an idea can go without one.", path: ["day"] });
+}).refine((a) => a.day || a.status === "idea" || a.status === "skipped" || (a.video && (a.status === "planned" || a.status === "approved")), { error: "Pick a date. Only an idea can go without one.", path: ["day"] });
 export type Activity = z.infer<typeof activity>;
 
 /** The overall plan, in Markdown. */

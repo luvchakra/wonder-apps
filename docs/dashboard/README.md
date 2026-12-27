@@ -314,6 +314,9 @@ Instagram, after checking the controls, and records it here.
   and `progress` (parts done of all) shows how far it is: use one activity with progress for a long series, not one per part.
 - Videos ready (`ready` on a channel): finished videos waiting to go out, kept by whoever makes and posts them. Fewer than 5 is a warning; the
   founder wants 5 or 6, no more, so that they stay recent.
+- Videos (`src/lib/marketing/videos.ts`): the folded table on each app's card, one row per marketing video, with Instagram, Short and full size in
+  English and Hindi. It is built from the activities that carry `video` (`subject`, `lang`), so there is no second list. `making` marks a video that isn't
+  finished: it is held and asks nothing of the founder. A finished video may wait without a date.
 - A paused channel with posts waiting gets its own line in the calendar. The dates stay, so the plan can be seen; nothing goes out.
 - Building a bank (`bank` on a channel, a tick in its settings): approved videos go out as soon as they are ready. Dates, hours and limits don't
   hold them; the pause, the channel's switch and the approval do. Limits hold nothing on that channel. The calendar then shows one line

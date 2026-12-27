@@ -328,7 +328,7 @@ export function ActivityActions({ stored, today }: { stored: StoredActivity; tod
   const show = (e: Partial<Activity>) => { action.setMsg(null); setEdit(e); };
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      {start.status === "planned" && !start.text && !UNLIMITED.has(start.kind) ? <p className="w-full text-sm" style={ink2}>The wording isn&apos;t here yet, so there is nothing to approve.</p> : start.status === "planned" ? <button type="button" disabled={action.busy} className={btn} style={solid} onClick={() => action.run({ action: "approve", id, version }, "Approved.")}>Approve</button> : null}
+      {start.making ? null : start.status === "planned" && !start.text && !UNLIMITED.has(start.kind) ? <p className="w-full text-sm" style={ink2}>The wording isn&apos;t here yet, so there is nothing to approve.</p> : start.status === "planned" ? <button type="button" disabled={action.busy} className={btn} style={solid} onClick={() => action.run({ action: "approve", id, version }, "Approved.")}>Approve</button> : null}
       {open ? <button type="button" disabled={action.busy} className={btn} style={outline} onClick={() => show({ status: "done", day: start.day > today ? today : start.day })}>Mark done</button> : null}
       {open ? <button type="button" disabled={action.busy} className={btn} style={outline} onClick={() => action.run({ action: "activity", id, version, activity: { ...start, status: "skipped" } }, "Skipped.")}>Skip</button> : null}
       <button type="button" disabled={action.busy} className={btn} style={outline} onClick={() => show({})}>Edit</button>

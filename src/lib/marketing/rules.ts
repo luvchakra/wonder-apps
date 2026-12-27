@@ -21,7 +21,9 @@ export function heldBy(a: Item, c: Controls, acc: Account | null, all: Item[]): 
   if (c.paused) why.push("All marketing is paused");
   if (acc && acc.mode !== "on") why.push(`${PLACES[a.platform]} is ${acc.mode} for this app`);
   if (a.status === "idea") why.push("Still an idea");
+  else if (a.making) why.push("The video isn't finished yet");
   else if (c.approval && a.status !== "approved") why.push("Waiting for your approval");
+  if (!a.day && a.status !== "idea") why.push("It has no date yet");
   if (!a.day || (acc?.bank && BANKED.has(a.kind)) || UNLIMITED.has(a.kind)) return why;
   if (!c.days.includes(weekday(a.day))) why.push(`${DAY[weekday(a.day)]} isn't a posting day`);
   if (a.time && (a.time < c.from || a.time > c.to)) why.push(`Outside ${c.from} to ${c.to}`);
