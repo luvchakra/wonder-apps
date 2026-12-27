@@ -33,7 +33,8 @@ after(() => db?.stop());
 
 test("one email per new account and tool use, none on the first look, and a failed send is tried again", async () => {
   const { runNotices } = await import("@/lib/notices/run");
-  const run = () => runNotices(["owner@example.invalid"]);
+  let tools = ["owner@example.invalid"];
+  const run = () => runNotices({ accounts: ["owner@example.invalid"], tools });
   const c = new pg.Client({ connectionString: db.dbUrl });
   await c.connect();
   try {
@@ -66,6 +67,15 @@ test("one email per new account and tool use, none on the first look, and a fail
     assert.equal(sent.length, 2);
     assert.match(sent[1].subject, /^Someone used .+ on WonderApps, /);
     assert.notEqual(sent[0].messageId, sent[1].messageId);
+
+    // Switched off: nothing is sent, and switching it on again doesn't report what happened meanwhile.
+    tools = [];
+    await c.query(`update private.site_usage set n = n + 1 where kind = 'file'`);
+    assert.equal((await run()).tools, "off");
+    tools = ["owner@example.invalid"];
+    assert.equal((await run()).tools, "nothing");
+    assert.equal(sent.length, 2);
+    assert.deepEqual((await c.query(`select kind, n from private.email_sent order by kind`)).rows, [{ kind: "hub:accounts", n: 1 }, { kind: "hub:tools", n: 1 }]);
   } finally {
     await c.end();
   }

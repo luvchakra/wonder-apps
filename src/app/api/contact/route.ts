@@ -3,6 +3,7 @@ import { z } from "zod";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { getStartups } from "@/lib/content/load";
 import { contactEmail } from "@/lib/contact-email";
+import { countSent, routesFor } from "@/lib/emails/store";
 import { mailConfigured, sendMail } from "@/lib/mailer";
 import { clientIp, limited } from "@/lib/dashboard/request-guards";
 
@@ -19,13 +20,6 @@ const schema = z.object({
   /** Honeypot: real users never see or fill this. Any value is accepted here and dropped below. */
   website: z.string().optional(),
 });
-
-function recipients(): string[] {
-  return (process.env.CONTACT_RECIPIENTS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.includes("@"));
-}
 
 export async function POST(req: Request) {
   // Generous: a person sends one or two messages; this only stops a script hammering the mailbox.
@@ -51,10 +45,10 @@ export async function POST(req: Request) {
   // Bots that fill the honeypot get a cheerful, useless success.
   if (data.website) return NextResponse.json({ ok: true });
 
-  const to = recipients();
+  const { to } = (await routesFor("contact")).contact;
 
   if (!mailConfigured() || to.length === 0) {
-    console.error("[contact] SMTP_PASS or CONTACT_RECIPIENTS is not configured; message not sent.", {
+    console.error("[contact] SMTP_PASS or the contact address is not configured; message not sent.", {
       hasPassword: mailConfigured(),
       recipients: to.length,
     });
@@ -78,5 +72,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "We couldn't send your message just now. Please try again in a minute." }, { status: 502 });
   }
 
+  await countSent("contact");
   return NextResponse.json({ ok: true });
 }

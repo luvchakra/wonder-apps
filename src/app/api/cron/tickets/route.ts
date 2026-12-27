@@ -4,6 +4,7 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { sendMail } from "@/lib/dashboard/mail";
 import { noStore } from "@/lib/dashboard/request-guards";
 import { zonedDate } from "@/lib/dashboard/window";
+import { countSent, routesFor } from "@/lib/emails/store";
 import { readPlans } from "@/lib/plans/store";
 import { ticketToken } from "@/lib/plans/ticket-answer";
 import { buildTicketEmail, ticketsUnreadEmail, type Edition } from "@/lib/plans/ticket-email";
@@ -17,7 +18,7 @@ const reply = (status: number, body: object) => NextResponse.json(body, { status
 
 /**
  * Vercel Schedules calls this at 08:00 and 18:00 India time (vercel.json, `schedules`) with
- * `Authorization: Bearer $CRON_SECRET`. It emails the top open tickets to TICKET_EMAIL_TO only.
+ * `Authorization: Bearer $CRON_SECRET`. It emails the top open tickets to the address set for them only.
  * Logs never hold ticket contents or the address.
  */
 export async function GET(req: Request) {
@@ -29,7 +30,8 @@ export async function GET(req: Request) {
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!same(given, secret)) return reply(401, { ok: false });
 
-  const to = dashboardConfig.ticketRecipients();
+  const { to, off } = (await routesFor("tickets")).tickets;
+  if (off) return reply(200, { ok: true, skipped: "switched off on /dashboard/emails" });
   if (!to.length) {
     console.error("[tickets] TICKET_EMAIL_TO is not set.");
     return reply(503, { ok: false, error: "No recipient configured." });
@@ -51,6 +53,7 @@ export async function GET(req: Request) {
     console.error("[tickets] send failed:", sent.reason);
     return reply(502, { ok: false, error: "Send failed." });
   }
+  await countSent("tickets");
   if (!readable) console.error(`[tickets] tickets not readable: ${state}`);
   return reply(readable ? 200 : 502, { ok: readable, edition });
 }

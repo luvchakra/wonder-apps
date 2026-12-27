@@ -12,7 +12,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -201,6 +201,15 @@ test.describe("with a session", () => {
     await page.getByRole("link", { name: "Connections" }).click();
     await expect(page).toHaveURL(/\/dashboard\/connections$/);
     await expect(page.getByRole("heading", { name: "Connections isn't available on this deployment" })).toBeVisible();
+  });
+
+  test("Emails opens and says why no address can be changed", async ({ page, request }) => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "Emails", exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard\/emails$/);
+    await expect(page.getByRole("heading", { name: "Emails aren't available on this deployment" })).toBeVisible();
+    const res = await request.post("/api/dashboard/emails", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("Promotions opens and says why nothing can be sent", async ({ page }) => {

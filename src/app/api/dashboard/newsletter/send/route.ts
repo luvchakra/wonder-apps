@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { dashboardConfig } from "@/lib/dashboard/config";
 import { deliver, PERIODS } from "@/lib/dashboard/newsletter-run";
 import { clientIp, limited, noStore, sameOrigin } from "@/lib/dashboard/request-guards";
 import { getSession } from "@/lib/dashboard/session";
+import { countSent, routesFor } from "@/lib/emails/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,13 +22,15 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400, headers: noStore });
   const { period, mode } = parsed.data;
 
-  const to = mode === "test" ? [session.email] : dashboardConfig.recipients();
-  if (!to.length) return NextResponse.json({ ok: false, error: "No recipients are configured (NEWSLETTER_RECIPIENTS)." }, { status: 400, headers: noStore });
+  const kind = period === "monthly" ? "monthly" : "weekly";
+  const to = mode === "test" ? [session.email] : (await routesFor(kind))[kind].to;
+  if (!to.length) return NextResponse.json({ ok: false, error: "No address is set for this briefing. Add one under Emails." }, { status: 400, headers: noStore });
 
   const { result, subject } = await deliver(period as never, to, { test: mode === "test" });
   if (!result.ok) {
     console.error("[newsletter] manual send failed:", result.reason);
     return NextResponse.json({ ok: false, error: result.reason.includes("SMTP_PASS") ? "Email isn't configured (SMTP_PASS)." : "The mail server refused the send." }, { status: 502, headers: noStore });
   }
+  if (mode === "all") await countSent(kind);
   return NextResponse.json({ ok: true, sent: to.length, subject }, { headers: noStore });
 }

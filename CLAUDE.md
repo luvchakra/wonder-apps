@@ -49,7 +49,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans and encrypted Connections (below).
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans, encrypted Connections and own email addresses (below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The last live reading of a day wins (every four hours); a backfill never changes an existing day.
@@ -72,9 +72,10 @@ Full guide: `docs/dashboard/README.md`.
 - Stored rows are finished aggregates, never anything about a person. No stored row → empty state, never zeros. A product that can't be reached keeps its last numbers under a notice that says so (`failed`, migration `0011`).
 - Metrics (`src/lib/dashboard/apps/<slug>.ts`, contract in `types.ts`): one `SELECT` using only `$1..$4`; no user input in SQL; no emails, names or free text. `registry.ts` rejects non-SELECT SQL at build. A new metric also needs its columns in that product's role script.
 - History: one row per day from the first collection; nothing is back-filled. Trends carry the last snapshot forward; days before a product's first snapshot are gaps, never zeros.
-- Alerts (`src/lib/dashboard/alerts.ts`): a failed store, or a connected product unreachable or partly read, emails everyone in `DASHBOARD_ALLOWED_EMAILS`. An unconnected product is a setup state, not an alert. The morning progress reading emails the same people when a tracker can't be read.
+- Alerts (`src/lib/dashboard/alerts.ts`): a failed store, or a connected product unreachable or partly read, emails the address set for it (`/dashboard/emails`). An unconnected product is a setup state, not an alert. The morning progress reading emails the same people when a tracker can't be read.
 - Access: one-time emailed link to allowed emails, bound to the requesting browser, or Google (`google.ts`; button hidden until its two variables are set) against the same allow-list; 12-hour sessions signed with `DASHBOARD_SESSION_SECRET`. `src/proxy.ts` is the first gate; every page and route also calls `requireSession()` or `getSession()`. Never link `/dashboard` from the public site.
-- Notices (`src/lib/notices/`): every 20 minutes, an email to `NOTICE_EMAIL_TO` for new accounts and free-tool use. How many and from where, never who. Guide: Notices.
+- Emails (`/dashboard/emails`, `src/lib/emails/`): where each email to the founder goes, for every app. A new one is added to `kinds.ts`, sent to `routesFor()` and counted; never read a recipient setting directly. An address there never decides who signs in. Guide: Emails.
+- Notices (`src/lib/notices/`): every 20 minutes, an email for new accounts and free-tool use. How many and from where, never who. Guide: Notices.
 - Newsletters (`newsletter.ts`) use the same data. `DASHBOARD_DEMO=1` shows synthetic numbers locally and is ignored in production.
 - `/dashboard/development` shows the progress files copied into `private.progress_documents` by the progress cron and Refresh (`DEV_SOURCES`, `src/lib/dashboard/development.ts`). Its numbers come only from the latest recorded snapshot; none → no numbers.
 - The dashboard's database functions require `PROGRESS_WRITE_KEY`; its table is private because the publishable key is public.

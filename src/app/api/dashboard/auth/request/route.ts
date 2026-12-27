@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isDestination } from "@/lib/dashboard/auth-responses";
 import { signInEmail } from "@/lib/dashboard/sign-in-email";
 import { cookieNames, dashboardConfig, LOGIN_LINK_TTL_S } from "@/lib/dashboard/config";
+import { countSent } from "@/lib/emails/store";
 import { sendMail } from "@/lib/dashboard/mail";
 import { mailConfigured } from "@/lib/mailer";
 import { clientIp, limited, noStore, sameOrigin } from "@/lib/dashboard/request-guards";
@@ -59,7 +60,8 @@ export async function POST(req: Request) {
           to: [email],
           ...signInEmail(link),
         });
-        if (!r.ok) console.error("[dashboard] could not send sign-in link:", r.reason);
+        if (r.ok) await countSent("sign-in");
+        else console.error("[dashboard] could not send sign-in link:", r.reason);
       });
     }
   }

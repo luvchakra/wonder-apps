@@ -10,6 +10,7 @@ const list = (v: string | undefined) =>
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 
+/** The recipients here are only the starting values: an address saved on /dashboard/emails wins (src/lib/emails/store.ts). */
 export const dashboardConfig = {
   /** The only people who can sign in. Removing an address revokes its sessions on their next request. */
   allowedEmails: () => list(process.env.DASHBOARD_ALLOWED_EMAILS),
@@ -38,6 +39,8 @@ export const dashboardConfig = {
   ticketRecipients: () => list(process.env.TICKET_EMAIL_TO),
   /** Who is told about new accounts and tool use. No fallback either. */
   noticeRecipients: () => list(process.env.NOTICE_EMAIL_TO),
+  /** Who gets messages from the contact form. */
+  contactRecipients: () => list(process.env.CONTACT_RECIPIENTS).filter((s) => s.includes("@")),
   /** Which automatic newsletters are on. Default: weekly. */
   cadence: (): Set<"weekly" | "monthly"> => {
     const raw = list(process.env.NEWSLETTER_CADENCE || "weekly");

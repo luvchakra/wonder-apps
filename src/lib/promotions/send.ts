@@ -1,4 +1,5 @@
 import "server-only";
+import { countSent } from "@/lib/emails/store";
 import { checkMailbox, sendMail, type Mailbox } from "@/lib/mailer";
 import { render, usesOrg } from "./render";
 import { claim, finish, readForSending, type StoredBrand, type StoredWording } from "./store";
@@ -69,5 +70,6 @@ export async function sendOne(a: { id: string; version: number; brandVersion: nu
   if (outcome !== "sent" || !s.mailbox.copyTo) return { outcome };
   // Its own email, so the reader can't see it. A copy that fails never changes what happened to the real one.
   const copy = await sendMail({ ...message(s.wording, s.brand, s.mailbox.address, s.mailbox.copyTo, a.org, `Copy of the email to ${a.to}`), via: via(s.mailbox.address, s.mailbox.password) });
+  if (copy.ok) await countSent("promo-copy");
   return { outcome, copy: copy.ok };
 }

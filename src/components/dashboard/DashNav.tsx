@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Briefcase, CalendarDays, Camera, ChartLine, ChevronDown, ClipboardList, Hammer, LayoutDashboard, Mail, Map, Megaphone, Plug, Presentation, SlidersHorizontal, SquarePlay, Ticket, UserPlus, Workflow } from "lucide-react";
+import { BarChart3, Briefcase, CalendarDays, Camera, ChartLine, ChevronDown, ClipboardList, Hammer, Inbox, LayoutDashboard, Mail, Map, Megaphone, Plug, Presentation, SlidersHorizontal, SquarePlay, Ticket, UserPlus, Workflow } from "lucide-react";
 
 export type NavApp = { slug: string; name: string; color: string };
 
@@ -107,6 +107,7 @@ export function DashNav({ apps }: { apps: NavApp[] }) {
     { href: "/dashboard/cicd", label: "CI/CD", icon: <Workflow className="size-4" />, active: path.startsWith("/dashboard/cicd") },
     { href: "/dashboard/pitch", label: "Pitch decks", icon: <Presentation className="size-4" />, active: path.startsWith("/dashboard/pitch") },
     { href: "/dashboard/connections", label: "Connections", icon: <Plug className="size-4" />, active: path === "/dashboard/connections" },
+    { href: "/dashboard/emails", label: "Emails", icon: <Inbox className="size-4" />, active: path === "/dashboard/emails" },
     { href: "/dashboard/development", label: "Development", icon: <Hammer className="size-4" />, active: path.startsWith("/dashboard/development") },
     { href: "/dashboard/newsletter", label: "Newsletter", icon: <Mail className="size-4" />, active: path === "/dashboard/newsletter" },
     { href: "/dashboard/careers", label: "Careers", icon: <Briefcase className="size-4" />, active: path === "/dashboard/careers" },

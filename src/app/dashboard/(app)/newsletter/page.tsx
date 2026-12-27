@@ -8,6 +8,7 @@ import { compose, PERIODS, parsePeriod } from "@/lib/dashboard/newsletter-run";
 import { requireSession } from "@/lib/dashboard/session";
 import { mailConfigured } from "@/lib/mailer";
 import { asOfLabel } from "@/components/dashboard/StoreNotice";
+import { routesFor } from "@/lib/emails/store";
 
 export const metadata: Metadata = { title: "Newsletter" };
 export const dynamic = "force-dynamic";
@@ -34,13 +35,14 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   const period = parsePeriod((await searchParams).period);
   const { n, asOf, w, empty } = await compose(period);
   const cadence = dashboardConfig.cadence();
-  const recipients = dashboardConfig.recipients();
+  const kind = period === "monthly" ? "monthly" : "weekly";
+  const recipients = (await routesFor(kind))[kind].to;
   const tz = dashboardConfig.timeZone();
   const checks = [
     { ok: !empty, label: empty ? "No stored numbers for this period yet" : `Stored numbers as of ${asOfLabel(asOf, w.tz)}`, env: "Collected every few hours; a send collects first if today's are missing" },
     { ok: mailConfigured(), label: "Email (SMTP)", env: "SMTP_PASS" },
     { ok: (process.env.CRON_SECRET ?? "").length >= 16, label: "Scheduler secret", env: "CRON_SECRET" },
-    { ok: recipients.length > 0, label: `${recipients.length} recipient${recipients.length === 1 ? "" : "s"}`, env: "NEWSLETTER_RECIPIENTS" },
+    { ok: recipients.length > 0, label: `${recipients.length} recipient${recipients.length === 1 ? "" : "s"}`, env: "Set under Emails" },
   ];
 
   return (
@@ -104,7 +106,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
               ))}
             </ul>
           </Card>
-          <Card title="Recipients" hint="NEWSLETTER_RECIPIENTS, comma-separated. Falls back to the people allowed to sign in.">
+          <Card title="Recipients" hint="Change them under Emails.">
             <ul className="grid grid-cols-1 gap-1.5 text-sm" style={{ color: "#c3c2b7" }}>
               {recipients.length ? recipients.map((r) => <li key={r}>{r === session.email ? r : mask(r)}</li>) : <li style={{ color: "#8c8b84" }}>None yet.</li>}
             </ul>

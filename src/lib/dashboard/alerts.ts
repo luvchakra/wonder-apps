@@ -1,4 +1,5 @@
 import "server-only";
+import { countSent, routesFor } from "@/lib/emails/store";
 import { sendMail } from "@/lib/mailer";
 import { dashboardConfig } from "./config";
 import { subjectStamp } from "./window";
@@ -6,7 +7,7 @@ import type { CollectResult } from "./store";
 
 /**
  * After the daily collection: if the numbers couldn't be stored, or a connected product
- * couldn't be read (fully or partly), email the people who can sign in, so a broken day is
+ * couldn't be read (fully or partly), email the address set for it (/dashboard/emails), so a broken day is
  * noticed that day rather than as a stale "as of" date. A product that was never connected
  * (no URL set) is a setup state, not an alert. Returns whether an email was sent.
  */
@@ -26,6 +27,7 @@ export async function alertOnProblems(r: CollectResult, names: Record<string, st
     advice: "The dashboard keeps showing the last stored numbers.",
     retry: "/dashboard",
     messageKey: "dash-alert",
+    kind: "collection",
   });
 }
 
@@ -42,13 +44,14 @@ export async function alertOnProgress(results: { slug: string; ok: boolean; erro
     advice: "The public pages keep showing the last figures that were read.",
     retry: "/dashboard/development",
     messageKey: "progress-alert",
+    kind: "progress",
   });
 }
 
-async function emailProblems(m: { problems: string[]; testTo?: string[]; subject: string; heading: string; advice: string; retry: string; messageKey: string }): Promise<boolean> {
+async function emailProblems(m: { problems: string[]; testTo?: string[]; subject: string; heading: string; advice: string; retry: string; messageKey: string; kind: "collection" | "progress" }): Promise<boolean> {
   const { problems } = m;
   if (!problems.length) return false;
-  const to = m.testTo ?? dashboardConfig.allowedEmails();
+  const to = m.testTo ?? (await routesFor(m.kind))[m.kind].to;
   if (!to.length) return false;
   const origin = dashboardConfig.origin();
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
@@ -65,5 +68,6 @@ async function emailProblems(m: { problems: string[]; testTo?: string[]; subject
     messageKey: `${m.messageKey}${m.testTo ? "-test" : ""}-${new Date().toISOString().slice(0, 10)}`,
   });
   if (!sent.ok) console.error("[dashboard] alert not sent:", sent.reason);
+  else if (!m.testTo) await countSent(m.kind);
   return sent.ok;
 }
