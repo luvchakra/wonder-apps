@@ -1,8 +1,8 @@
-import { Card, Empty } from "@/components/dashboard/parts";
-import { PlanTabs } from "@/components/dashboard/plans/client";
+import { Card, Empty, Fold } from "@/components/dashboard/parts";
+import { PageHead } from "@/components/dashboard/PageHead";
 import { AnswerForm, KeepFresh } from "@/components/dashboard/releases/client";
 import { Flow } from "@/components/dashboard/releases/Flow";
-import { Fold, ReleaseList, RollbackPanel, Tickets } from "@/components/dashboard/releases/parts";
+import { ReleaseList, RollbackPanel, Tickets } from "@/components/dashboard/releases/parts";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
@@ -94,8 +94,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   if (!c)
     return (
       <div className="grid grid-cols-1 gap-6">
-        <h1 className="text-3xl font-semibold tracking-tight">Change request</h1>
-        <PlanTabs section="Tickets" />
+        <PageHead title="Change request" />
         <Empty>{unread ? "The change requests couldn't be read. Reload in a minute." : "There is no change request with that number."}</Empty>
       </div>
     );
@@ -124,12 +123,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   return (
     <div className="grid grid-cols-1 gap-6">
       <KeepFresh on={isMoving(c) || c.stages.checks?.status === "running" || besideOpen(c)} />
-      <header className="dash-rise">
-        <p className="dash-eyebrow">{nameOf(c) ? `Change request · ${APPS[c.app]}` : APPS[c.app]}</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{nameOf(c) || "Coming next"}</h1>
-        <p className="mt-2 max-w-2xl text-[15px]" style={ink2}>{several ? `${mates.releases.length} releases that day` : c.title}</p>
-      </header>
-      <PlanTabs section="Tickets" />
+      <PageHead title={nameOf(c) || "Coming next"} note={`${APPS[c.app]}, ${several ? `${mates.releases.length} releases that day` : c.title}`} />
       {asks ? <Todo c={c} /> : null}
       {besideFailed(c) ? <LateTodo c={c} /> : null}
       {mates && (several || mates.carried.length) ? (

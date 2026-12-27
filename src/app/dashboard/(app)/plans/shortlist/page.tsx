@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default function ShortlistPage() {
   return (
-    <PlansPage title="Shortlist." intro="Firms that could be first customers. Mark who to keep. Research only: nobody is contacted from here.">
+    <PlansPage title="Shortlist" intro="Firms that could be first customers. Nobody is contacted from here.">
       {(plans) => {
         const firms = byOrder(plans.firms);
         const kept = firms.filter((f) => f.mark === "keep").length;

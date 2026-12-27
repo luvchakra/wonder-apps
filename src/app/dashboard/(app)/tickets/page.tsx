@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default function TicketsPage() {
   return (
-    <PlansPage section="Tickets" title="Tickets." intro="Every bug and feature request across the apps, each with its own number to refer to.">
+    <PlansPage title="Tickets">
       {(plans) => {
         const apps = byOrder(plans.businesses).map((b) => ({ id: b.id, name: b.id === "hub" ? "Shared" : b.name }));
         return (

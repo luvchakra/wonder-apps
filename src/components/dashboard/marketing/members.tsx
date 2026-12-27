@@ -58,7 +58,7 @@ export function Members({ m, app, today, days }: { m: Marketing; app: AppId; tod
           </table>
         </div>
       </Card>
-      {!chosen?.okAt ? <Card title={app_.name}><Empty>{MEMBER_APPS.some((a) => a.id === app) ? reason(chosen) : "WonderApps has no members of its own. How its site is used is under Dashboards."}</Empty></Card> : (
+      {!chosen?.okAt ? <Card title={app_.name}><Empty>{MEMBER_APPS.some((a) => a.id === app) ? reason(chosen) : "WonderApps has no members of its own. How its site is used is under Apps, Numbers."}</Empty></Card> : (
         <>
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <Card title="Where they came from" hint={`${start ? `Recorded since ${day(start)}. ` : "Nothing has been recorded yet. "}"Not known" joined before that. "Direct" typed the address, or came back later: only the visit in which someone joins is looked at.`}>

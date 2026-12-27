@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return (
-    <PlansPage section="Tickets" title={ticketNumber(id)} intro="Changes are saved as you make them and listed in the history.">
+    <PlansPage title={ticketNumber(id)}>
       {(plans) => {
         const t = plans.issues.find((x) => x.id.toLowerCase() === id.toLowerCase());
         const all = <Link href="/dashboard/tickets" className="shrink-0 text-sm underline underline-offset-2">All tickets</Link>;

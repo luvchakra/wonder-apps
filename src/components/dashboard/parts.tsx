@@ -187,3 +187,16 @@ export function StatusPill({ status }: { status: "ok" | "partial" | "not_configu
     </span>
   );
 }
+
+/** One line that opens. `value` says in a few words what is inside. */
+export function Fold({ title, value, open, children }: { title: string; value?: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="fold border-t" style={{ borderColor: "var(--d-line)" }}>
+      <summary className="text-sm">
+        <span className="shrink-0 font-medium" style={{ color: "#fff" }}>{title}</span>
+        <span className="min-w-0 flex-1 text-right text-xs" style={{ color: "var(--d-ink-3)" }}>{value}</span>
+      </summary>
+      <div className="pb-4 pt-1">{children}</div>
+    </details>
+  );
+}

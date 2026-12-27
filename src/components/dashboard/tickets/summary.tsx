@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card } from "@/components/dashboard/parts";
+import { Fold } from "@/components/dashboard/parts";
 import { STANDS, standsWith, summarize, summaryText } from "@/lib/plans/ticket-summary";
 import { ticketNumber, type Ticket } from "@/lib/plans/tickets";
 import { StatusOf } from "./client";
@@ -7,13 +7,13 @@ import { StatusOf } from "./client";
 const soft = { color: "var(--d-ink-3)" };
 const link = "underline underline-offset-2";
 const list = (filters: Record<string, string>) => `/dashboard/tickets?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v))}#list`;
-const SHOWN = 5;
+const SHOWN = 3;
 
-function Short({ title, hint, tickets, all }: { title: string; hint: string; tickets: Ticket[]; all: string }) {
+function Short({ title, hint, tickets, all }: { title?: string; hint?: string; tickets: Ticket[]; all: string }) {
   return (
     <section>
-      <h3 className="text-sm font-medium" style={{ color: "#fff" }}>{title}: {tickets.length}</h3>
-      <p className="mt-0.5 text-xs" style={soft}>{hint}</p>
+      {title ? <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}>{title}: {tickets.length}</h2> : null}
+      {hint ? <p className="mt-0.5 text-xs" style={soft}>{hint}</p> : null}
       <ul className="mt-2">
         {tickets.slice(0, SHOWN).map((t) => (
           <li key={t.id} className="border-t py-2.5 text-sm" style={{ borderColor: "var(--d-line)" }}>
@@ -33,13 +33,13 @@ export function TicketSummary({ tickets, apps }: { tickets: Ticket[]; apps: { id
   const s = summarize(tickets, apps);
   const stands = standsWith(s.total);
   return (
-    <Card title="Where things stand">
-      <p className="max-w-3xl text-[15px] leading-relaxed" style={{ color: "var(--d-ink-2)" }}>{summaryText(s)}</p>
-      <div className="mt-5 grid gap-x-8 gap-y-6 lg:grid-cols-2">
-        <Short title="Needs you" hint={`Yours, or shared with Claude. The most urgent come first.${s.youParked ? ` ${s.youParked} more ${s.youParked === 1 ? "is" : "are"} parked.` : ""}`} tickets={s.you} all={list({ owner: "you", status: "active" })} />
-        <Short title="Critical and open" hint="The most serious problems that aren't fixed yet." tickets={s.critical} all={list({ severity: "0" })} />
+    <section aria-label="Where things stand" className="dash-card px-5 pb-1 pt-5 sm:px-6">
+      <div className="mb-4">
+        <Short title="Needs you" hint={s.youParked ? `${s.youParked} more ${s.youParked === 1 ? "is" : "are"} parked.` : undefined} tickets={s.you} all={list({ owner: "you", status: "active" })} />
       </div>
-      <h3 className="mt-6 text-sm font-medium" style={{ color: "#fff" }}>Tickets by status</h3>
+      <Fold title="Critical and open" value={s.critical.length}><Short tickets={s.critical} all={list({ severity: "0" })} /></Fold>
+      <Fold title="Counts" value={`${s.open} open, ${s.total.done} done`}>
+      <p className="mb-3 max-w-3xl text-sm leading-relaxed" style={{ color: "var(--d-ink-2)" }}>{summaryText(s)}</p>
       <div className="overflow-x-auto" role="region" aria-label="Tickets by status" tabIndex={0}>
         <table className="w-full min-w-[680px] text-left text-sm tabular-nums" style={{ color: "var(--d-ink-2)" }}>
           <thead>
@@ -56,6 +56,7 @@ export function TicketSummary({ tickets, apps }: { tickets: Ticket[]; apps: { id
           </tbody>
         </table>
       </div>
-    </Card>
+      </Fold>
+    </section>
   );
 }

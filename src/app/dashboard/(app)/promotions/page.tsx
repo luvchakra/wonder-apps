@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Card } from "@/components/dashboard/parts";
+import { PageHead } from "@/components/dashboard/PageHead";
 import { Promotions } from "@/components/dashboard/promotions/client";
 import { requireSession } from "@/lib/dashboard/session";
 import { APPS } from "@/lib/promotions/schema";
@@ -22,13 +23,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
   const s = await readPromotions();
   return (
     <div className="grid grid-cols-1 gap-6">
-      <header>
-        <p className="dash-eyebrow">Email</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Promotions.</h1>
-        <p className="mt-2 max-w-2xl text-[15px]" style={{ color: "var(--d-ink-2)" }}>
-          Promotional emails for every app, from one mailbox. Pick the app and the email takes its sender name, logo and colour. Nothing goes out until you press Send.
-        </p>
-      </header>
+      <PageHead title="Promotions" note="One mailbox for every app. Nothing goes out until you press Send." />
       {s.unreadable ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>{s.unreadable} saved {s.unreadable === 1 ? "record" : "records"} couldn&apos;t be shown because the stored data has an unexpected shape.</p> : null}
       {s.state === "ok" ? (
         <Promotions mailbox={s.mailbox} brands={s.brands} emails={s.emails} history={s.history} me={session.email} startApp={APPS.find((a) => a.id === app)?.id} />

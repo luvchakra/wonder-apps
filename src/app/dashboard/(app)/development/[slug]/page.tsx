@@ -9,6 +9,8 @@ import { getProductHistory } from "@/lib/content/load";
 import { today } from "@/lib/progress/record";
 import { activeOf, addDays, asOf, dailySeries, moduleMoves } from "@/lib/progress/trends";
 import { DevBar, DevFacts, DevStats, DevTabs, updatedLabel } from "@/components/dashboard/DevParts";
+import { PageHead } from "@/components/dashboard/PageHead";
+import { RefreshButton } from "@/components/dashboard/RefreshButton";
 import { dashProducts } from "@/lib/dashboard/products";
 import { appColor } from "@/lib/dashboard/colors";
 import { blobUrl, DEV_SOURCES, loadDevSection } from "@/lib/dashboard/development";
@@ -52,16 +54,7 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <header className="dash-rise">
-        <p className="dash-eyebrow">Development</p>
-        <h1 className="mt-2 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-          <span className="size-3 rounded-full" style={{ background: color }} aria-hidden />
-          {startup.name}
-        </h1>
-        <p className="mt-2 text-sm" style={{ color: "var(--d-ink-3)" }}>
-          {updatedLabel(s)} · numbers read {asOfLabel(s.readAt, tz)}
-        </p>
-      </header>
+      <PageHead title={startup.name} note={`${updatedLabel(s)} · numbers read ${asOfLabel(s.readAt, tz)}`}><RefreshButton /></PageHead>
       <DevTabs apps={apps} current={slug} />
 
       <section className="dash-card grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -135,7 +128,7 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
             </a>
           </header>
           {markdown ? (
-            <DevMarkdown markdown={markdown} base={blobUrl(doc)} openSections={i === 0 ? 3 : 0} />
+            <DevMarkdown markdown={markdown} base={blobUrl(doc)} openSections={i === 0 ? 1 : 0} />
           ) : (
             <p className="text-sm" style={{ color: "#c3c2b7" }}>
               This file couldn&rsquo;t be read just now ({error}). It will be tried again on the next visit.

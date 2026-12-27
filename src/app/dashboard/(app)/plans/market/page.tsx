@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default function MarketPage() {
   return (
-    <PlansPage title="Go to market." intro="One buyer, one offer and one first step per app, plus the messages to approve and the prices to set.">
+    <PlansPage title="Go to market">
       {(plans) => {
         const items = toItems(plans).filter((i) => i.focus === "market");
         const shared = items.filter((i) => i.app === "hub");

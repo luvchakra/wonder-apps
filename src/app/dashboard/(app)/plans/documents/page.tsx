@@ -12,7 +12,7 @@ const KEY: Record<string, string> = { set: "set in hosting", notset: "not in hos
 
 export default function DocumentsPage() {
   return (
-    <PlansPage title="Documents." intro="The full plans and notes behind the other pages. Open one to read or edit it.">
+    <PlansPage title="Documents">
       {(plans) => {
         const apps = byOrder(plans.businesses);
         const log = [...plans.log].sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));

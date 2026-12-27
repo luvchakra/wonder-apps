@@ -96,7 +96,7 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
   const heroSeries = app.metrics.find((m): m is SeriesDef => m.kind === "series" && m.section === "audience");
 
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <div className="grid grid-cols-1 gap-6">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         {headline.map((m) => {
           if (m.kind !== "stat") return null;
@@ -116,6 +116,7 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
         })()
       ) : null}
 
+      <div className="dash-card px-5 empty:hidden sm:px-6">
       {ORDER.map((sec) => {
         const defs = app.metrics.filter((m) => m.section === sec && !(m.kind === "stat" && m.headline) && m.id !== heroSeries?.id);
         if (!defs.length) return null;
@@ -123,11 +124,14 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
         const stats = defs.filter((m) => m.kind === "stat");
         const rest = defs.filter((m) => m.kind !== "stat");
         return (
-          <section key={sec} aria-labelledby={`sec-${sec}`} className="grid grid-cols-1 gap-4">
-            <div className="mt-2">
-              <h2 id={`sec-${sec}`} className="text-xl font-semibold tracking-tight">{title}</h2>
-              <p className="mt-1 text-sm" style={{ color: "#8c8b84" }}>{blurb}</p>
-            </div>
+          <details key={sec} className="fold border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+            <summary>
+              <span className="min-w-0 flex-1">
+                <h2 className="text-[15px] font-semibold">{title}</h2>
+                <span className="block text-xs" style={{ color: "#8c8b84" }}>{blurb}</span>
+              </span>
+            </summary>
+            <div className="grid grid-cols-1 gap-4 pb-5 pt-1">
             {stats.length ? (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-4">
                 {stats.map((m) => {
@@ -167,9 +171,11 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
                 );
               })}
             </div>
-          </section>
+            </div>
+          </details>
         );
       })}
+      </div>
 
       {errors.length ? (
         <details className="dash-card p-5 text-sm" style={{ color: "#c3c2b7" }}>
@@ -189,16 +195,16 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
 }
 
 export function AppHeader({ app, name, snap, tagline }: { app: AppDashboard; name: string; snap: AppSnapshot; tagline: string }) {
-  const color = appColor(app.slug);
   return (
-    <header className="dash-rise">
+    <header>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="size-3 rounded-full" style={{ background: color }} aria-hidden />
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
         <StatusPill status={snap.failed ? "unreachable" : snap.status} />
       </div>
-      {tagline && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: "#c3c2b7" }}>{tagline}</p>}
-      <div className="mt-3 grid grid-cols-1 max-w-2xl gap-1.5 text-xs leading-relaxed" style={{ color: "#8c8b84" }}>
+      <details className="mt-1 max-w-2xl text-xs leading-relaxed" style={{ color: "#8c8b84" }}>
+        <summary className="min-h-8 cursor-pointer py-1.5">About these numbers</summary>
+        <div className="grid grid-cols-1 gap-1.5">
+        {tagline ? <p>{tagline}</p> : null}
         <p>
           <strong style={{ color: "#c3c2b7" }}>Watch first:</strong> {app.focus}
         </p>
@@ -206,9 +212,10 @@ export function AppHeader({ app, name, snap, tagline }: { app: AppDashboard; nam
           <strong style={{ color: "#c3c2b7" }}>{app.source === "site" ? <>How it is counted:</> : <>How &ldquo;active&rdquo; is counted:</>}</strong> {app.activeDefinition}{app.source === "site" && snap.note ? ` ${snap.note}` : ""}
         </p>
       </div>
-      <Link href={app.source === "site" ? "/" : `/startups/${app.slug}`} className="mt-3 inline-flex items-center gap-1 text-xs underline-offset-4 hover:underline" style={{ color: "#8c8b84" }}>
+      <Link href={app.source === "site" ? "/" : `/startups/${app.slug}`} className="mt-2 inline-flex items-center gap-1 text-xs underline-offset-4 hover:underline" style={{ color: "#8c8b84" }}>
         Public page <ArrowUpRight className="size-3" />
       </Link>
+      </details>
     </header>
   );
 }

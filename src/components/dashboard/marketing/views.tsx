@@ -131,6 +131,9 @@ const waitingOnes = (l: StoredActivity[]) => l.filter((a) => !inTableOnly(a)).fi
 /** Approved for a channel that is building a bank: it goes out when it is ready, so its date can't be missed. */
 const readyForBank = (a: StoredActivity, m: Marketing) => a.status === "approved" && !a.ask && Boolean(bankSince(a, m.accounts));
 
+/** What waits for the founder in marketing, soonest first. */
+export const marketingNeeds = (m: Marketing, today: string) => needsYou(m.activities.filter((a) => !readyForBank(a, m)), today, m.controls.approval);
+
 /** One line of an app's card. With children it unfolds. */
 function Row({ label, children, more }: { label: string; children: ReactNode; more?: ReactNode }) {
   const line = "grid grid-cols-[7.5rem_minmax(0,1fr)_1rem] items-start gap-x-3 py-2.5 text-sm";
@@ -448,7 +451,7 @@ export function Analysis({ m, app, today, days }: Props & { days: number }) {
         <Tile label="Plan kept" value={k.due ? `${Math.floor((k.done / k.due) * 100)}%` : "—"} sub={k.due ? `${k.done} of ${k.due} due were done` : "nothing due yet"} />
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="Followers">{chart(followers, "Followers per day", "Needs a key on the YouTube or Instagram page.")}</Card>
+        <Card title="Followers">{chart(followers, "Followers per day", "Needs a key, added under Channels.")}</Card>
         <Card title="Views" hint="Running total. History starts with the first reading; earlier days stay empty.">{chart(views, "Total views per day", "No channel has been read yet.")}</Card>
         <Card title="Activities per week" hint="By the Monday each week starts. The last two weeks are still to come.">
           <TimeChart days={w.map((x) => x.week)} kind="bars" stacked format="int" label="Activities per week" series={[{ name: "Done", color: "#199e70", values: w.map((x) => x.done) }, { name: "Planned", color: "#6b6a64", values: w.map((x) => x.planned) }]} />
