@@ -347,26 +347,32 @@
           ]
         },
         {
-          "heading": "4. Legal basis and retention",
+          "heading": "4. If you support us",
+          "paragraphs": [
+            "Payments are made on our payment provider's own page, under its privacy policy. We never see your full card details or UPI PIN. We can see the payment's amount and date, and the contact details you enter there. We use them only for receipts, refunds, our accounts and legal duties."
+          ]
+        },
+        {
+          "heading": "5. Legal basis and retention",
           "paragraphs": [
             "We process contact-form data on the basis of your consent and our legitimate interest in responding to enquiries. Messages are kept in the inbox for as long as the conversation is live and deleted when it is no longer needed, or sooner on request."
           ]
         },
         {
-          "heading": "5. Your rights",
+          "heading": "6. Your rights",
           "paragraphs": [
             "You may ask us at any time to show you, correct or delete the information you sent us. Where the law of your jurisdiction grants further rights (including under the GDPR or India's Digital Personal Data Protection Act, 2023), we honour them.",
             "Questions about this document can be sent through the contact form at {{url}}{{contactPath}}, or by emailing {{contactEmail}}."
           ]
         },
         {
-          "heading": "6. Hosting and transfers",
+          "heading": "7. Hosting and transfers",
           "paragraphs": [
             "The site is served from a global hosting network, and email is delivered by a transactional email provider. Both may process data outside your country. We rely on their standard contractual protections for such transfers."
           ]
         },
         {
-          "heading": "7. Changes",
+          "heading": "8. Changes",
           "paragraphs": [
             "We will post any change to this policy on this page and update the date below. Last updated {{lastUpdated}}."
           ]
@@ -414,13 +420,19 @@
           ]
         },
         {
-          "heading": "6. Limitation of liability",
+          "heading": "6. Supporting the free tools",
+          "paragraphs": [
+            "The free tools cost nothing to use. If you choose to support them, your payment is voluntary, buys no product, service or extra feature, and is not a charitable donation. If you paid by mistake or paid the wrong amount, write to {{contactEmail}} within 7 days and we will refund it to the original payment method."
+          ]
+        },
+        {
+          "heading": "7. Limitation of liability",
           "paragraphs": [
             "To the fullest extent permitted by law, we are not liable for any loss arising from your use of, or reliance on, this site."
           ]
         },
         {
-          "heading": "7. Governing law",
+          "heading": "8. Governing law",
           "paragraphs": [
             "These terms are governed by the laws of {{jurisdiction}}, without regard to conflict-of-law rules. Last updated {{lastUpdated}}.",
             "Questions about this document can be sent through the contact form at {{url}}{{contactPath}}, or by emailing {{contactEmail}}."
