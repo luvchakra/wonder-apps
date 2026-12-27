@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handOver, liveVersion, promote, switchTo, type Hosting } from "../../src/lib/releases/hosting";
+import { connect, handOver, liveVersion, promote, switchTo, type Hosting } from "../../src/lib/releases/hosting";
 
 const h: Hosting = { app: "home", key: "SECRET", project: "prj_1", team: "team_1" };
 /** A hosting service with two versions, where only `ready` can be switched to directly. */
@@ -104,4 +104,23 @@ test("each app is asked for its version at its own address", async () => {
   assert.equal(await liveVersion("id"), "7815795997f2");
   await liveVersion("home");
   assert.deepEqual(asked, ["https://id.wonderapps.biz/.well-known/version.json", "https://home.wonderapps.biz/api/version"]);
+});
+
+test("a pasted key limited to one project is taken, though it may not list teams", async () => {
+  Object.assign(process.env, { PROGRESS_WRITE_KEY: "k", CONNECTIONS_KEY_SECRET: "s".repeat(40) });
+  let saved: Record<string, unknown> | undefined;
+  globalThis.fetch = (async (input: URL | string, init?: RequestInit) => {
+    const { pathname } = new URL(input);
+    if (pathname === "/v2/teams") return Response.json({}, { status: 403 });
+    if (pathname.startsWith("/v4/aliases/")) return Response.json({ projectId: "prj_home" });
+    saved = JSON.parse(String(init?.body));
+    return Response.json(null);
+  }) as typeof fetch;
+  assert.deepEqual(await connect("home", "vcp_".padEnd(40, "a"), "x"), { ok: true });
+  assert.equal(saved?.p_project, "prj_home");
+});
+
+test("a key that ran out says so", async () => {
+  globalThis.fetch = (async () => Response.json({}, { status: 403 })) as typeof fetch;
+  await assert.rejects(switchTo(h, "old"), /run out/);
 });
