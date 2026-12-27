@@ -57,6 +57,9 @@ test("SQL that a migration runs through a function of its own, or writes as text
   assert.equal(dataChange(`${f}select private.tidy(1);`).length, 1);
   assert.equal(dataChange(`${f}do $x$ begin perform private.tidy(1); end $x$;`).length, 1);
   assert.equal(dataChange(`create function b() returns void as $$ begin perform private.tidy(2); end $$ language plpgsql;\n${f}select b();`).length, 1, "one calls the other");
+  assert.equal(dataChange(`${f}do $x$ begin execute 'select private.tidy(3)'; end $x$;`).length, 1);
+  const rights = "do $x$ declare f text; begin foreach f in array array['private.tidy(int)'] loop execute format('revoke all on function %s from public', f); execute 'grant execute on function private.tidy(int) to someone'; end loop; end $x$;";
+  assert.deepEqual(dataChange(f + rights), [], "a quoted name isn't a call");
   assert.equal(dataChange("do $$ begin execute 'drop table a'; end $$;").length, 1);
   assert.equal(dataChange("do $$ declare r record; begin for r in select 1 loop execute format('alter table %I drop a', r.x); end loop; end $$;").length, 1);
   assert.deepEqual(dataChange("do $$ begin raise notice 'drop table a'; execute 'create index i on t (a)'; end $$;"), ["removes stored data or its structure"], "in doubt it asks");
