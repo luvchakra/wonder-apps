@@ -165,6 +165,7 @@ function AccountFields({ stored, action: a }: { stored: StoredAccount; action: A
   const [mode, setMode] = useState(stored.mode);
   const [n, setN] = useState({ perDay: String(stored.perDay), perWeek: String(stored.perWeek), goal: String(stored.goal || "") });
   const [note, setNote] = useState(stored.note);
+  const [bank, setBank] = useState(stored.bank ?? "");
   const number = (name: string, k: keyof typeof n, min: number, max: number, hint?: string) => (
     <Field name={name} hint={hint}>{(id) => <input id={id} type="number" min={min} max={max} value={n[k]} onChange={(e) => setN({ ...n, [k]: e.target.value })} className={field} style={fieldStyle} />}</Field>
   );
@@ -173,13 +174,17 @@ function AccountFields({ stored, action: a }: { stored: StoredAccount; action: A
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void a.run({ action: "account", app, platform, version, account: { link, mode, perDay: Number(n.perDay), perWeek: Number(n.perWeek), goal: Number(n.goal || 0), note } }, "Saved.");
+        void a.run({ action: "account", app, platform, version, account: { link, mode, perDay: Number(n.perDay), perWeek: Number(n.perWeek), goal: Number(n.goal || 0), note, bank } }, "Saved.");
       }}
     >
       <Field name={platform === "youtube" ? "Channel link" : "Profile link"} hint={platform === "youtube" ? "The link, or the name starting with @." : "The link, or the name."}>
         {(id) => <input id={id} value={link} spellCheck={false} onChange={(e) => setLink(e.target.value)} className={field} style={fieldStyle} />}
       </Field>
       <Pick name="Marketing here is" value={mode} options={MODES} onChange={setMode} hint="Paused and Off both hold every post. Numbers are still read. The channel shows on wonderapps.biz unless it is Off." />
+      <Check checked={Boolean(bank)} onChange={(on) => setBank(on ? stored.bank || new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "")}>
+        Build a bank of videos first
+        <span className="mt-0.5 block text-xs" style={soft}>Approved videos go out as soon as they are ready: dates, hours and limits don&apos;t hold them, a pause does. Untick it to go back to the schedule, then move the dates.</span>
+      </Check>
       <div className="grid gap-4 sm:grid-cols-3">
         {number("Most per day", "perDay", 1, 20)}
         {number("Most per week", "perWeek", 1, 100)}

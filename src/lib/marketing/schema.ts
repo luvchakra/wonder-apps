@@ -55,6 +55,8 @@ export const account = z.object({
   /** Followers to reach; 0 is no goal. */
   goal: z.number().int().min(0).max(100_000_000),
   note: text(1000),
+  /** The day a bank of videos was begun, or "". While it is set, videos go out as soon as they are ready: dates, hours and limits don't hold them. */
+  bank: ymd.or(z.literal("")).optional(),
 });
 export type Account = z.infer<typeof account>;
 /** WonderID starts paused: its marketing waits for the founder's word. */
@@ -64,6 +66,8 @@ export const KINDS = { video: "Marketing video", short: "Short or reel", post: "
 export type Kind = keyof typeof KINDS;
 /** These don't go out to an audience as marketing, so hours and limits don't apply. */
 export const UNLIMITED = new Set<Kind>(["lesson", "channel", "page"]);
+/** What a bank of videos is made of. */
+export const BANKED = new Set<Kind>(["video", "short"]);
 export const STATUSES = { idea: "Idea", planned: "Planned", approved: "Approved", running: "Under way", done: "Done", skipped: "Skipped" } as const;
 export type Status = keyof typeof STATUSES;
 

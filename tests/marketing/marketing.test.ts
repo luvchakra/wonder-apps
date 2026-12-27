@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { best, byWeekday, growth, kept, needsYou, overdue, postOf, trend, weekly } from "@/lib/marketing/analysis";
 import { addDays } from "@/lib/dashboard/window";
-import { monthDays, partsOf, progressOf, slots, topics } from "@/lib/marketing/calendar";
+import { banks, monthDays, partsOf, progressOf, slots, topics } from "@/lib/marketing/calendar";
 import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
@@ -204,6 +204,22 @@ test("the calendar shows dated work with its state and puts one topic on several
   const all = slots(l, "2026-12-27", true);
   assert.deepEqual(all.map((s) => [s.id, s.state]), [["o", "late"], ["w", "waiting"], ["r", "planned"], ["v", "planned"]]);
   assert.deepEqual(topics(all.filter((s) => s.day === "2026-12-28")).map((t) => [t.title, t.slots.length]), [["T", 1], ["Photos", 2]]);
+});
+
+test("a channel that builds a bank has no fixed times, limits or hours, but a pause and the approval still hold it", () => {
+  const on = { ...acc, app: "wonderworks" as const, platform: "youtube" as const, perDay: 1, perWeek: 1, bank: "2026-12-27" };
+  const s = act({ id: "s", kind: "short", status: "running", day: "2026-12-27", series: { times: ["10:00"], parts: [{ title: "A", link: "https://example.com/a", day: "2026-12-27", time: "22:20" }, { title: "B", link: "" }] } });
+  const v = act({ id: "v", kind: "video", time: "23:00" });
+  const l = [s, v, act({ id: "out", kind: "short", status: "done", day: "2026-12-27" }), act({ id: "old", kind: "short", status: "done", day: "2026-12-20" }), act({ id: "ig", platform: "instagram" }), act({ id: "c", kind: "comment", status: "done" })];
+  assert.deepEqual(heldBy(v, defaultControls, on, l), []);
+  assert.equal(heldBy(v, defaultControls, { ...on, bank: "" }, l).length, 3);
+  assert.match(heldBy(v, { ...defaultControls, paused: true }, { ...on, mode: "paused" }, l).join(), /All marketing is paused.*YouTube is paused/);
+  assert.match(heldBy({ ...v, status: "planned" }, defaultControls, on, l).join(), /approval/);
+  assert.deepEqual(heldBy(act({ id: "c2", kind: "comment", time: "23:00" }), defaultControls, on, l), ["Outside 09:00 to 21:00"]);
+  assert.deepEqual(banks(l, [on]), [{ app: "wonderworks", since: "2026-12-27", done: 2, total: 4 }]);
+  assert.deepEqual(banks(l, [{ ...on, bank: "" }]), []);
+  assert.deepEqual(slots(l, "2026-12-27", true, [on]).map((x) => x.key), ["old", "out", "s-0", "c", "ig"]);
+  assert.ok(slots(l, "2026-12-28", true, [on]).some((x) => x.key === "v"));
 });
 
 test("a month shows whole weeks from Monday and every one of its days", () => {

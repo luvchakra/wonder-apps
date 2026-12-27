@@ -5,7 +5,7 @@ import { TimeChart } from "@/components/dashboard/charts";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
 import { best, byKind, byWeekday, growth, kept, needsYou, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
-import { progressOf } from "@/lib/marketing/calendar";
+import { bankSince, progressOf } from "@/lib/marketing/calendar";
 import { fromActivity } from "@/lib/marketing/members";
 import { heldBy } from "@/lib/marketing/rules";
 import { APPS, KINDS, MODES, PLACES, PLATFORMS, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
@@ -87,7 +87,7 @@ export function ActivityList({ list, m, today, empty, short }: { list: StoredAct
                   {a.title}
                 </span>
                 <span className="mt-1 block pl-6 text-xs" style={soft}>
-                  {[STATUSES[a.status], a.day ? `${a.status === "running" ? "since " : ""}${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", ...(short ? [] : [appOf(a.app).name]), PLACES[a.platform], ...((KINDS[a.kind] as string) === PLACES[a.platform] ? [] : [KINDS[a.kind]])].join(" · ")}
+                  {[STATUSES[a.status], readyForBank(a, m) && a.day !== today ? "as soon as it is ready" : a.day ? `${a.status === "running" ? "since " : ""}${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", ...(short ? [] : [appOf(a.app).name]), PLACES[a.platform], ...((KINDS[a.kind] as string) === PLACES[a.platform] ? [] : [KINDS[a.kind]])].join(" · ")}
                 </span>
                 {a.ask && a.status !== "done" && a.status !== "skipped" ? <span className="mt-1 block pl-6 text-sm" style={{ color: "#ffd479" }}>{a.ask}</span> : null}
                 {a.status === "running" && progressOf(a) ? <span className="mt-1 block pl-6 text-sm" style={ink2}>{count(progressOf(a)!.done)} of {count(progressOf(a)!.total)}</span> : null}
@@ -123,6 +123,9 @@ export function ActivityList({ list, m, today, empty, short }: { list: StoredAct
 const soonest = (a: StoredActivity, b: StoredActivity) => `${a.day || "9999"}${a.time || "99"}`.localeCompare(`${b.day || "9999"}${b.time || "99"}`) || a.title.localeCompare(b.title, "en", { numeric: true });
 const latest = (a: StoredActivity, b: StoredActivity) => soonest(b, a);
 const waitingOnes = (l: StoredActivity[]) => l.filter((a) => a.status === "planned" || a.status === "approved").sort(soonest);
+
+/** Approved for a channel that is building a bank: it goes out when it is ready, so its date can't be missed. */
+const readyForBank = (a: StoredActivity, m: Marketing) => a.status === "approved" && !a.ask && Boolean(bankSince(a, m.accounts));
 
 /** One line of an app's card. With children it unfolds. */
 function Row({ label, children, more }: { label: string; children: ReactNode; more?: ReactNode }) {
@@ -182,7 +185,7 @@ export function Overview({ m, today, calendar }: Omit<Props, "app"> & { calendar
   const failed = m.readings.filter((r) => r.problem && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
   const active = APPS.filter((x) => m.activities.some((a) => a.app === x.id) || m.accounts.some((a) => a.app === x.id && a.url));
   const others = APPS.filter((x) => !active.includes(x));
-  const needs = active.map((a) => ({ a, list: needsYou(m.activities.filter((x) => x.app === a.id), today, m.controls.approval) })).filter((x) => x.list.length);
+  const needs = active.map((a) => ({ a, list: needsYou(m.activities.filter((x) => x.app === a.id && !readyForBank(x, m)), today, m.controls.approval) })).filter((x) => x.list.length);
   return (
     <>
       {failed.length ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>Couldn&apos;t read {failed.map((r) => `${appOf(r.app).name} on ${PLATFORMS[r.platform]}`).join(", ")}. The reason is on its page.</p> : null}
@@ -331,7 +334,7 @@ function ChannelStrip({ m, a, waiting }: { m: Marketing; a: StoredAccount; waiti
         <Mode a={a} />
         <span>{followersWord(a.platform)} {count(t?.followers)}</span>
         <span>Views {count(t?.views)}</span>
-        <span>At most {a.perDay} a day, {a.perWeek} a week</span>
+        <span>{a.bank ? "Building a bank of videos: no limits" : `At most ${a.perDay} a day, ${a.perWeek} a week`}</span>
         {a.url ? <Out href={a.url}>Open it</Out> : null}
         <Link href={`/dashboard/marketing/${a.platform}?app=${a.app}`} className="underline underline-offset-2">Numbers and settings</Link>
       </p>
@@ -344,7 +347,7 @@ function ChannelStrip({ m, a, waiting }: { m: Marketing; a: StoredAccount; waiti
 /** One page to run an app's marketing from: what needs the founder, what goes out next, then everything folded by place. */
 export function Activities({ m, app, today }: Omit<Props, "app"> & { app: AppId | null }) {
   const l = m.activities.filter((a) => !app || a.app === app);
-  const needs = needsYou(l, today, m.controls.approval);
+  const needs = needsYou(l.filter((x) => !readyForBank(x, m)), today, m.controls.approval);
   const next = waitingOnes(l).filter((a) => !needs.includes(a));
   const places = (Object.keys(PLACES) as Place[]).map((p) => ({ p, list: inOrder(l.filter((a) => a.platform === p)), account: app ? m.accounts.find((a) => a.app === app && a.platform === p) : undefined })).filter((x) => x.list.length || x.account?.url);
   return (

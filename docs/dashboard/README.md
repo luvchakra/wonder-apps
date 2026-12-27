@@ -312,6 +312,9 @@ Instagram, after checking the controls, and records it here.
 - Activities also cover email and websites (`PLACES`), which have no channel page, numbers or limits; the pause, approval,
   hours and days still hold an email. "Under way" is for work that goes on for a while; its date is the day it began,
   and `progress` (parts done of all) shows how far it is: use one activity with progress for a long series, not one per part.
+- Building a bank (`bank` on a channel, a tick in its settings): approved videos go out as soon as they are ready. Dates, hours and limits don't
+  hold them; the pause, the channel's switch and the approval do. Limits hold nothing on that channel. The calendar then shows one line
+  with progress, and only today's videos have times (estimates: set `day` and `time` each day).
 - Calendar (`calendar.ts`): every dated post of every app, as seven days from today or a month, in India time. One topic posted on several
   channels the same day is one line. A long job with a rhythm carries `series`: the times of a day and its parts in order, which
   fall on their days by themselves from the day it began (a part can carry its own `day` and `time`). A part counts as done
