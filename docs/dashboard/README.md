@@ -9,7 +9,7 @@ finished aggregates, never anything about a person. The public engineering track
 build-progress section.
 
 ```
-/dashboard                 portfolio pulse: totals, signups by product, "needs you", product cards
+/dashboard                 Home: what needs the founder first, then totals and product cards; trends folded
 /dashboard/wonderapps      this site itself: visits, sources, pages, free tools, clicks to the apps
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
 /dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
@@ -19,6 +19,18 @@ build-progress section.
 /dashboard/emails          every kind of email the apps send the founder, and the address each goes to
 /dashboard/newsletter      preview any period, send a test, send to the list, see the schedule
 ```
+
+## The menu
+
+Six entries (`src/lib/dashboard/menu.ts`, drawn by `DashNav.tsx`): Home, Tickets, Apps, Marketing, Plans and Settings.
+They fit one row on a phone; the open entry shows its pages below it (in the sidebar on a computer). Close companions
+(YouTube and Instagram, the plan and the shortlist) share one page name and are switched at the top of the page
+(`PageSwitch`), and so are the apps under Numbers. A new page joins one of the six, never a seventh; a test fails when a
+page can't be reached. Addresses stay when the menu changes: emails, the app projects and scheduled checks link to them.
+
+Pages open with `PageHead`: the name, at most one short line, and its controls. Home starts with "Needs you"
+(`NeedsYou.tsx`: tickets, marketing, numbers); something that couldn't be read says so, never "nothing". Long parts are
+folded (`Fold` in `parts.tsx`), and the ticket list shows 15 until "Show all".
 
 ## How the numbers get here
 
@@ -202,7 +214,7 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   stored in `private.ticket_files` (migration `0009`) and served only to a signed-in admin.
 - **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
 
-## CI/CD and change requests
+## Releases (CI/CD) and change requests
 
 `/dashboard/cicd` shows each app's changes on their way to its live site, what stopped them, what needs
 the founder, the planned next releases, the Roll back button and each app's test switches. `/dashboard/tickets/changes` lists the change requests
@@ -459,7 +471,7 @@ account or a free tool was used. `NOTICE_EMAIL_TO` is the starting value; unset,
 ## WonderApps itself
 
 `/dashboard/wonderapps` shows how this site is used. It is in `reported` (`registry.ts`), not in `apps`, so
-it has a page and an Overview card but never adds to the totals across products.
+it has a page and a card on Home but never adds to the totals across products.
 
 - `UsageCounter` in the root layout sends one small message per page view, tool step and click to an app
   (`src/lib/usage/client.ts`). `POST /api/usage` matches it against fixed lists (`src/lib/usage/events.ts`) and adds one

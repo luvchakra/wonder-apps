@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { CircleSlash, ShieldCheck, Split } from "lucide-react";
-import { Card } from "@/components/dashboard/parts";
+import { Card, Fold } from "@/components/dashboard/parts";
 import { ticketNumber } from "@/lib/plans/tickets";
 import { APPS, beforeSwitches, changeNumber, changePath, DEFAULTS, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, waits, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
 import type { ReleasesState, Setting } from "@/lib/releases/store";
@@ -109,19 +109,6 @@ export function TestMark({ settings }: { settings?: Settings }) {
   const mode = testMode(settings);
   const Icon = MODE[mode].Icon;
   return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs" style={{ color: "var(--d-ink-2)" }}><Icon className="size-3.5" aria-hidden />{MODE[mode].word}</span>;
-}
-
-/** One line that opens. `value` says in a few words what is inside. */
-export function Fold({ title, value, open, children }: { title: string; value?: ReactNode; open?: boolean; children: ReactNode }) {
-  return (
-    <details open={open} className="fold border-t" style={{ borderColor: "var(--d-line)" }}>
-      <summary className="text-sm">
-        <span className="shrink-0 font-medium" style={{ color: "#fff" }}>{title}</span>
-        <span className="min-w-0 flex-1 text-right text-xs" style={{ color: "var(--d-ink-3)" }}>{value}</span>
-      </summary>
-      <div className="pb-4 pt-1">{children}</div>
-    </details>
-  );
 }
 
 const SWITCHES = { tests: "Automatic tests", holds: "Tests can stop a release", live: "Live site check" } as const;

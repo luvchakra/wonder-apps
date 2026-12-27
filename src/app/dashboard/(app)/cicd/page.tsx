@@ -3,7 +3,9 @@ import { after } from "next/server";
 import { Hand } from "lucide-react";
 import { KeepFresh } from "@/components/dashboard/releases/client";
 import { ChangeLink, Flow } from "@/components/dashboard/releases/Flow";
-import { ComingNext, Fold, GroupList, RollbackKey, RollbackPanel, TestMark, TestSettingsPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
+import { ComingNext, GroupList, RollbackKey, RollbackPanel, TestMark, TestSettingsPanel, Tickets, WhenRead } from "@/components/dashboard/releases/parts";
+import { Fold } from "@/components/dashboard/parts";
+import { PageHead } from "@/components/dashboard/PageHead";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
@@ -64,10 +66,7 @@ export default async function CicdPage() {
   return (
     <div className="grid grid-cols-1 gap-6">
       <KeepFresh on={all.some((c) => isMoving(c) || besideOpen(c)) || all.some((c) => c.state === "proposed" && c.stages.checks?.status === "running")} />
-      <header className="dash-rise">
-        <p className="dash-eyebrow">Releases</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">CI/CD.</h1>
-      </header>
+      <PageHead title="Releases" />
       <WhenRead read={read}>
         <section aria-label="Apps" className="dash-card px-5 sm:px-6">
           {(Object.keys(APPS) as AppId[]).map((app) => {

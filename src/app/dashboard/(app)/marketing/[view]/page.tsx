@@ -11,7 +11,7 @@ const known = (v: string): v is Exclude<View, "overview"> => v !== "overview" &&
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { view } = await params;
-  return { title: known(view) ? `${VIEWS[view].title.replace(".", "")}, marketing` : "Marketing" };
+  return { title: known(view) ? `${VIEWS[view].title}, marketing` : "Marketing" };
 }
 
 export default async function Page({ params, searchParams }: Props) {

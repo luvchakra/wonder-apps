@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default function GoLivePage() {
   return (
-    <PlansPage title="Go live." intro="When each app is safe for real people, when it can charge, and what has to happen first.">
+    <PlansPage title="Go live">
       {(plans) => {
         const items = toItems(plans).filter((i) => i.focus === "live");
         const decisions = byOrder(plans.decisions.filter((d) => d.focus === "live"));

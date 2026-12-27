@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, Check, Download, X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import { SendButtons } from "@/components/dashboard/SendButtons";
+import { PageHead } from "@/components/dashboard/PageHead";
 import { Card } from "@/components/dashboard/parts";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { compose, PERIODS, parsePeriod } from "@/lib/dashboard/newsletter-run";
 import { requireSession } from "@/lib/dashboard/session";
 import { mailConfigured } from "@/lib/mailer";
-import { asOfLabel } from "@/components/dashboard/StoreNotice";
 import { routesFor } from "@/lib/emails/store";
 
 export const metadata: Metadata = { title: "Newsletter" };
@@ -28,34 +28,37 @@ function nextRun(kind: "weekly" | "monthly", tz: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t);
 }
 
-const mask = (e: string) => e.replace(/^(.).*(@.*)$/, "$1•••$2");
-
 export default async function NewsletterPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
-  const session = await requireSession();
+  await requireSession();
   const period = parsePeriod((await searchParams).period);
-  const { n, asOf, w, empty } = await compose(period);
+  const { n, empty } = await compose(period);
   const cadence = dashboardConfig.cadence();
   const kind = period === "monthly" ? "monthly" : "weekly";
   const recipients = (await routesFor(kind))[kind].to;
   const tz = dashboardConfig.timeZone();
-  const checks = [
-    { ok: !empty, label: empty ? "No stored numbers for this period yet" : `Stored numbers as of ${asOfLabel(asOf, w.tz)}`, env: "Collected every few hours; a send collects first if today's are missing" },
-    { ok: mailConfigured(), label: "Email (SMTP)", env: "SMTP_PASS" },
-    { ok: (process.env.CRON_SECRET ?? "").length >= 16, label: "Scheduler secret", env: "CRON_SECRET" },
-    { ok: recipients.length > 0, label: `${recipients.length} recipient${recipients.length === 1 ? "" : "s"}`, env: "Set under Emails" },
-  ];
+  const missing = [
+    { ok: !empty, label: "No stored numbers for this period yet", env: "They are collected every few hours, and before a send if today's are missing" },
+    { ok: mailConfigured(), label: "Email isn't set up", env: "SMTP_PASS is missing" },
+    { ok: (process.env.CRON_SECRET ?? "").length >= 16, label: "The schedule can't run", env: "CRON_SECRET is missing" },
+    { ok: recipients.length > 0, label: "Nobody receives it", env: "Add an address under Addresses" },
+  ].filter((c) => !c.ok);
 
   return (
-    <div className="grid grid-cols-1 gap-8">
-      <header className="dash-rise">
-        <p className="dash-eyebrow">Newsletter</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Briefings that write themselves.</h1>
-        <p className="mt-2 max-w-2xl text-[15px]" style={{ color: "var(--d-ink-2)" }}>
-          A weekly and a monthly email with the numbers that moved, drafted from live data and sent on schedule. Preview any period below, send yourself a test, or send to the list.
-        </p>
-      </header>
+    <div className="grid grid-cols-1 gap-6">
+      <PageHead title="Newsletter" note={(["weekly", "monthly"] as const).map((k) => `${k === "weekly" ? "Weekly" : "Monthly"}: ${cadence.has(k) ? `next ${nextRun(k, tz)}` : "off"}`).join(" · ")} />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_340px]">
+      {missing.length ? (
+        <Card title="Not ready to send">
+          <ul className="grid grid-cols-1 gap-2 text-sm">
+            {missing.map((c) => (
+              <li key={c.env} className="flex items-start gap-3" style={{ color: "var(--d-ink-2)" }}>
+                <X className="mt-0.5 size-4 shrink-0" style={{ color: "#e66767" }} aria-hidden /> {c.label}. {c.env}.
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+      <div>
         <div className="grid grid-cols-1 gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div role="tablist" aria-label="Period" className="inline-flex flex-wrap gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,0.06)" }}>
@@ -79,39 +82,6 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
           <SendButtons period={period} recipientCount={recipients.length} />
         </div>
 
-        <div className="grid grid-cols-1 content-start gap-4">
-          <Card title="Automatic sends" hint="Scheduled by Vercel Cron; switch either on or off with NEWSLETTER_CADENCE.">
-            <ul className="grid grid-cols-1 gap-3 text-sm">
-              {(["weekly", "monthly"] as const).map((k) => (
-                <li key={k} className="flex items-start gap-3">
-                  <CalendarClock className="mt-0.5 size-4 shrink-0" style={{ color: cadence.has(k) ? "#199e70" : "#8c8b84" }} />
-                  <span>
-                    <span style={{ color: "#fff" }}>{k === "weekly" ? "Weekly" : "Monthly"}</span> <span style={{ color: cadence.has(k) ? "#bfe8bf" : "#8c8b84" }}>{cadence.has(k) ? "on" : "off"}</span>
-                    <span className="block text-xs" style={{ color: "#8c8b84" }}>{cadence.has(k) ? `Next: ${nextRun(k, tz)}` : "Not scheduled"}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <Card title="Setup check">
-            <ul className="grid grid-cols-1 gap-2.5 text-sm">
-              {checks.map((c) => (
-                <li key={c.env} className="flex items-start gap-3">
-                  {c.ok ? <Check className="mt-0.5 size-4 shrink-0" style={{ color: "#0ca30c" }} /> : <X className="mt-0.5 size-4 shrink-0" style={{ color: "#e66767" }} />}
-                  <span style={{ color: "#c3c2b7" }}>
-                    {c.label}
-                    <code className="mt-0.5 block text-[11px]" style={{ color: "#8c8b84" }}>{c.env}</code>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <Card title="Recipients" hint="Change them under Emails.">
-            <ul className="grid grid-cols-1 gap-1.5 text-sm" style={{ color: "#c3c2b7" }}>
-              {recipients.length ? recipients.map((r) => <li key={r}>{r === session.email ? r : mask(r)}</li>) : <li style={{ color: "#8c8b84" }}>None yet.</li>}
-            </ul>
-          </Card>
-        </div>
       </div>
     </div>
   );
