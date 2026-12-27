@@ -1,4 +1,5 @@
 import "@fontsource/caveat/latin-600.css";
+import { examFor, exams } from "@/content/exams";
 import type { ToolPage } from "@/content/tools";
 
 /**
@@ -144,8 +145,19 @@ const PRESETS = {
   ],
 };
 
-function Resize({ preset }: { preset: NonNullable<ToolPage["preset"]> }) {
-  const presets = PRESETS[preset];
+/** An exam's files as choices; `ink` ones are written on paper. */
+const examChoices = (slug: string) => {
+  const own = examFor(slug);
+  return (own ? [own] : exams).map((e) => ({
+    exam: e.name,
+    files: e.files.map((f) => ({ value: [f.width, f.height, f.min, f.max].join(","), label: own ? f.what : `${e.name}: ${f.what.toLowerCase()}`, ink: f.ink })),
+  }));
+};
+
+function Resize({ preset, slug }: { preset: NonNullable<ToolPage["preset"]>; slug: string }) {
+  const groups = preset === "exam" ? examChoices(slug) : [];
+  const presets: string[][] = preset === "exam" ? groups[0].files.map((f) => [f.value, f.label]) : PRESETS[preset];
+  const ink = preset === "signature" || preset === "exam";
   const sheet = preset === "sheet";
   const side: [number, number, string] = sheet ? [10, 200, "mm"] : [16, 4000, "px"];
   const [width, height, min, max] = presets[0][0].split(",");
@@ -159,16 +171,16 @@ function Resize({ preset }: { preset: NonNullable<ToolPage["preset"]> }) {
   );
   return (
     <>
-      <Drop label={`Choose a ${preset === "signature" ? "signature photo" : "photo"}`} hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
+      <Drop label={`Choose a ${preset === "signature" ? "signature photo" : preset === "exam" ? "picture" : "photo"}`} hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
       <div className="split">
         <div className="stage" data-stage hidden>
           <canvas data-view tabIndex={0} role="img" aria-label="Crop preview. Drag, or use the arrow keys, to move the picture." />
           <label className="zoom">
             Zoom <input type="range" data-zoom min="0" max="1" step="0.005" />
           </label>
-          {preset === "signature" ? (
+          {ink ? (
             <label className="check">
-              <input type="checkbox" data-whiten defaultChecked /> Whiten the paper
+              <input type="checkbox" data-whiten defaultChecked={preset === "signature" || groups[0].files[0].ink} /> Whiten the paper
             </label>
           ) : null}
         </div>
@@ -184,13 +196,28 @@ function Resize({ preset }: { preset: NonNullable<ToolPage["preset"]> }) {
             </>
           ) : null}
           <label className="wide">
-            {sheet ? "Photo size" : "Size"}
+            {sheet ? "Photo size" : preset === "exam" ? "What are you uploading?" : "Size"}
             <select data-preset>
-              {presets.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {preset === "exam"
+                ? groups.map((g) => {
+                    const files = g.files.map((f) => (
+                      <option key={f.label} value={f.value} data-ink={f.ink}>
+                        {f.label}
+                      </option>
+                    ));
+                    return groups.length > 1 ? (
+                      <optgroup key={g.exam} label={g.exam}>
+                        {files}
+                      </optgroup>
+                    ) : (
+                      files
+                    );
+                  })
+                : presets.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
               <option value="">My own size</option>
             </select>
           </label>
@@ -632,7 +659,7 @@ export function ToolScreen({ page }: { page: ToolPage }) {
     case "compress":
       return <Compress targetKb={page.targetKb!} />;
     case "resize":
-      return <Resize preset={page.preset!} />;
+      return <Resize preset={page.preset!} slug={page.slug} />;
     case "unlock":
       return <Unlock />;
     case "chat":

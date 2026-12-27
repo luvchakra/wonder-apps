@@ -128,7 +128,7 @@ Mechanics: `docs/careers.md`.
 
 ## Hardening
 
-- `next.config.ts` sends CSP (`frame-ancestors 'none'`, `object-src 'none'`), nosniff, COOP, Referrer-Policy and HSTS; no `X-Powered-By`, no browser source maps. `robots.txt` disallows AI crawlers.
+- `next.config.ts` sends CSP (`frame-ancestors 'none'`, `object-src 'none'`), nosniff, COOP, Referrer-Policy and HSTS; no `X-Powered-By`, no browser source maps. `robots.txt` lets AI assistants read the tools and app pages (founder's decision, 2026-12-27), not the decks, `/portfolio` or the tracker.
 - `/api/contact` and `/api/tracker` have generous per-IP limits (429 + Retry-After, logged). Modules that hold secrets import `server-only`.
 - Draft terms for counsel: `docs/legal/TERMS-DRAFT.md`.
 

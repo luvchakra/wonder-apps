@@ -1,4 +1,5 @@
-import { isFixedSize, tools, type ToolPage } from "@/content/tools";
+import { examFor, exams } from "@/content/exams";
+import { EXAM_HUB, isFixedSize, tools, type ToolPage } from "@/content/tools";
 
 /** Words people use for a job that aren't in the tool's name. */
 const SAME_JOB: Record<ToolPage["tool"], string> = {
@@ -23,6 +24,8 @@ const ONLY_HERE: Record<string, string> = {
   "passport-photo-sheet": "passport visa id print printing sheet 4x6 a4 copies photos paper cut",
   "photo-with-name-and-date": "add name date dob stamp write text under below exam tnpsc upsc ssc psc",
   "signature-resizer": "signature sign background clean white ink crop",
+  [EXAM_HUB]: `exam exams form official notice kb signature ${exams.map((e) => e.words).join(" ")}`,
+  ...Object.fromEntries(exams.map((e) => [e.slug, `exam signature sign ${e.words}`])),
 };
 /** Skipped, "kb" among them: the number before it is what tells the sizes apart. */
 const FILLER = new Set("a an and the my me i to in for of on or is it how do can want need with please make tool free online from under below than kb".split(" "));
@@ -60,6 +63,8 @@ export function searchTools(query: string): { found: ToolPage[]; exact: boolean 
   const ranked = index
     // A fixed size shows only to someone who typed that size.
     .filter(({ tool }) => !isFixedSize(tool) || typed.includes(String(tool.targetKb)))
+    // An exam's page shows only to someone who typed that exam.
+    .filter(({ tool }) => !examFor(tool.slug) || wordsIn(examFor(tool.slug)!.name).some((w) => typed.includes(w)))
     .map(({ tool, name, words }) => {
       const each = typed.map((t) => Math.max(0, ...name.map((w) => closeness(t, w) * 1.5), ...words.map((w) => closeness(t, w))));
       return { tool, score: each.reduce((a, b) => a + b, 0), all: each.every(Boolean) };

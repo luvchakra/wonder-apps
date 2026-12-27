@@ -6,7 +6,8 @@ import { expect, test as base, type BrowserContext, type Locator, type Page } fr
 import { unzipSync, zipSync } from "fflate";
 import { burn } from "@kenjiuno/msgreader/lib/Burner";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { isFixedSize, tools } from "../src/content/tools";
+import { exams } from "../src/content/exams";
+import { parentOf, tools } from "../src/content/tools";
 
 /**
  * Uses every free tool in a real browser and checks the files it saves. Each test also fails if a tool
@@ -173,6 +174,36 @@ test("signature resizer whitens paper and reaches the minimum size", async ({ co
     return [w / 8400, k / 8400];
   }, out.bytes.toString("base64"));
   expect(white > 0.8 && dark > 0.01, `white ${white}, dark ${dark}`).toBe(true);
+});
+
+test("every exam's files come out inside the limits of its notice", async ({ context }) => {
+  test.setTimeout(120_000);
+  const maker = await context.newPage();
+  const ink = await signaturePhoto(maker);
+  const photo = await picture(context, 1500, 2000);
+  for (const exam of exams) {
+    const page = await open(context, `/tools/${exam.slug}`);
+    for (const f of exam.files) {
+      await give(page, save("file.jpg", f.ink ? ink : photo));
+      await status(page).filter({ hasText: "Drag the picture" }).waitFor();
+      await page.locator("[data-preset]").selectOption({ label: f.what });
+      await expect(page.locator("[data-whiten]")).toBeChecked({ checked: !!f.ink });
+      const out = await saved(page, () => page.click("[data-go]"));
+      const where = `${exam.name} ${f.what}: ${out.bytes.length}`;
+      expect(jpegSize(out.bytes), where).toEqual([f.width, f.height]);
+      // Whichever way the form counts a KB.
+      expect(out.bytes.length >= f.min * 1024 && out.bytes.length <= f.max * 1000, where).toBe(true);
+    }
+    await page.close();
+  }
+});
+
+test("the exam list has every exam, links to its page and sets its sizes", async ({ context }) => {
+  const page = await open(context, "/tools/exam-photo-signature-size");
+  for (const exam of exams) await expect(page.locator(`h3 a[href="/tools/${exam.slug}"]`)).toHaveText(exam.name);
+  await page.locator("[data-preset]").selectOption({ label: "GATE: signature" });
+  await expect(page.locator("[data-width]")).toHaveValue("560");
+  await expect(page.locator("[data-max]")).toHaveValue("300");
 });
 
 test("merges PDFs in order, keeps form answers, refuses a protected file", async ({ context }) => {
@@ -682,11 +713,11 @@ test("a file chosen on the home page goes along to the tool the visitor picks", 
   await expect(page.getByText("lease.pdf: 3 pages")).toBeVisible();
 });
 
-/** The fixed sizes have their own pages but stay off the home page. */
-const shown = tools.filter((t) => !isFixedSize(t));
+/** Fixed sizes and single exams have their own pages but stay off the home page. */
+const shown = tools.filter((t) => !parentOf(t));
 const hosts = (links: Locator) => links.evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).hostname));
 
-test("the home page has every tool but the fixed sizes, and a card for each app", async ({ page }) => {
+test("the home page has every tool but the fixed sizes and single exams, and a card for each app", async ({ page }) => {
   await page.goto("/");
   const listed = await page.locator(".tool-links a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
   expect(listed.map((path) => path!.split("/").at(-1)).sort()).toEqual(shown.map((t) => t.slug).sort());

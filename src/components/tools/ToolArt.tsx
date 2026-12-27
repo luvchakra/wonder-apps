@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { EXAM_HUB } from "@/content/tools";
 
 /* One small picture per tool, drawn in one style: white paper, dark outline, yellow for what the tool makes. */
 
@@ -53,6 +54,17 @@ const art: Record<string, ReactNode> = {
       <Arrow x={46} />
       <rect x="60" y="20" width="34" height="24" rx="3" className="art-on" />
       <path d={`M61 35${SCRIBBLE}`} className="art-line" transform="translate(9.5 4.6) scale(.86)" />
+    </>
+  ),
+  "exam-photo-signature-size": (
+    <>
+      <rect x="20" y="3" width="56" height="58" rx="3" className="art-paper" />
+      <path d="M27 13h22M27 21h16M27 29h20" className="art-line" />
+      <rect x="54" y="9" width="16" height="21" rx="2" className="art-on" />
+      <circle cx="62" cy="16.5" r="3.2" className="art-ink" />
+      <path d="M56.5 28c0-5 2-7 5.5-7s5.5 2 5.5 7z" className="art-ink" />
+      <rect x="27" y="38" width="43" height="16" rx="2" className="art-on" />
+      <path d={`M31 49${SCRIBBLE}`} className="art-line" transform="translate(5 7) scale(.86)" />
     </>
   ),
   "sign-pdf": (
@@ -212,7 +224,7 @@ const art: Record<string, ReactNode> = {
 export function ToolArt({ slug, className = "" }: { slug: string; className?: string }) {
   return (
     <svg viewBox="0 0 96 64" className={`tool-art ${className}`} aria-hidden focusable="false">
-      {art[slug]}
+      {art[slug] ?? art[EXAM_HUB]}
     </svg>
   );
 }

@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppAd } from "@/components/AppAd";
 import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
+import { ExamSizes } from "@/components/tools/ExamSizes";
 import { FilePromise } from "@/components/tools/FilePromise";
 import { ToolLinks } from "@/components/tools/ToolLinks";
 import { ToolMount } from "@/components/tools/ToolMount";
 import { ToolScreen } from "@/components/tools/screens";
 import { askedSizes } from "@/content/asked-sizes";
 import { site } from "@/content/site";
-import { isFixedSize, toolPath, tools } from "@/content/tools";
+import { CHECKED, examFor, exams } from "@/content/exams";
+import { EXAM_HUB, parentOf, toolPath, tools } from "@/content/tools";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { getSocialAccounts, getStartup } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
@@ -33,6 +35,7 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
   if (!t) notFound();
   const app = t.app === waysOfWise.slug ? waysOfWise : await getStartup(t.app);
   const asked = askedSizes.filter((a) => a.tools.includes(t.slug));
+  const exam = examFor(t.slug);
   const data = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
@@ -47,7 +50,7 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
   return (
     <div className="theme-light bg-bg pt-[var(--nav-h)] text-fg">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
-      <CategoryRibbon tool={isFixedSize(t) ? "compress-image" : t.slug} />
+      <CategoryRibbon tool={parentOf(t) ?? t.slug} />
       <div className="container pt-7 pb-24 sm:pt-12">
         <h1 className="headline balance text-[clamp(2.1rem,5.5vw,3.5rem)]">{t.h1}</h1>
         <p className="lede mt-4 max-w-2xl text-lg text-fg-muted">{t.intro}</p>
@@ -58,6 +61,8 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
         <noscript>
           <p className="font-medium">This tool needs JavaScript, because your files are processed in your browser.</p>
         </noscript>
+
+        {exam ? <ExamSizes exams={[exam]} /> : t.slug === EXAM_HUB ? <ExamSizes exams={exams} /> : null}
 
         {app ? <AppAd app={app} accounts={(await getSocialAccounts()).filter((a) => a.app === app.slug)} className="app-poster-wide mt-12" /> : null}
 
@@ -108,7 +113,7 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[15px] text-fg-muted">Read on 27 December 2026. Limits change, so follow the notice for your own form.</p>
+            <p className="mt-3 text-[15px] text-fg-muted">Read on {CHECKED}. Limits change, so follow the notice for your own form.</p>
           </section>
         ) : null}
 

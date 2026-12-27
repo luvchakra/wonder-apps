@@ -184,7 +184,7 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     id: "forms",
     title: "Forms and signatures",
     rows: [
-      { tools: ["signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word.",
+      { tools: ["exam-photo-signature-size", "signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word.",
         detail: "Fill in one career profile. WonderWorks makes the résumé from it, and a cover letter for each job.",
         points: ["Every job match explained", "Applications tracked in one place", "People to learn and build with"],
         shot: "control-desktop" },

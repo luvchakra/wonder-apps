@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "indexnow": "node scripts/indexnow.mjs",
     "progress": "node scripts/build-progress-doc.mjs",
     "decks": "node scripts/build-decks.mjs",
     "progress:backfill": "tsx scripts/backfill-progress.ts",

@@ -4,6 +4,7 @@
  * script in src/lib/tools/, and add it to the home page (categories in ads.ts), the drawings (ToolArt.tsx) and the search words (src/lib/tools/search.ts).
  */
 import type { AdId } from "./ads";
+import { examFor } from "./exams";
 
 export type ToolPage = {
   slug: string;
@@ -23,8 +24,10 @@ export type ToolPage = {
   /** Compress pages: starting size limit in KB. */
   targetKb?: number;
   /** Resize pages: starting preset. */
-  preset?: "photo" | "signature" | "sheet" | "named";
+  preset?: "photo" | "signature" | "sheet" | "named" | "exam";
 };
+
+const EXAM_STEPS = ["Choose what you are uploading. The pixels and KB are filled in from the notice.", "Add the picture, then drag and zoom until it fills the frame.", "Download the JPG and upload it to your form."];
 
 const privacy = {
   q: "Are my files uploaded anywhere?",
@@ -110,7 +113,7 @@ export const tools: ToolPage[] = [
       privacy,
     ],
     app: "wonderworks",
-    related: ["signature-resizer", "photo-resizer", "compress-image-to-50kb"],
+    related: ["exam-photo-signature-size", "signature-resizer", "photo-resizer", "compress-image-to-50kb"],
     targetKb: 20,
   },
   {
@@ -137,7 +140,7 @@ export const tools: ToolPage[] = [
       privacy,
     ],
     app: "wonderworks",
-    related: ["photo-resizer", "compress-image-to-20kb", "compress-image-to-100kb"],
+    related: ["exam-photo-signature-size", "photo-resizer", "compress-image-to-20kb", "compress-image-to-100kb"],
     targetKb: 50,
   },
   {
@@ -202,7 +205,7 @@ export const tools: ToolPage[] = [
       },
     ],
     app: "wonderworks",
-    related: ["passport-photo-sheet", "remove-background", "photo-with-name-and-date", "increase-image-size-in-kb", "signature-resizer"],
+    related: ["exam-photo-signature-size", "passport-photo-sheet", "remove-background", "photo-with-name-and-date", "increase-image-size-in-kb", "signature-resizer"],
     preset: "photo",
   },
   {
@@ -233,8 +236,168 @@ export const tools: ToolPage[] = [
       { q: "Which pen works best?", a: "A black or dark blue pen with a thick line. Thin or light ink can fade when the picture is made small." },
     ],
     app: "wonderworks",
-    related: ["photo-resizer", "compress-image-to-20kb", "sign-pdf"],
+    related: ["exam-photo-signature-size", "photo-resizer", "compress-image-to-20kb", "sign-pdf"],
     preset: "signature",
+  },
+  {
+    slug: "exam-photo-signature-size",
+    tool: "resize",
+    name: "Exam photo and signature sizes",
+    blurb: "Sizes from the official notices, and a resizer already set to them.",
+    title: "Exam photo and signature size: official KB and pixels, free tool",
+    description: "Photo and signature sizes for SSC, UPSC, NEET, JEE Main, CUET, GATE, CTET, IBPS, SBI and RBI, read in the official notices. Resize to them free, no upload.",
+    h1: "Exam photo and signature sizes",
+    intro: "Pick your exam and what you are uploading. The pixels and KB are set for you, each one read in the organiser’s own notice.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "My exam isn’t listed. What should I do?", a: "Choose My own size and type the pixels and KB from your notice. If it gives centimetres, 1 cm is about 118 pixels at 300 dots per inch." },
+      { q: "Why do other websites show different sizes?", a: "Notices change from year to year, and old numbers stay on many pages. Each size here links to the document it was read in, so you can check it yourself." },
+      { q: "The form still rejects my file. Why?", a: "Check that it asks for the file you made, that the name has no odd characters, and that your picture is a JPG. Then compare the numbers with this year’s notice, because the limit may have changed." },
+    ],
+    app: "wonderworks",
+    related: ["photo-resizer", "signature-resizer", "increase-image-size-in-kb"],
+    preset: "exam",
+  },
+  {
+    slug: "ssc-signature-resizer",
+    tool: "resize",
+    name: "SSC signature resizer",
+    blurb: "6 × 2 cm and 10 to 20 KB, as the SSC notice asks.",
+    title: "SSC signature resizer: 6 × 2 cm, 10 to 20 KB, free",
+    description: "Make your SSC signature 6.0 × 2.0 cm and 10 to 20 KB, as the CGL 2026 notice asks. Whitens the paper too. Free, and your signature is never uploaded to us.",
+    h1: "SSC signature resizer",
+    intro: "Turn a phone photo of your signature into the JPG that SSC asks for: about 6 cm wide, 2 cm high and between 10 and 20 KB.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "Which photo size does SSC want?", a: "None. SSC takes your photo live with the camera while you apply, so there is no photo file to resize." },
+      { q: "Is it 4 × 2 cm or 6 × 2 cm?", a: "The CGL 2026 notice says about 6.0 × 2.0 cm for the candidate’s own signature. If the notice of your exam gives another size, choose My own size and type it." },
+      { q: "Why was my signature rejected as blurred or too small?", a: "Usually the pen was thin or the signature filled only a corner of the picture. Sign larger with a dark pen, then zoom here until it nearly fills the frame." },
+    ],
+    app: "wonderworks",
+    related: ["exam-photo-signature-size", "signature-resizer", "compress-image-to-20kb"],
+    preset: "exam",
+  },
+  {
+    slug: "upsc-photo-signature-resizer",
+    tool: "resize",
+    name: "UPSC photo and triple signature",
+    blurb: "Three signatures in one image, and the photo, at UPSC’s sizes.",
+    title: "UPSC triple signature and photo resizer, free",
+    description: "Resize the UPSC triple signature to 350 to 500 pixels and 20 to 100 KB, and the photo to 20 to 200 KB. From UPSC’s own instructions. Free, not uploaded.",
+    h1: "UPSC photo and triple signature resizer",
+    intro: "UPSC wants your signature three times in one image. Photograph all three together, and get a clean JPG inside its limits.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "How do I make the triple signature?", a: "Sign three times on plain white paper with a black pen, one below the other, leaving a gap. Take one photo of all three, choose Triple signature here and zoom until they fill the frame." },
+      { q: "Can I sign once and copy it three times?", a: "UPSC tells candidates to sign three times on paper. This tool resizes your picture and does not copy signatures." },
+      { q: "What does three-quarter face coverage mean?", a: "Your face must take up at least 75% of the picture. Zoom in until little is left around your head, but keep your chin, hair and both ear lobes in view." },
+    ],
+    app: "wonderworks",
+    related: ["exam-photo-signature-size", "signature-resizer", "photo-resizer"],
+    preset: "exam",
+  },
+  {
+    slug: "neet-photo-signature-resizer",
+    tool: "resize",
+    name: "NEET photo and signature",
+    blurb: "Photo, signature and finger impressions within the NEET limits.",
+    title: "NEET photo and signature size: resize to the KB limit, free",
+    description: "Resize your NEET UG photo to 10 to 200 KB, signature to 10 to 100 KB and finger impressions to fit too, from the 2026 bulletin. Free, not uploaded.",
+    h1: "NEET photo and signature resizer",
+    intro: "Get the photo, signature, and finger and thumb impressions for NEET UG inside the limits in the official bulletin.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "What is the signature size for NEET?", a: "The 2026 bulletin says JPG or JPEG between 10 and 100 KB. Some websites still show 4 to 30 KB, which is not what this bulletin says." },
+      { q: "Does NEET need a postcard-size photo?", a: "Not as an upload in the 2026 bulletin, which lists only a passport-size photo. You do need printed postcard-size photos (4 × 6 inches, white background) to bring with you." },
+      { q: "How do I photograph the finger impressions?", a: "Press them on plain white paper, photograph the sheet from straight above in good light, then crop here so the prints fill the picture." },
+    ],
+    app: "wonderworks",
+    related: ["exam-photo-signature-size", "compress-image-to-100kb", "jpg-to-pdf"],
+    preset: "exam",
+  },
+  {
+    slug: "jee-main-cuet-photo-signature-resizer",
+    tool: "resize",
+    name: "JEE Main and CUET photo and signature",
+    blurb: "The two exams differ in one number: the signature limit.",
+    title: "JEE Main and CUET photo and signature size in KB, free resizer",
+    description: "JEE Main 2027 signature: 10 to 100 KB. CUET 2026: 10 to 50 KB. Photo for both: 10 to 200 KB. Resize to the official limits, free and without uploading.",
+    h1: "JEE Main and CUET photo and signature resizer",
+    intro: "Resize your photo and signature to the limits in the JEE Main 2027 and CUET 2026 bulletins.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "Can I use the same files for JEE Main and CUET?", a: "Yes, if the signature is under 50 KB. The photo rules in the two bulletins are the same." },
+      { q: "What does 80% face mean?", a: "Your face, ears included, should fill about 80% of the picture. Zoom in until there is only a narrow white border around your head." },
+      { q: "My Class 10 marksheet is a photo. How do I upload it?", a: "JEE Main wants a PDF of 50 to 300 KB. Reduce the photo to about 200 KB with our compress tool, then turn it into a PDF with JPG to PDF." },
+    ],
+    app: "wonderworks",
+    related: ["exam-photo-signature-size", "compress-image-to-50kb", "jpg-to-pdf"],
+    preset: "exam",
+  },
+  {
+    slug: "gate-photo-signature-resizer",
+    tool: "resize",
+    name: "GATE photo and signature",
+    blurb: "Right pixels, right shape and right KB for the GATE form.",
+    title: "GATE 2027 photo and signature size: free resizer",
+    description: "GATE 2027 wants photos of 200 × 260 to 530 × 690 pixels and signatures of 250 × 80 to 580 × 180, each in its own shape. Get both right, free, no upload.",
+    h1: "GATE photo and signature resizer",
+    intro: "GATE checks the shape of your picture as well as its pixels and KB. These settings meet all three.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "What is the aspect ratio for GATE?", a: "Width divided by height. For the photo it must be between 0.66 and 0.89, and the usual 3.5 × 4.5 cm passport shape is 0.78. For the signature it must be between 2.75 and 3.75." },
+      { q: "Can I correct a rejected photo?", a: "The GATE page says that photographs outside the criteria could lead to rejection without a refund, so compare yours with its samples before you submit." },
+      { q: "Can I wear glasses in the photo?", a: "Yes, normal spectacles are allowed if the lenses show no glare. Sunglasses and coloured glasses are not." },
+    ],
+    app: "wonderworks",
+    related: ["exam-photo-signature-size", "photo-resizer", "signature-resizer"],
+    preset: "exam",
+  },
+  {
+    slug: "ctet-photo-signature-resizer",
+    tool: "resize",
+    name: "CTET photo and signature",
+    blurb: "The CTET signature must stay under 30 KB.",
+    title: "CTET photo and signature size: 100 KB and 30 KB, free resizer",
+    description: "Make your CTET photo 3.5 × 4.5 cm and 10 to 100 KB, and your signature 3.5 × 1.5 cm and 3 to 30 KB, as the 2026 bulletin asks. Free, nothing uploaded.",
+    h1: "CTET photo and signature resizer",
+    intro: "Set your photo and signature to the centimetres and KB in the CTET bulletin, in one step each.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "How many pixels is 3.5 × 1.5 cm?", a: "At 300 dots per inch, 413 × 177 pixels. The bulletin gives only centimetres, so that is what we set." },
+      { q: "Can I use an old photo?", a: "The bulletin asks for your latest photo, because it is compared with you at the exam centre." },
+      { q: "My signature looks thin at 30 KB. What can I do?", a: "The size in KB is rarely the reason. Sign with a thicker black pen, larger on the page, and zoom until it fills the frame." },
+    ],
+    app: "wonderworks",
+    related: ["exam-photo-signature-size", "signature-resizer", "increase-image-size-in-kb"],
+    preset: "exam",
+  },
+  {
+    slug: "bank-exam-photo-signature-resizer",
+    tool: "resize",
+    name: "IBPS, SBI and RBI photo and signature",
+    blurb: "Photo, signature, thumb impression and declaration.",
+    title: "IBPS, SBI PO photo, signature and declaration resizer, free",
+    description: "Photo 200 × 230, signature 140 × 60, thumb impression 240 × 240 and handwritten declaration 800 × 400, each in its KB range. For IBPS, SBI, RBI. Not uploaded.",
+    h1: "Bank exam photo, signature and declaration resizer",
+    intro: "Bank forms ask for four pictures, each with its own size. Choose one, add the photo you took, and it comes out at the size IBPS, SBI and RBI ask for.",
+    steps: EXAM_STEPS,
+    faq: [
+      privacy,
+      { q: "What should the handwritten declaration say?", a: "Copy the words from the notice of your own exam, because they can differ. Write them by hand in English in black ink, not in capital letters." },
+      { q: "How do I take the thumb impression?", a: "Ink your left thumb in black or blue, press it once on white paper and photograph it from straight above. Smudged prints can lead to rejection." },
+      { q: "The declaration is too large for 100 KB. What now?", a: "It won’t be here: the tool lowers the quality only as far as needed for 800 × 400 pixels. Photograph the paper in daylight so the writing stays easy to read." },
+    ],
+    app: "wonderworks",
+    related: ["exam-photo-signature-size", "signature-resizer", "compress-image-to-50kb"],
+    preset: "exam",
   },
   {
     slug: "merge-pdf",
@@ -379,7 +542,7 @@ export const tools: ToolPage[] = [
       { q: "Can I write my name in Hindi or Tamil?", a: "Yes, if your device can show that script. Many forms ask for the name in English capitals, exactly as on your certificate." },
     ],
     app: "wonderworks",
-    related: ["photo-resizer", "signature-resizer", "passport-photo-sheet"],
+    related: ["exam-photo-signature-size", "photo-resizer", "signature-resizer", "passport-photo-sheet"],
     preset: "named",
   },
   {
@@ -606,6 +769,12 @@ export const tools: ToolPage[] = [
 
 /** True for the "Compress image to 50 KB" kind: pages for people who search for that size. Lists leave them out, because "Compress image to a set size" does the same and links to them. */
 export const isFixedSize = (t: ToolPage) => t.tool === "compress" && t.slug !== "compress-image";
+
+/** The page that lists every exam, and stands for the exam pages wherever tools are listed. */
+export const EXAM_HUB = "exam-photo-signature-size";
+
+/** Pages for one exact search (a KB size, an exam). Lists show the tool they belong to instead, which links to them. */
+export const parentOf = (t: ToolPage) => (isFixedSize(t) ? "compress-image" : examFor(t.slug) ? EXAM_HUB : null);
 
 export const toolPath = (slug: string) => `/tools/${slug}`;
 
