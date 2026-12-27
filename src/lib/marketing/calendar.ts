@@ -3,9 +3,9 @@ import { BANKED, UNLIMITED, type Account, type Activity, type AppId, type Kind, 
 
 type Item = Activity & { id: string };
 type Channel = Pick<Account, "bank"> & { app: AppId; platform: Place };
-/** done; ready to go out; waits for the founder's yes; or its day has passed. */
-export type SlotState = "done" | "planned" | "waiting" | "late";
-export type Slot = { key: string; id: string; app: AppId; platform: Place; kind: Kind; title: string; day: string; time: string; state: SlotState; link: string };
+/** done; ready to go out; waits for the founder's yes; or its day has passed; the video isn't finished. */
+export type SlotState = "done" | "making" | "planned" | "waiting" | "late";
+export type Slot = { key: string; id: string; app: AppId; platform: Place; kind: Kind; title: string; day: string; time: string; state: SlotState; link: string; topic?: string };
 
 /** The dated parts of a series: a fixed number a day at set times, unless a part carries its own day. */
 export function partsOf(a: Activity) {
@@ -55,8 +55,8 @@ export function slots(list: Item[], today: string, approval: boolean, channels: 
     const base = { id: a.id, app: a.app, platform: a.platform, kind: a.kind };
     if (a.status === "running") return partsOf(a).map((p, i) => ({ ...base, key: `${a.id}-${i}`, title: p.title, day: p.day, time: p.time, link: p.link, state: p.link ? "done" : p.day < today ? "late" : "planned" }));
     if (!a.day || a.status === "idea" || a.status === "skipped") return [];
-    const state = a.status === "done" ? "done" : a.day < today ? "late" : approval && a.status === "planned" ? "waiting" : "planned";
-    return [{ ...base, key: a.id, title: a.title, day: a.day, time: a.time, link: a.link, state }];
+    const state = a.status === "done" ? "done" : a.making ? "making" : a.day < today ? "late" : approval && a.status === "planned" ? "waiting" : "planned";
+    return [{ ...base, key: a.id, title: a.title, day: a.day, time: a.time, link: a.link, state, ...(a.video ? { topic: a.video.subject + (a.video.lang === "hi" ? ", in Hindi" : "") } : {}) }];
   }).filter((s) => s.state === "done" || s.state === "waiting" || s.day === today || !banked.has(s.id)).sort(byTime);
 }
 
@@ -74,7 +74,7 @@ export type Topic = { title: string; app: AppId; slots: Slot[] };
 export function topics(day: Slot[]): Topic[] {
   const out = new Map<string, Topic>();
   for (const s of day) {
-    const title = s.title.replace(/ \((?:reel|Short|full video)\)$/, "");
+    const title = s.topic ?? s.title.replace(/ \((?:reel|Short|full video)\)$/, "");
     const key = `${s.app} ${title}`;
     const t = out.get(key);
     if (t) t.slots.push(s);

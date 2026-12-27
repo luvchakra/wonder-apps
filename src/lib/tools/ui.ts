@@ -94,7 +94,7 @@ export function say(root: HTMLElement, text: string, kind: "info" | "error" = "i
   box.textContent = text;
   box.dataset.kind = kind;
   // On a small screen the result can land below what is in sight.
-  const ready = [...root.querySelectorAll(".ready :is(.go, .save)")].find((button) => button.getClientRects().length);
+  const ready = [...root.querySelectorAll(".ready :is(.go, .save), .fit")].find((part) => part.getClientRects().length);
   if (kind === "info" && ready && ready.getBoundingClientRect().bottom > innerHeight) box.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
