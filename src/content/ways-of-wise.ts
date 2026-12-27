@@ -14,10 +14,10 @@ export const waysOfWise: PortfolioApp = {
   slug: "waysofwise",
   name: "The Ways of the Wise",
   url: "https://waysofwise.com/",
-  tagline: "Little stories. Big wisdom.",
+  tagline: "Learning as fun as cartoons.",
   category: "Families · Stories for children",
   oneLiner:
-    "Calm, short animated stories that leave children with one small lesson to keep, from patience and kindness to science, numbers and money. For ages 2 to 16, with no ads and no ad or analytics trackers.",
+    "Science, maths, English, computers, money and old wisdom, told as short animated stories that children enjoy and learn from. For ages 2 to 16, with no ads and no ad or analytics trackers.",
   stage: "Live product",
   geography: "Families · English, with some Hindi words",
   accent: "#6d4a86",
@@ -29,7 +29,7 @@ export const waysOfWise: PortfolioApp = {
   screens: [
     {
       src: "/screenshots/waysofwise/home-desktop.webp",
-      alt: "The Ways of the Wise home page: 'Little stories. Big wisdom.' beside Baba & Baby, Whisker the cat, and Kaalu & Tara",
+      alt: "The Ways of the Wise home page: 'Learning as fun as cartoons.' beside the friends from the maths, science and English series",
       kind: "desktop",
     },
     {
