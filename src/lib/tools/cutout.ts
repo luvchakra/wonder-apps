@@ -1,69 +1,153 @@
-import { SIDE, subjectBox, toInput, toMask, type Box } from "./cutout-mask";
+import { cleanEdge, clearHaze, dropSpecks, fillFrom, keptTooMuch, MODELS, onlyBeside, sides, solidify, subjectBox, toInput, toMask, type Box, type Kind } from "./cutout-mask";
 import { canvasOf, decode, flat, toBlob } from "./image";
 import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
 
 // The photo, its mask and the result are all held at full size, so this is lower than for the other tools.
 const MAX_PIXELS = 12_000_000;
+/** The small copy that edge colours are worked out from. */
+const SMALL = 1024;
 const WHOLE: Box = { x: 0, y: 0, w: 1, h: 1 };
 const FAILED = "The background remover could not load. Check your connection and try again. Very old browsers can’t run it.";
 
-type Reply = { ready?: true; output?: Float32Array; failed?: string };
+const WEAK = " Your device could not run the finer cut-out, so this is the simple one.";
+
+type Reply = { progress?: number; output?: Float32Array; failed?: string };
 type Stroke = { keep: boolean; width: number; points: [number, number][] };
+type Look = { mask: Uint8ClampedArray; box: Box; side: number };
 
-let helper: { worker: Worker; ready: Promise<void> } | null = null;
+let worker: Worker | null = null;
+let waiting: Promise<unknown> = Promise.resolve();
+/** Ends the question being worked on. */
+let stop: (reason: string) => void = () => {};
+/** The fine model needs about a gigabyte while it works. Once a device has failed at it, don't try again. */
+let fineWorks = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) > 2;
 
-/** Starts the model once and keeps it for the next picture. */
-function start() {
-  if (helper) return helper;
-  const worker = new Worker("/cutout/worker.mjs", { type: "module" });
-  const ready = new Promise<void>((resolve, reject) => {
-    const fail = () => {
-      worker.terminate();
-      helper = null;
-      reject(new UserError(FAILED));
-    };
-    worker.addEventListener("error", fail);
-    worker.addEventListener("message", ({ data }: MessageEvent<Reply>) => (data.ready ? resolve() : data.failed && fail()));
-  });
-  return (helper = { worker, ready });
+/** Asks a model which part of the box is the subject. One question at a time. */
+function look(photo: HTMLCanvasElement, box: Box, kind: Kind, progress: (part: number) => void = () => {}): Promise<Look | null> {
+  const job = async () => {
+    const { side } = MODELS[kind];
+    const cut = canvasOf(photo.width * box.w, photo.height * box.h);
+    cut.ctx.drawImage(photo, -photo.width * box.x, -photo.height * box.y);
+    // flat() reduces in steps, so thin parts survive, and puts see-through pictures on white.
+    const small = canvasOf(side, side);
+    small.ctx.drawImage(flat(cut.canvas, Math.min(1, side / Math.min(cut.canvas.width, cut.canvas.height))), 0, 0, side, side);
+    const input = toInput(small.ctx.getImageData(0, 0, side, side).data, kind);
+    const helper = (worker ??= new Worker("/cutout/worker.mjs", { type: "module" }));
+    const output = await new Promise<Float32Array>((resolve, reject) => {
+      const fail = (reason: string) => {
+        helper.terminate();
+        worker = null;
+        stop = () => {};
+        reject(new Error(reason));
+      };
+      stop = fail;
+      helper.onerror = (e) => fail(e.message || "The worker could not start.");
+      helper.onmessage = ({ data }: MessageEvent<Reply>) => {
+        if (data.output) {
+          stop = () => {};
+          resolve(data.output);
+        }
+        else if (data.failed) fail(data.failed);
+        else progress(data.progress ?? 0);
+      };
+      helper.postMessage({ kind, input, side }, [input.buffer]);
+    });
+    const mask = toMask(output, kind);
+    return mask && { mask, box, side };
+  };
+  const mine = waiting.then(job);
+  waiting = mine.catch(() => {});
+  return mine;
 }
 
-/** Asks the model which part of the box is the subject. */
-async function look(photo: HTMLCanvasElement, box: Box) {
-  const { worker, ready } = start();
-  await ready;
-  const cut = canvasOf(photo.width * box.w, photo.height * box.h);
-  cut.ctx.drawImage(photo, -photo.width * box.x, -photo.height * box.y);
-  // flat() reduces in steps, so thin parts survive, and puts see-through pictures on white.
-  const small = canvasOf(SIDE, SIDE);
-  small.ctx.drawImage(flat(cut.canvas, Math.min(1, SIDE / Math.min(cut.canvas.width, cut.canvas.height))), 0, 0, SIDE, SIDE);
-  const input = toInput(small.ctx.getImageData(0, 0, SIDE, SIDE).data);
-  const output = await new Promise<Float32Array>((resolve, reject) => {
-    const done = ({ data }: MessageEvent<Reply>) => {
-      worker.removeEventListener("message", done);
-      if (data.output) resolve(data.output);
-      else reject(new UserError("Your device ran out of memory for this picture. Close other tabs and try again."));
-    };
-    worker.addEventListener("message", done);
-    worker.postMessage({ input, side: SIDE }, [input.buffer]);
-  });
-  return toMask(output);
-}
-
-/** The subject as a small see-through picture, and the part of the photo it covers. */
-async function findSubject(photo: HTMLCanvasElement) {
-  let box = WHOLE;
-  let mask = await look(photo, box);
-  const closer = mask && subjectBox(mask);
-  // A second look at just the subject gives a much finer edge when it is small in the picture.
-  const second = closer && (await look(photo, closer));
-  if (closer && second) [box, mask] = [closer, second];
-  if (!mask) return null;
-  const { canvas, ctx } = canvasOf(SIDE, SIDE);
-  const pixels = ctx.createImageData(SIDE, SIDE);
+/** The mask as a see-through picture. */
+function drawn({ mask, side }: Pick<Look, "mask" | "side">) {
+  const { canvas, ctx } = canvasOf(side, side);
+  const pixels = ctx.createImageData(side, side);
   mask.forEach((v, p) => (pixels.data[p * 4 + 3] = v));
   ctx.putImageData(pixels, 0, 0);
-  return { canvas, box };
+  return canvas;
+}
+
+/** The mask of `from` where `box` is, at `side` by `side`. */
+function inside(from: Look, box: Box, side: number) {
+  const { ctx } = canvasOf(side, side);
+  const [w, h] = [side / box.w, side / box.h];
+  ctx.drawImage(drawn(from), (from.box.x - box.x) * w, (from.box.y - box.y) * h, from.box.w * w, from.box.h * h);
+  const { data } = ctx.getImageData(0, 0, side, side);
+  return Uint8ClampedArray.from({ length: side * side }, (_, p) => data[p * 4 + 3]);
+}
+
+/** A second look at just the subject gives a much finer edge when it is small in the picture. */
+async function closer(photo: HTMLCanvasElement, first: Look | null, kind: Kind, most: number) {
+  const box = first && subjectBox(first.mask, first.side, most);
+  return (box && (await look(photo, box, kind))) || first;
+}
+
+const quick = async (photo: HTMLCanvasElement) => closer(photo, await look(photo, WHOLE, "quick"), "quick", 0.8);
+
+const fine = async (photo: HTMLCanvasElement, progress: (part: number) => void) => closer(photo, await look(photo, WHOLE, "fine", progress), "fine", 0.4);
+
+type Way = "auto" | "all" | "main";
+
+/** The best of both answers. `less` says that something beside the main subject was left out. */
+function combine(found: Look, hint: Look | null, way: Way): Look & { less: boolean } {
+  const { box, side } = found;
+  let { mask } = found;
+  let less = false;
+  if (hint) {
+    const rough = inside(hint, box, side);
+    const grounded = keptTooMuch(mask, rough);
+    less = way === "main" || (way === "auto" && grounded);
+    mask = fillFrom(mask, rough, side);
+    if (less) mask = onlyBeside(mask, rough, side, grounded);
+  }
+  return { box, side, mask: dropSpecks(solidify(clearHaze(mask, side), side), side), less };
+}
+
+type Subject = { canvas: HTMLCanvasElement; box: Box; colours: HTMLCanvasElement[] };
+
+/** The subject's mask, and what is needed to take the background's colour out of its edge. */
+function prepare(photo: HTMLCanvasElement, found: Look): Subject {
+  const canvas = drawn(found);
+  const { box } = found;
+  const fit = Math.min(1, SMALL / Math.max(photo.width, photo.height));
+  const small = flat(photo, fit);
+  const { width: w, height: h } = small;
+  const { ctx } = canvasOf(w, h);
+  ctx.drawImage(canvas, box.x * w, box.y * h, box.w * w, box.h * h);
+  const shares = ctx.getImageData(0, 0, w, h).data;
+  const mask = Uint8ClampedArray.from({ length: w * h }, (_, p) => shares[p * 4 + 3]);
+  const { subject, background } = sides(small.getContext("2d")!.getImageData(0, 0, w, h).data, mask, w, h);
+  const colours = [subject, background].map((pixels) => {
+    const side = canvasOf(w, h);
+    side.ctx.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+    return side.canvas;
+  });
+  return { canvas, box, colours };
+}
+
+/** Puts the photo on `art` with the background's colour taken out of the subject's edge. */
+function clean(photo: HTMLCanvasElement, art: CanvasRenderingContext2D, subject: Subject | null) {
+  const { width: w, height: h } = photo;
+  art.globalCompositeOperation = "copy";
+  art.drawImage(photo, 0, 0);
+  art.globalCompositeOperation = "source-over";
+  if (!subject) return;
+  const { canvas, box, colours } = subject;
+  // A strip at a time, so a large photo doesn't need four more copies in memory.
+  const TALL = 256;
+  for (let top = Math.floor(box.y * h); top < (box.y + box.h) * h; top += TALL) {
+    const tall = Math.min(TALL, h - top);
+    const strip = (picture: HTMLCanvasElement, at: Box) => {
+      const { ctx } = canvasOf(w, tall);
+      ctx.drawImage(picture, at.x * w, at.y * h - top, at.w * w, at.h * h);
+      return ctx.getImageData(0, 0, w, tall).data;
+    };
+    const pixels = art.getImageData(0, top, w, tall);
+    cleanEdge(pixels.data, strip(canvas, box), strip(colours[0], WHOLE), strip(colours[1], WHOLE));
+    art.putImageData(pixels, 0, top);
+  }
 }
 
 export function mountCutout(root: HTMLElement) {
@@ -74,16 +158,18 @@ export function mountCutout(root: HTMLElement) {
   const brush = el<HTMLSelectElement>(root, "[data-brush]");
   const width = el<HTMLSelectElement>(root, "[data-width]");
   const undo = el<HTMLButtonElement>(root, "[data-undo]");
+  const way = el<HTMLSelectElement>(root, "[data-way]");
   const strokes: Stroke[] = [];
-  let source: { file: File; photo: HTMLCanvasElement; mask: CanvasRenderingContext2D; subject: Awaited<ReturnType<typeof findSubject>> } | null = null;
+  let source: { file: File; photo: HTMLCanvasElement; art: CanvasRenderingContext2D; mask: CanvasRenderingContext2D; subject: Subject | null; rough: Look | null; best: Look | null } | null = null;
   let turn = 0;
+  let opening = 0;
 
   const show = () => {
     if (!source) return;
-    const { photo, mask } = source;
+    const { art, mask } = source;
     const ctx = view.getContext("2d")!;
     ctx.globalCompositeOperation = "copy";
-    ctx.drawImage(photo, 0, 0);
+    ctx.drawImage(art.canvas, 0, 0);
     ctx.globalCompositeOperation = "destination-in";
     ctx.drawImage(mask.canvas, 0, 0);
     if (backdrop.value !== "clear") {
@@ -94,8 +180,14 @@ export function mountCutout(root: HTMLElement) {
   };
 
   const paint = (stroke: Stroke, from = 0) => {
-    const ctx = source!.mask;
-    ctx.globalCompositeOperation = stroke.keep ? "source-over" : "destination-out";
+    const { art, mask, photo } = source!;
+    trail(mask, stroke, from, stroke.keep ? "source-over" : "destination-out", "#000");
+    // What is brought back has the photo's own colours again.
+    if (stroke.keep) trail(art, stroke, from, "source-over", art.createPattern(photo, "no-repeat")!);
+  };
+  const trail = (ctx: CanvasRenderingContext2D, stroke: Stroke, from: number, how: GlobalCompositeOperation, ink: string | CanvasPattern) => {
+    ctx.globalCompositeOperation = how;
+    ctx.strokeStyle = ink;
     ctx.lineWidth = stroke.width;
     ctx.lineCap = ctx.lineJoin = "round";
     ctx.beginPath();
@@ -107,7 +199,8 @@ export function mountCutout(root: HTMLElement) {
 
   const redraw = () => {
     if (!source) return;
-    const { mask, subject } = source;
+    const { photo, art, mask, subject } = source;
+    clean(photo, art, subject);
     const { width: w, height: h } = mask.canvas;
     mask.clearRect(0, 0, w, h);
     mask.globalCompositeOperation = "source-over";
@@ -117,33 +210,92 @@ export function mountCutout(root: HTMLElement) {
     show();
   };
 
-  onFiles(root, ([file]) => {
+  /** Shows what was found; brush strokes made meanwhile stay. */
+  const apply = (found: Look | null) => {
+    source!.subject = found && prepare(source!.photo, found);
+    el(root, "[data-work]").hidden = false;
+    redraw();
+  };
+
+  const finish = (done: boolean, note = "") =>
+    say(
+      root,
+      done
+        ? `Done, ${view.width} × ${view.height} pixels.${note || " If something is missing or left over, try the other choices under Cut-out, or fix it with the brush."}`
+        : "Nothing stands out in this picture. Choose Bring back and paint over what you want to keep.",
+    );
+
+  /** Shows the finest answer there is, the way the visitor chose. */
+  const settle = (note = "") => {
+    const { rough, best } = source!;
+    const made = best && combine(best, rough, way.value as Way);
+    apply(made ?? rough);
+    finish(Boolean(made ?? rough), note || (made?.less && way.value === "auto" ? " Only the main subject was kept. For everything in front, change Cut-out." : ""));
+  };
+
+  /** Finds the subject: first quickly, then finely where the device can. */
+  const find = () => {
     const mine = ++turn;
-    void run(root, go, async () => {
+    const still = () => mine === turn;
+    stop("Another picture was chosen.");
+    return run(root, go, async () => {
+      const now = source!;
+      say(root, "Finding the subject…");
+      try {
+        const rough = await quick(now.photo);
+        if (!still()) return;
+        now.rough = rough;
+      } catch (error) {
+        if (!still()) return;
+        console.error(error);
+        throw new UserError(FAILED);
+      }
+      if (!fineWorks) return settle(WEAK);
+      if (now.rough) apply(now.rough);
+      const loading = "This is a first version. Making the edges clean… The first picture takes longer, because the tool loads about 45 MB.";
+      say(root, loading);
+      // Lets the first version show before the heavy work starts.
+      await new Promise((ready) => setTimeout(ready, 30));
+      if (!still()) return;
+      try {
+        const best = await fine(now.photo, (part) => still() && say(root, part < 1 ? `${loading} ${Math.round(part * 100)}%` : "This is a first version. Making the edges clean… This can take up to a minute on a phone."));
+        if (!still()) return;
+        now.best = best;
+        settle();
+      } catch (error) {
+        if (!still()) return;
+        console.warn(error);
+        // A file that didn't arrive, or not whole, can be tried again; a device without the memory can't.
+        const lost = /fetch|network|part\d: \d|protobuf/i.test(String(error));
+        if (!lost) fineWorks = false;
+        settle(lost ? " The finer cut-out could not load, so this is the simple one. Check your connection and add the picture again." : WEAK);
+      }
+    }).finally(() => {
+      // A job that was overtaken must not switch the button back on.
+      if (!still()) go.disabled = true;
+    });
+  };
+
+  onFiles(root, ([file]) => {
+    const mine = ++opening;
+    void run(root, null, async () => {
       say(root, "Opening the picture…");
       const image = await decode(file);
       const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (image.width * image.height)));
       const { canvas: photo, ctx } = canvasOf(image.width * scale, image.height * scale);
       ctx.drawImage(image, 0, 0, photo.width, photo.height);
       image.close();
-      say(root, "Finding the subject… The first picture takes longer, because the tool loads about 9 MB.");
-      const subject = await findSubject(photo);
-      // Another picture was chosen while this one was being worked on.
-      if (mine !== turn) return;
+      // Another picture was chosen while this one was being opened.
+      if (mine !== opening) return;
       strokes.length = 0;
-      source = { file, photo, mask: canvasOf(photo.width, photo.height).ctx, subject };
+      el(root, "[data-work]").hidden = true;
+      source = { file, photo, art: canvasOf(photo.width, photo.height).ctx, mask: canvasOf(photo.width, photo.height).ctx, subject: null, rough: null, best: null };
       view.width = photo.width;
       view.height = photo.height;
-      el(root, "[data-work]").hidden = false;
-      redraw();
-      say(
-        root,
-        subject
-          ? `Done, ${photo.width} × ${photo.height} pixels. If a part is missing or left over, fix it with the brush.`
-          : "Nothing stands out in this picture. Choose Bring back and paint over what you want to keep.",
-      );
+      await find();
     });
   });
+  way.addEventListener("change", () => source?.best && settle());
 
   const options = () => {
     colour.parentElement!.hidden = backdrop.value !== "colour";

@@ -472,9 +472,18 @@ function RemoveBackground() {
   return (
     <>
       <Drop label="Choose a photo" hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
+      <p className="loaded">Your first photo also downloads the part that finds the subject, about 45 MB, from our separate file host. The photo itself never leaves your device.</p>
       <div data-work hidden>
         <canvas className="vector" data-result role="img" aria-label="Your picture without its background" />
         <div className="options">
+          <label>
+            Cut-out
+            <select data-way>
+              <option value="auto">Automatic</option>
+              <option value="all">Everything in front</option>
+              <option value="main">Main subject only</option>
+            </select>
+          </label>
           <label>
             Background
             <select data-backdrop>
