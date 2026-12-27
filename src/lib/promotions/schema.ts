@@ -78,19 +78,23 @@ export const defaultBrand = (id: AppId): Brand => {
   return { name: a.name, site: a.site, color: a.color, logo: "", about: id === "wonderapps" ? "" : `${a.name} is part of WonderApps.`, hold: false };
 };
 
-export type Recipient = { to: string; org: string };
+/** `email`: the id of the wording this person gets, when the line names one. */
+export type Recipient = { to: string; org: string; email?: string };
 
-/** Reads one person per line: "address" or "address, organisation". Repeats are dropped. */
+/** Reads one person per line: "address" or "address, organisation", and "| email id" after it for a list with several emails. Repeats are dropped. */
 export function parseRecipients(text: string): { people: Recipient[]; bad: string[] } {
   const people = new Map<string, Recipient>();
   const bad: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
     if (!raw.trim()) continue;
-    const cut = raw.search(/[,;\t]/);
-    const a = address.safeParse(cut < 0 ? raw : raw.slice(0, cut));
-    const org = line(120).safeParse(cut < 0 ? "" : raw.slice(cut + 1).replace(/\t/g, " "));
+    const bar = raw.lastIndexOf("|");
+    const who = bar < 0 ? raw : raw.slice(0, bar);
+    const email = bar < 0 ? "" : raw.slice(bar + 1).trim();
+    const cut = who.search(/[,;\t]/);
+    const a = address.safeParse(cut < 0 ? who : who.slice(0, cut));
+    const org = line(120).safeParse(cut < 0 ? "" : who.slice(cut + 1).replace(/\t/g, " "));
     if (!a.success || !org.success) bad.push(raw.trim());
-    else if (!people.has(a.data)) people.set(a.data, { to: a.data, org: org.data });
+    else if (!people.has(a.data)) people.set(a.data, { to: a.data, org: org.data, ...(email ? { email } : {}) });
   }
   return { people: [...people.values()], bad };
 }

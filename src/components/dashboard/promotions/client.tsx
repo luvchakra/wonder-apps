@@ -10,7 +10,7 @@ import { APPS, brand as brandShape, DAILY_MAX, LOGO_MAX, parseRecipients, PER_PE
 import type { SendResult } from "@/lib/promotions/send";
 import type { History, Mailbox, StoredBrand, StoredWording } from "@/lib/promotions/store";
 
-type Props = { mailbox: Mailbox | null; brands: StoredBrand[]; emails: StoredWording[]; history: History; me: string };
+type Props = { mailbox: Mailbox | null; brands: StoredBrand[]; emails: StoredWording[]; history: History; me: string; startApp?: AppId };
 type Reply = Partial<SendResult> & { ok?: boolean; error?: string; id?: string; added?: number };
 const VIEWS = ["Send", "Wording", "Branding", "Mailbox"] as const;
 const ink2 = { color: "var(--d-ink-2)" };
@@ -80,7 +80,7 @@ function Preview({ wording, brand, org = "Your organisation" }: { wording: Wordi
 
 export function Promotions(p: Props) {
   const [view, setView] = useState<(typeof VIEWS)[number]>(p.mailbox ? "Send" : "Mailbox");
-  const [app, setApp] = useState<AppId>("wonderworks");
+  const [app, setApp] = useState<AppId>(p.startApp ?? "wonderworks");
   // Kept here because a saved form is drawn afresh, and "Saved." must outlive that.
   const saving = useAction();
   const open = (v: (typeof VIEWS)[number]) => {
@@ -164,12 +164,18 @@ function SendView({ brand, emails, mailbox, history, me, goTo }: { brand: Stored
     );
 
   const { people: to, bad: unread } = parseRecipients(list);
-  const noOrg = usesOrg(email) ? to.filter((r) => !r.org) : [];
+  // A line can name its own email; the others get the one chosen above.
+  const mailFor = (r: { email?: string }) => (r.email ? emails.find((e) => e.id === r.email) : email);
+  const unknown = to.filter((r) => !mailFor(r));
+  const noOrg = to.filter((r) => !r.org && usesOrg(mailFor(r) ?? email));
+  const mixed = to.some((r) => r.email);
+  const shown = (to[0] && mailFor(to[0])) || email;
   const left = mailbox ? Math.max(0, mailbox.daily - history.last24h) : 0;
   const problem = !mailbox ? "Connect the mailbox first."
     : !brand.version ? `Check and save ${brand.name}'s branding first.`
     : brand.hold ? `${brand.name} is on hold, so only tests can be sent.`
     : unread.length ? `${unread.length === 1 ? "This line isn't" : "These lines aren't"} an email address: ${unread.slice(0, 3).join(" · ")}`
+    : unknown.length ? `${brand.name} has no email called: ${[...new Set(unknown.map((r) => r.email))].slice(0, 3).join(" · ")}`
     : noOrg.length ? `This email names the organisation. Add it after a comma for: ${noOrg.slice(0, 3).map((r) => r.to).join(" · ")}`
     : to.length > left ? `You can send ${left} more in this 24 hours. Shorten the list, or change the limit under Mailbox.`
     : null;
@@ -179,14 +185,18 @@ function SendView({ brand, emails, mailbox, history, me, goTo }: { brand: Stored
     setRunning(true);
     setResults([]);
     stop.current = false;
+    // A phone that goes to sleep would pause the run.
+    const awake = await navigator.wakeLock?.request("screen").catch(() => null);
     for (const [i, r] of to.entries()) {
       if (i) await new Promise((done) => setTimeout(done, GAP_MS));
       if (stop.current) break;
-      const answer: Reply = await post({ action: "send", id: email.id, version: email.version, brandVersion: brand.version, ...r }).catch(() => ({ outcome: "unknown" as const }));
+      const mail = mailFor(r) ?? email;
+      const answer: Reply = await post({ action: "send", id: mail.id, version: mail.version, brandVersion: brand.version, to: r.to, org: r.org }).catch(() => ({ outcome: "unknown" as const }));
       const text = answer.outcome ? OUTCOME[answer.outcome] : "Not sent";
       setResults((x) => [...x, { to: r.to, ok: answer.outcome === "sent", text: answer.error ? `${text}. ${answer.error}` : answer.copy === false ? `${text}, but the copy for you didn't go out` : text }]);
       if (STOPS.has(answer.outcome)) break;
     }
+    void awake?.release();
     setRunning(false);
     router.refresh();
   }
@@ -209,18 +219,18 @@ function SendView({ brand, emails, mailbox, history, me, goTo }: { brand: Stored
             </div>
           </div>
         </Card>
-        <Card title="2. Who gets it" hint="One per line: the address, then a comma and the organisation. The list isn't stored; only a code that stops a second copy. India only for now: many other countries need a postal address in the email.">
+        <Card title="2. Who gets it" hint="One per line: the address, then a comma and the organisation. To give someone another email than the one chosen above, end the line with | and that email's id. The list isn't stored; only a code that stops a second copy. India only for now: many other countries need a postal address in the email.">
           <div className="grid gap-4">
             <Field name="People">
               {(f) => <textarea id={f} rows={8} value={list} disabled={running} spellCheck={false} placeholder={"placements@college.example, Example College"} onChange={(e) => { setList(e.target.value); setConfirming(false); }} className={`${field} font-mono`} style={fieldStyle} />}
             </Field>
-            {to.length || unread.length ? <p role="status" className="text-sm" style={problem ? bad : ink2}>{problem ?? `${people(to.length)} on the list. ${left} can go out in this 24 hours.${mailbox?.copyTo ? ` A separate copy of each goes to ${mailbox.copyTo}.` : ""}`}</p>
+            {to.length || unread.length ? <p role="status" className="text-sm" style={problem ? bad : ink2}>{problem ?? `${people(to.length)} on the list${mixed ? `, ${new Set(to.map((r) => mailFor(r)?.id)).size} different emails` : ""}. ${left} can go out in this 24 hours.${mailbox?.copyTo ? ` A separate copy of each goes to ${mailbox.copyTo}.` : ""}`}</p>
               : problem ? <p className="text-sm" style={ink2}>{problem}</p> : null}
             {!mailbox ? <button type="button" className={`${btn} justify-self-start`} style={outline} onClick={() => goTo("Mailbox")}>Connect the mailbox</button>
               : !brand.version ? <button type="button" className={`${btn} justify-self-start`} style={outline} onClick={() => goTo("Branding")}>Open branding</button> : null}
             {confirming && !problem ? (
               <div className="rounded-xl border p-4" style={{ borderColor: "var(--d-line)" }}>
-                <p className="text-sm">Send “{email.title}” from {brand.name} to {people(to.length)}? This can&apos;t be undone.</p>
+                <p className="text-sm">Send {mixed ? "each their own email" : `“${email.title}”`} from {brand.name} to {people(to.length)}? This can&apos;t be undone.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" className={btn} style={solid} onClick={send}>Yes, send to {people(to.length)}</button>
                   <button type="button" className={btn} style={outline} onClick={() => setConfirming(false)}>Cancel</button>
@@ -244,7 +254,7 @@ function SendView({ brand, emails, mailbox, history, me, goTo }: { brand: Stored
         </Card>
       </div>
       <Card title="How it looks" hint={to[0]?.org ? `As ${to[0].org} will see it.` : undefined}>
-        <Preview wording={email} brand={brand} org={to[0]?.org || undefined} />
+        <Preview wording={shown} brand={brand} org={to[0]?.org || undefined} />
       </Card>
     </div>
   );
@@ -297,7 +307,7 @@ function WordingForm({ app, brand, stored, onSaved, action: a }: { app: AppId; b
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <Card title={stored ? "Edit the email" : "New email"} hint="Saving never sends anything.">
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void save(v); }}>
-          {input("Name", "title", "Only you see this.")}
+          {input("Name", "title", stored ? `Only you see this. Its id for a mixed list: ${stored.id}` : "Only you see this.")}
           {input("Subject", "subject")}
           <Field name="Text" hint="A blank line starts a paragraph. Start a line with “- ” for a bullet, and put **two stars** around bold words. {org} becomes the reader's organisation.">
             {(f) => <textarea id={f} rows={16} value={v.body} onChange={set("body")} className={field} style={fieldStyle} />}

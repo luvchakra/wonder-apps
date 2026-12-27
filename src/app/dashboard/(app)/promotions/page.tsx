@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Card } from "@/components/dashboard/parts";
 import { Promotions } from "@/components/dashboard/promotions/client";
 import { requireSession } from "@/lib/dashboard/session";
+import { APPS } from "@/lib/promotions/schema";
 import { readPromotions, type PromoState } from "@/lib/promotions/store";
 
 export const metadata: Metadata = { title: "Promotions" };
@@ -15,7 +16,8 @@ const PROBLEM: Record<Exclude<PromoState["state"], "ok">, { title: string; hint:
 };
 
 /** Promotional email for every app from one mailbox, each with its own name, logo and colour. */
-export default async function PromotionsPage() {
+export default async function PromotionsPage({ searchParams }: { searchParams: Promise<{ app?: string }> }) {
+  const { app } = await searchParams;
   const session = await requireSession();
   const s = await readPromotions();
   return (
@@ -29,7 +31,7 @@ export default async function PromotionsPage() {
       </header>
       {s.unreadable ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>{s.unreadable} saved {s.unreadable === 1 ? "record" : "records"} couldn&apos;t be shown because the stored data has an unexpected shape.</p> : null}
       {s.state === "ok" ? (
-        <Promotions mailbox={s.mailbox} brands={s.brands} emails={s.emails} history={s.history} me={session.email} />
+        <Promotions mailbox={s.mailbox} brands={s.brands} emails={s.emails} history={s.history} me={session.email} startApp={APPS.find((a) => a.id === app)?.id} />
       ) : (
         <Card title={PROBLEM[s.state].title} hint={PROBLEM[s.state].hint}>{null}</Card>
       )}

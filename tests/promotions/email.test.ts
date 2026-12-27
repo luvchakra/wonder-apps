@@ -56,3 +56,8 @@ test("a name that starts with The isn't given a second one", () => {
   const m = render(sampleWording(), sampleBrand({ name: "The Sample" }), "", "");
   for (const x of [m.html, m.text]) assert.ok(x.includes("The Sample team") && !x.includes("The The"));
 });
+
+test("a line can name its own email", () => {
+  const r = parseRecipients("a@b.example, College, Pune | wise-early\nc@d.example|one\ne@f.example, Charity |");
+  assert.deepEqual(r, { people: [{ to: "a@b.example", org: "College, Pune", email: "wise-early" }, { to: "c@d.example", org: "", email: "one" }, { to: "e@f.example", org: "Charity" }], bad: [] });
+});
