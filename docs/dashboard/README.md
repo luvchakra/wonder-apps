@@ -395,6 +395,21 @@ unanswered `ask` are listed even when they aren't in the top 8.
   Dynamic email, Developer settings). Everyone else sees the buttons.
 - Code: `ticket-question.ts` (what is asked), `ticket-answer.ts` (links and saving), `ticket-email.ts`, all in `src/lib/plans/`.
 
+## Notices
+
+Every 20 minutes `/api/cron/notices` (`src/lib/notices/`) emails `NOTICE_EMAIL_TO` when an app has a new account or a
+free tool was used. There is no default address, so unset means nothing is sent.
+
+- New accounts come from each app's `wonderapps_dashboard.new_members_by_source` view, so our own test accounts are left
+  out by each app's rules. Tool use comes from `private.site_usage`: files opened and results saved.
+- It compares the last seven days' totals with those of the check before (`private.notices_seen`, migration `0022`).
+  Everything since that check goes in one email per app, and one for the tools. The first check of an app only notes
+  where it stands.
+- An email says how many and from where, never who: the portal can't read names or addresses.
+- The totals are noted after the email has left, so a failed send is tried again. An app that can't be read is tried
+  again too; nothing is lost if it comes back within a week.
+- It uses the site's own mailbox, never the promotions one.
+
 ## WonderApps itself
 
 `/dashboard/wonderapps` shows how this site is used. It is in `reported` (`registry.ts`), not in `apps`, so

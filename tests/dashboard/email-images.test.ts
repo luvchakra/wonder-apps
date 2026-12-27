@@ -26,7 +26,7 @@ test("the ticket email loads no pictures and hides no text, in both its versions
 });
 
 test("the contact, sign-in and alert emails load no pictures and hide no text", () => {
-  for (const f of ["src/lib/contact-email.ts", "src/lib/dashboard/sign-in-email.ts", "src/lib/dashboard/alerts.ts"]) {
+  for (const f of ["src/lib/contact-email.ts", "src/lib/dashboard/sign-in-email.ts", "src/lib/dashboard/alerts.ts", "src/lib/notices/email.ts"]) {
     assert.doesNotMatch(readFileSync(f, "utf8"), LOADS_OR_HIDES, f);
   }
 });

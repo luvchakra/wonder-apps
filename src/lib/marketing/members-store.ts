@@ -1,7 +1,7 @@
 import "server-only";
 import { restRpc } from "@/lib/content/supabase";
 import { readTotals } from "@/lib/dashboard/db";
-import { memberRows, type AppMembers } from "./members";
+import { memberRows, type AppMembers, type MemberRow } from "./members";
 import { APPS, type AppId } from "./schema";
 
 /** Reads each app's totals through its read-only role and keeps them (private.member_sources, migration 0020). */
@@ -39,10 +39,16 @@ export async function readMembers(): Promise<AppMembers[]> {
   }
 }
 
-async function one(app: AppId): Promise<string | null> {
+/** One app's totals as they are now, or why there are none. */
+export async function readApp(app: AppId): Promise<{ rows: MemberRow[]; problem: null } | { rows: null; problem: string }> {
   const r = await readTotals(CONNECTIONS[app]!, SQL);
-  const rows = Array.isArray(r) ? memberRows(r) : null;
-  const problem = typeof r === "string" ? r : rows ? null : "The app's numbers have an unexpected shape.";
+  if (typeof r === "string") return { rows: null, problem: r };
+  const rows = memberRows(r);
+  return rows ? { rows, problem: null } : { rows: null, problem: "The app's numbers have an unexpected shape." };
+}
+
+async function one(app: AppId): Promise<string | null> {
+  const { rows, problem } = await readApp(app);
   await restRpc("member_sources_store", { write_key: key(), p_app: app, p_rows: rows ?? [], p_problem: problem });
   return problem;
 }

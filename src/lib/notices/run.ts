@@ -1,0 +1,74 @@
+import "server-only";
+import { restRpc } from "@/lib/content/supabase";
+import { dashboardConfig } from "@/lib/dashboard/config";
+import { sendMail } from "@/lib/dashboard/mail";
+import type { SiteUsage } from "@/lib/dashboard/types";
+import { addDays, zonedDate } from "@/lib/dashboard/window";
+import { MEMBER_APPS, readApp } from "@/lib/marketing/members-store";
+import { memberCounts, newAccounts, newToolUses, NOTICE_DAYS, sameCounts, toolCounts, type Added, type Counts } from "./changes";
+import { newAccountsEmail, toolUseEmail } from "./email";
+
+type Outcome = "first" | "nothing" | "sent" | "not_connected" | "not_recorded" | "failed";
+type Watched = { id: string; read: (from: string) => Promise<Counts | "not_connected" | "not_recorded" | null>; added: (seen: Counts, now: Counts, from: string) => Added[]; email: (added: Added[]) => { subject: string; html: string; text: string } };
+
+/**
+ * Compares today's totals with those of the last check and emails what was added. The first look at anything only
+ * notes where it stands. The totals are noted after the email has left, so a failed send is tried again next time;
+ * a repeat carries the same message id and shows as one email.
+ */
+export async function runNotices(to: string[], now = new Date()): Promise<Record<string, Outcome>> {
+  const write_key = process.env.PROGRESS_WRITE_KEY || "";
+  const timeZone = dashboardConfig.timeZone();
+  const today = zonedDate(now, timeZone);
+  const from = addDays(today, -NOTICE_DAYS);
+  const opts = { now, timeZone, origin: dashboardConfig.origin() };
+  const watched: Watched[] = [
+    ...MEMBER_APPS.map(
+      (a): Watched => ({
+        id: `accounts-${a.id}`,
+        read: async (f) => {
+          const r = await readApp(a.id);
+          if (r.rows) return memberCounts(r.rows, f);
+          if (r.problem === "not_connected" || r.problem === "not_recorded") return r.problem;
+          return null;
+        },
+        added: newAccounts,
+        email: (added) => newAccountsEmail(a.name, { ...opts, added }),
+      }),
+    ),
+    {
+      id: "tools",
+      read: async (f) => toolCounts((await restRpc<SiteUsage>("site_usage", { write_key, p_from: f, p_to: today })).rows, f),
+      added: newToolUses,
+      email: (added) => toolUseEmail({ ...opts, added }),
+    },
+  ];
+
+  const seen = new Map((await restRpc<{ id: string; counts: Counts; at: string }[]>("notices_seen_read", { write_key })).map((s) => [s.id, s]));
+  const found = await Promise.all(watched.map((w) => w.read(from).catch(() => null)));
+  const out: Record<string, Outcome> = {};
+  // One at a time, because the mailbox may refuse many connections at once.
+  for (const [i, w] of watched.entries()) {
+    const counts = found[i];
+    if (counts === null || typeof counts === "string") {
+      out[w.id] = counts ?? "failed";
+      continue;
+    }
+    const last = seen.get(w.id);
+    const store = () => restRpc("notices_seen_store", { write_key, p_id: w.id, p_counts: counts });
+    try {
+      const added = last ? w.added(last.counts, counts, from) : [];
+      if (last && added.length) {
+        const total = Object.values(counts).reduce((s, n) => s + n, 0);
+        const sent = await sendMail({ to, ...w.email(added), messageKey: `notice-${w.id}-${Date.parse(last.at)}-${total}` });
+        if (!sent.ok) throw new Error(`send failed: ${sent.reason}`);
+      }
+      if (!last || !sameCounts(last.counts, counts)) await store();
+      out[w.id] = !last ? "first" : added.length ? "sent" : "nothing";
+    } catch (e) {
+      console.error(`[notices] ${w.id}:`, e instanceof Error ? e.message : e);
+      out[w.id] = "failed";
+    }
+  }
+  return out;
+}
