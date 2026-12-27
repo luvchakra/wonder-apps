@@ -85,6 +85,11 @@ of a column the same file didn't add, or an insert that overwrites rows already 
 history. A version that was on its way when the site was rolled back is kept off, because it would undo the
 rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. 
 
+The check reads the SQL in the pull request. It looks into `DO` blocks, functions the same file creates and runs, and
+SQL written as text inside them. **It can't see what a function already in the database does**, or SQL put together from
+table contents. When a migration calls such a function and that could change stored rows, say so in the pull request
+and treat it as one that can lose data: ask first.
+
 It asks before the merge, because an app's migrations can reach the live database at the merge or even before it:
 the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.
 **Never merge past it, and never run such a migration on a live database before it is green**, by hand either:
