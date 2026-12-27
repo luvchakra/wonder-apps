@@ -72,7 +72,8 @@ export async function compressTo(file: File, maxBytes: number) {
   const image = await decode(file);
   const { width, height } = image;
   try {
-    if (file.type === "image/jpeg" && file.size <= maxBytes) return { blob: file as Blob, width, height, unchanged: true };
+    // A picture already under the limit stays as it is: a JPG copy would lose quality and is often larger.
+    if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= maxBytes) return { blob: file as Blob, width, height, unchanged: true };
     for (let scale = 1; Math.max(width, height) * scale >= 16; scale *= 0.85) {
       const canvas = flat(image, scale);
       const blob = await bestQuality(canvas, maxBytes);

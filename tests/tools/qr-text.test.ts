@@ -8,6 +8,7 @@ test("links get https only when they have no scheme", () => {
   assert.equal(qrText("link", { link: "shop.example.com:8080/x" }), "https://shop.example.com:8080/x");
   assert.throws(() => qrText("link", { link: "hello" }), /web address/);
   assert.throws(() => qrText("link", { link: "two words.com" }), /web address/);
+  assert.throws(() => qrText("link", { link: "javascript:alert(1)" }), /won’t open/);
 });
 
 test("UPI codes keep the @ and check the amount", () => {
@@ -25,6 +26,8 @@ test("WiFi names and passwords are escaped, and spaces in them kept", () => {
 test("WhatsApp, contact and email", () => {
   assert.equal(qrText("whatsapp", { number: "+91 98765-43210", message: "Hi there" }), "https://wa.me/919876543210?text=Hi%20there");
   assert.throws(() => qrText("whatsapp", { number: "12" }), /country code/);
+  assert.throws(() => qrText("whatsapp", { number: "98765 43210" }), /\+ and the country code/);
+  assert.equal(qrText("whatsapp", { number: "+65 9123 4567" }), "https://wa.me/6591234567");
   assert.equal(qrText("contact", { name: "Asha, R", mobile: "+911234" }), "BEGIN:VCARD\nVERSION:3.0\nN:;Asha\\, R;;;\nFN:Asha\\, R\nTEL;TYPE=CELL:+911234\nEND:VCARD");
   assert.equal(qrText("email", { to: "a@b.co", subject: "Hi & bye" }), "mailto:a@b.co?subject=Hi%20%26%20bye");
 });
