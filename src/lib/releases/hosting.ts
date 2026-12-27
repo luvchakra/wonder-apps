@@ -59,18 +59,38 @@ async function call(key: string, team: string | null, path: string, body?: objec
 }
 const api = (h: Hosting, path: string, body?: object) => call(h.key, h.team, path, body);
 
+const looksRight = (key: string) => /^[A-Za-z0-9_-]{20,200}$/.test(key);
+const NO_VAULT = "Keys can't be stored on this deployment (CONNECTIONS_KEY_SECRET isn't set).";
+const save = (app: AppId, key: string, project: string, team: string | null, actor: string) => saveKey(app, { sealed: seal(ref(app), Buffer.from(key)), last4: key.slice(-4), project, team }, actor);
+
+/** Takes a key from an app's own project. It must open the project behind the app's live address, and only that one. */
+export async function handOver(app: AppId, team: string, raw: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const key = raw.trim();
+  if (!looksRight(key)) return { ok: false, error: "That doesn't look like a key." };
+  if (!vaultReady()) return { ok: false, error: NO_VAULT };
+  const { status, json } = await call(key, team, `/v4/aliases/${HOSTS[app]}`);
+  if (status >= 500) throw new Error(`Vercel answered ${status}`);
+  if (status !== 200 || typeof json.projectId !== "string") return { ok: false, error: `That key can't reach the project behind ${HOSTS[app]}.` };
+  // A key for a whole account can describe itself and names no project. One that may not ask is a limited one.
+  const self = await call(key, team, "/v5/user/tokens/current");
+  if (self.status !== 200 && ![401, 403, 404].includes(self.status)) throw new Error(`Vercel answered ${self.status}`);
+  if (self.status === 200 && (self.json.token as { projectId?: unknown } | undefined)?.projectId !== json.projectId) return { ok: false, error: "That key isn't limited to this one project. Make it with the project's id." };
+  await save(app, key, json.projectId, team, "The app's own project");
+  return { ok: true };
+}
+
 /** Checks a pasted key against the app's live address, works out its project, and stores it encrypted. */
 export async function connect(app: AppId, raw: string, actor: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const key = raw.trim();
-  if (!/^[A-Za-z0-9_-]{20,200}$/.test(key)) return { ok: false, error: "That doesn't look like a key. Copy it again, without spaces." };
-  if (!vaultReady()) return { ok: false, error: "Keys can't be stored on this deployment (CONNECTIONS_KEY_SECRET isn't set)." };
+  if (!looksRight(key)) return { ok: false, error: "That doesn't look like a key. Copy it again, without spaces." };
+  if (!vaultReady()) return { ok: false, error: NO_VAULT };
   const teams = await call(key, null, "/v2/teams?limit=50");
   if (teams.status === 401 || teams.status === 403) return { ok: false, error: "Vercel refused that key." };
   const ids = ((teams.json.teams ?? []) as { id: string }[]).map((t) => t.id);
   for (const team of [...ids, null]) {
     const { status, json } = await call(key, team, `/v4/aliases/${HOSTS[app]}`);
     if (status !== 200 || typeof json.projectId !== "string") continue;
-    await saveKey(app, { sealed: seal(ref(app), Buffer.from(key)), last4: key.slice(-4), project: json.projectId, team }, actor);
+    await save(app, key, json.projectId, team, actor);
     return { ok: true };
   }
   return { ok: false, error: `That key can't reach the project behind ${HOSTS[app]}. Make it in the Vercel account that owns the app.` };

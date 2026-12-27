@@ -122,6 +122,9 @@ CI/CD page (or the change request that is live) → Roll back → choose the ver
   stored data in a way the older one may not understand.
 - It needs a hosting key for the app: `/dashboard/cicd` → the app → Rollback key, or
   `RELEASE_HOSTING_KEY` for this site. It is stored encrypted, like Connections.
+- An app's own project can hand its key over itself: `POST /api/releases/key` with `app`, `team` and `key`. The portal
+  keeps it only if it opens the project behind that app's live address and no other project. The founder approved one
+  such key per app on 2026-12-27.
 
 ### Database changes that can be rolled back
 
@@ -212,4 +215,4 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
 5. Every build of the repository sends the signal, a test site's too. `release-start.yml` runs only for production
    builds of `main`. If the repository feeds two Vercel projects, check the project there as well.
 6. Merge that, then add the "Release gate" deployment check to the app's Vercel project.
-7. For one-click rollback, add a hosting key limited to that project on the CI/CD page.
+7. For one-click rollback, hand over a hosting key limited to that project (Rolling back, above).
