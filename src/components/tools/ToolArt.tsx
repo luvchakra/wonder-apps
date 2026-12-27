@@ -174,6 +174,17 @@ const art: Record<string, ReactNode> = {
       <path d="m59.5 44 4 4 7-8" className="art-line" />
     </>
   ),
+  "remove-background": (
+    <>
+      <rect x="4" y="12" width="36" height="40" rx="3" className="art-shade" />
+      <circle cx="22" cy="28" r="6.5" className="art-ink" />
+      <path d="M11 51c0-9 4-14 11-14s11 5 11 14z" className="art-ink" />
+      <Arrow x={45} />
+      <rect x="60" y="12" width="32" height="40" rx="3" className="art-line" strokeDasharray="4 4" />
+      <circle cx="76" cy="28" r="6.5" className="art-on" />
+      <path d="M65 51c0-9 4-14 11-14s11 5 11 14z" className="art-on" />
+    </>
+  ),
   "picture-to-svg": (
     <>
       <Photo x={4} y={16} w={34} h={30} />

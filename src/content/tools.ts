@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "bank" | "resume";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "bank" | "resume";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -202,7 +202,7 @@ export const tools: ToolPage[] = [
       },
     ],
     app: "wonderworks",
-    related: ["passport-photo-sheet", "photo-with-name-and-date", "increase-image-size-in-kb", "signature-resizer"],
+    related: ["passport-photo-sheet", "remove-background", "photo-with-name-and-date", "increase-image-size-in-kb", "signature-resizer"],
     preset: "photo",
   },
   {
@@ -534,6 +534,28 @@ export const tools: ToolPage[] = [
     related: ["photo-resizer", "merge-pdf", "sign-pdf"],
   },
   {
+    slug: "remove-background",
+    tool: "cutout",
+    name: "Remove background",
+    blurb: "Cut out a person, pet or product, on clear, white or any colour.",
+    title: "Remove background from image: free, full size, no upload",
+    description: "Remove the background from a photo and save a transparent PNG, or a white or coloured one. Full size, no watermark, no sign-up, not uploaded.",
+    h1: "Remove background from an image",
+    intro: "Add a photo and get the person, pet or product on its own, at full size and without a watermark.",
+    steps: ["Choose a photo. The background goes by itself.", "Pick see-through, white or a colour, and fix any spot with the brush.", "Select Download."],
+    faq: [
+      privacy,
+      { q: "Is it really free at full size?", a: "Yes. No watermark, no sign-up and no small preview. Photos above 12 megapixels are made smaller to fit that." },
+      { q: "Which photos work best?", a: "One clear subject that stands out from what is behind it: a person, a pet, shoes, a cup. Loose hair, glass, thin straps and crowded scenes come out less clean." },
+      { q: "It cut off a part, or left something. What now?", a: "Under Brush, choose Bring back or Erase and paint over the spot. Undo takes back one stroke at a time." },
+      { q: "Can I use it for product photos?", a: "Yes. Choose White as the background and download a JPG. Marketplaces have their own rules for size and margins, so check those too." },
+      { q: "Can I use it for a passport or visa photo?", a: "Check first. Many authorities refuse photos that were changed on a computer. A new photo against a plain wall is safer." },
+      { q: "Why is the first picture slower?", a: "Your browser first loads the part that finds the subject, about 9 MB. After that it works on your own device." },
+    ],
+    app: "wondercreator",
+    related: ["photo-resizer", "compress-image", "picture-to-svg"],
+  },
+  {
     slug: "picture-to-svg",
     tool: "svg",
     name: "Picture to SVG",
@@ -552,7 +574,7 @@ export const tools: ToolPage[] = [
       { q: "Why do the edges look rough?", a: "The picture is probably small or a heavily compressed JPG. Start from the largest copy you have, and set Small details to Clean up." },
     ],
     app: "wondercreator",
-    related: ["photo-resizer", "compress-image", "sign-pdf"],
+    related: ["remove-background", "photo-resizer", "compress-image"],
   },
   {
     slug: "email-to-pdf",

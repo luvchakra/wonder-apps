@@ -831,3 +831,63 @@ test("every tool has its own title and description, short enough for a search re
     seen.add(title).add(description);
   }
 });
+
+test("removes a background, takes fixes with the brush, and saves at full size", async ({ context }) => {
+  const maker = await context.newPage();
+  const jpg = await maker.evaluate(() => {
+    const c = Object.assign(document.createElement("canvas"), { width: 1200, height: 900 });
+    const x = c.getContext("2d")!;
+    const wall = x.createLinearGradient(0, 0, 0, 900);
+    wall.addColorStop(0, "#b9c4cc");
+    wall.addColorStop(1, "#7d8a92");
+    x.fillStyle = wall;
+    x.fillRect(0, 0, 1200, 900);
+    const ball = x.createRadialGradient(540, 380, 20, 600, 450, 220);
+    ball.addColorStop(0, "#ff9a8a");
+    ball.addColorStop(1, "#b0150f");
+    x.fillStyle = ball;
+    x.beginPath();
+    x.arc(600, 450, 220, 0, 7);
+    x.fill();
+    return c.toDataURL("image/jpeg", 0.95).split(",")[1];
+  });
+  const page = await open(context, "/tools/remove-background");
+  await give(page, save("ball.jpg", Buffer.from(jpg, "base64")));
+  await status(page).filter({ hasText: "Done, 1200 × 900" }).waitFor({ timeout: 30_000 });
+  const at = async (bytes: Buffer, type: string, points: number[][]) =>
+    maker.evaluate(
+      async ([data, type, points]) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data as string), (c) => c.charCodeAt(0))], { type: type as string }));
+        const x = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+        x.drawImage(image, 0, 0);
+        return { size: [image.width, image.height], px: (points as number[][]).map(([a, b]) => [...x.getImageData(a, b, 1, 1).data]) };
+      },
+      [bytes.toString("base64"), type, points] as const,
+    );
+  const png = await saved(page, () => page.click("[data-go]"));
+  expect(png.name).toBe("ball-no-background.png");
+  const cut = await at(png.bytes, "image/png", [[600, 450], [440, 450], [600, 280], [30, 30], [340, 450], [1100, 800]]);
+  expect(cut.size).toEqual([1200, 900]);
+  expect(cut.px.map((p) => p[3])).toEqual([255, 255, 255, 0, 0, 0]);
+
+  // Rub out the middle, bring a corner back, then undo the corner. White behind it all.
+  const view = page.locator("[data-result]");
+  const dab = async (x: number, y: number) => {
+    const box = (await view.boundingBox())!;
+    await view.click({ position: { x: box.width * x, y: box.height * y } });
+  };
+  await page.selectOption("[data-brush]", "erase");
+  await dab(0.5, 0.5);
+  await page.selectOption("[data-brush]", "keep");
+  await dab(0.1, 0.1);
+  await dab(0.9, 0.9);
+  await page.click("[data-undo]");
+  await page.selectOption("[data-backdrop]", "white");
+  const white = await saved(page, () => page.click("[data-go]"));
+  expect(white.name).toBe("ball-no-background.jpg");
+  const { px } = await at(white.bytes, "image/jpeg", [[600, 450], [120, 90], [1080, 810], [600, 280]]);
+  expect(px[2]).toEqual([255, 255, 255, 255]);
+  expect(px[0]).toEqual([255, 255, 255, 255]);
+  expect(px[1][0]).toBeLessThan(215);
+  expect(px[3][1]).toBeLessThan(120);
+});

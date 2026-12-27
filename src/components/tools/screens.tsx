@@ -441,6 +441,54 @@ function ResumeChecker() {
   );
 }
 
+function RemoveBackground() {
+  return (
+    <>
+      <Drop label="Choose a photo" hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
+      <div data-work hidden>
+        <canvas className="vector" data-result role="img" aria-label="Your picture without its background" />
+        <div className="options">
+          <label>
+            Background
+            <select data-backdrop>
+              <option value="clear">See-through</option>
+              <option value="white">White</option>
+              <option value="colour">A colour</option>
+            </select>
+          </label>
+          <label hidden>
+            Colour
+            <input type="color" data-colour defaultValue="#ffd400" />
+          </label>
+          <label>
+            Brush
+            <select data-brush>
+              <option value="off">Off</option>
+              <option value="erase">Erase</option>
+              <option value="keep">Bring back</option>
+            </select>
+          </label>
+          <label hidden>
+            Brush size
+            <select data-width defaultValue="24">
+              <option value="10">Small</option>
+              <option value="24">Medium</option>
+              <option value="56">Large</option>
+            </select>
+          </label>
+          <button className="link" type="button" data-undo hidden disabled>
+            Undo
+          </button>
+          <button className="go" type="button" data-go>
+            Download PNG
+          </button>
+        </div>
+      </div>
+      <Status />
+    </>
+  );
+}
+
 function PictureToSvg() {
   return (
     <>
@@ -595,6 +643,8 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <Bank />;
     case "resume":
       return <ResumeChecker />;
+    case "cutout":
+      return <RemoveBackground />;
     case "svg":
       return <PictureToSvg />;
     case "email":

@@ -17,6 +17,9 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// The background remover's worker alone may compile WebAssembly; the pages may not.
+const cutoutCsp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -32,6 +35,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/((?!api/).*)", headers: securityHeaders },
+      { source: "/cutout/worker.mjs", headers: [{ key: "Content-Security-Policy", value: cutoutCsp }] },
       // The applicant's status link carries a private token: never pass it on as a referrer.
       { source: "/careers/status", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // So does the link in a ticket email.

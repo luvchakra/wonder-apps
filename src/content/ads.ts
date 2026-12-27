@@ -50,7 +50,7 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     id: "photos",
     title: "Photos and images",
     rows: [
-      { tools: ["compress-image", "photo-resizer"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel." },
+      { tools: ["compress-image", "photo-resizer", "remove-background"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel." },
       { tools: ["increase-image-size-in-kb", "picture-to-svg"], app: "wondercreator", feature: "Making the next version? Every one is kept, so you can go back." },
     ],
   },

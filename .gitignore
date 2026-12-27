@@ -58,5 +58,6 @@ next-env.d.ts
 /test-results/
 /unit.xml
 
-# pdf.js files copied at install (scripts/copy-pdfjs.mjs)
+# Files copied at install (scripts/copy-tool-files.mjs)
 /public/pdfjs/
+/public/cutout/run/
