@@ -1,7 +1,8 @@
 import { addDays } from "@/lib/dashboard/window";
-import { UNLIMITED, type Activity, type AppId, type Kind, type Place } from "./schema";
+import { BANKED, UNLIMITED, type Account, type Activity, type AppId, type Kind, type Place } from "./schema";
 
 type Item = Activity & { id: string };
+type Channel = Pick<Account, "bank"> & { app: AppId; platform: Place };
 /** done; ready to go out; waits for the founder's yes; or its day has passed. */
 export type SlotState = "done" | "planned" | "waiting" | "late";
 export type Slot = { key: string; id: string; app: AppId; platform: Place; kind: Kind; title: string; day: string; time: string; state: SlotState; link: string };
@@ -24,17 +25,39 @@ export function progressOf(a: Activity): { done: number; total: number } | null 
   return a.progress?.total ? a.progress : null;
 }
 
+/** The day this video's channel began a bank, or "". Until the bank is big enough only today's videos have times. */
+export const bankSince = (a: Activity, channels: Channel[]) => (BANKED.has(a.kind) && channels.find((c) => c.app === a.app && c.platform === a.platform)?.bank) || "";
+
+export type Bank = { app: AppId; since: string; done: number; total: number };
+/** How many videos of each app's bank are up, over the channels that are building one. */
+export function banks(list: Item[], channels: Channel[]): Bank[] {
+  const out = new Map<AppId, Bank>();
+  for (const c of channels) {
+    if (!c.bank) continue;
+    const b = out.get(c.app) ?? { app: c.app, since: c.bank, done: 0, total: 0 };
+    for (const a of list) {
+      if (a.app !== c.app || a.platform !== c.platform || !BANKED.has(a.kind)) continue;
+      const p = a.status === "running" ? progressOf(a) : a.status === "done" && a.day >= c.bank ? { done: 1, total: 1 } : a.status === "planned" || a.status === "approved" ? { done: 0, total: 1 } : null;
+      b.done += p?.done ?? 0;
+      b.total += p?.total ?? 0;
+    }
+    out.set(c.app, { ...b, since: c.bank < b.since ? c.bank : b.since });
+  }
+  return [...out.values()];
+}
+
 const byTime = (a: Slot, b: Slot) => `${a.day} ${a.time || "99"} ${a.key}`.localeCompare(`${b.day} ${b.time || "99"} ${b.key}`);
 
-/** Everything with a date, one slot per post, soonest first. Ideas, skipped work and jobs without parts have no slot. */
-export function slots(list: Item[], today: string, approval: boolean): Slot[] {
+/** Everything with a date, one slot per post, soonest first. A channel that is building a bank shows its videos of today, and what is out or waits for a yes. Ideas, skipped work and jobs without parts have no slot. */
+export function slots(list: Item[], today: string, approval: boolean, channels: Channel[] = []): Slot[] {
+  const banked = new Set(list.filter((a) => bankSince(a, channels)).map((a) => a.id));
   return list.flatMap((a): Slot[] => {
     const base = { id: a.id, app: a.app, platform: a.platform, kind: a.kind };
     if (a.status === "running") return partsOf(a).map((p, i) => ({ ...base, key: `${a.id}-${i}`, title: p.title, day: p.day, time: p.time, link: p.link, state: p.link ? "done" : p.day < today ? "late" : "planned" }));
     if (!a.day || a.status === "idea" || a.status === "skipped") return [];
     const state = a.status === "done" ? "done" : a.day < today ? "late" : approval && a.status === "planned" ? "waiting" : "planned";
     return [{ ...base, key: a.id, title: a.title, day: a.day, time: a.time, link: a.link, state }];
-  }).sort(byTime);
+  }).filter((s) => s.state === "done" || s.state === "waiting" || s.day === today || !banked.has(s.id)).sort(byTime);
 }
 
 export type Topic = { title: string; app: AppId; slots: Slot[] };

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Camera, Check, Globe, Mail, SquarePlay, type LucideIcon } from "lucide-react";
 import { addDays } from "@/lib/dashboard/window";
-import { monthDays, slots, topics, type Slot, type SlotState } from "@/lib/marketing/calendar";
+import { banks, monthDays, slots, topics, type Slot, type SlotState } from "@/lib/marketing/calendar";
 import { weekStart } from "@/lib/marketing/rules";
 import { APPS, isApp, KINDS, PLACES, type AppId, type Place } from "@/lib/marketing/schema";
 import type { Marketing } from "@/lib/marketing/store";
@@ -35,6 +35,21 @@ function Mark({ s }: { s: Slot }) {
   return s.state === "done" && s.link ? <a href={s.link} target="_blank" rel="noreferrer" title={label} className={`${cls} underline underline-offset-2`}>{body}</a> : <span title={label} className={cls}>{body}</span>;
 }
 
+/** One day. Today starts with what is still to come; what is out is folded under it. */
+function Day({ list, now }: { list: Slot[]; now: boolean }) {
+  const [out, next] = [list.filter((s) => s.state === "done"), list.filter((s) => s.state !== "done")];
+  if (!now || !out.length) return <DayPosts list={list} />;
+  return (
+    <>
+      {next.length ? <DayPosts list={next} /> : null}
+      <details className={next.length ? "mt-2" : ""}>
+        <summary className="flex min-h-9 cursor-pointer items-center gap-1 text-xs" style={ink2}><Check className="size-3.5" style={{ color: "#5fd35f" }} aria-hidden />{out.length} done today</summary>
+        <DayPosts list={out} />
+      </details>
+    </>
+  );
+}
+
 function DayPosts({ list }: { list: Slot[] }) {
   if (!list.length) return <p className="text-xs" style={soft}>Nothing</p>;
   return (
@@ -55,7 +70,8 @@ function DayPosts({ list }: { list: Slot[] }) {
 
 /** Every dated post of every app, as a week or a month. It shows the plan; nothing is posted from here. */
 export function Calendar({ m, today, choice, apps }: { m: Marketing; today: string; choice: CalendarChoice; apps: AppId[] }) {
-  const all = slots(m.activities.filter((a) => !choice.app || a.app === choice.app), today, m.controls.approval);
+  const all = slots(m.activities.filter((a) => !choice.app || a.app === choice.app), today, m.controls.approval, m.accounts);
+  const building = banks(m.activities, m.accounts).filter((b) => !choice.app || b.app === choice.app);
   const byDay = Map.groupBy(all, (s) => s.day);
   const on = (d: string) => byDay.get(d) ?? [];
   const month = choice.view === "month";
@@ -76,7 +92,7 @@ export function Calendar({ m, today, choice, apps }: { m: Marketing; today: stri
   return (
     <section id="calendar" aria-label="Calendar" className="dash-card scroll-mt-4 p-5">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}>{month ? text(first, { month: "long", year: "numeric" }) : `${text(week[0], { day: "numeric", month: "short" })} to ${text(week[6], { day: "numeric", month: "short" })}`}</h2>
+        <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}>{month ? text(first, { month: "long", year: "numeric" }) : `${text(week[0], { day: "numeric", month: "short" })} to ${text(week[6], { day: "numeric", month: "short" })}`}<span className="ml-2 text-xs font-normal" style={soft}>All times in IST</span></h2>
         <nav aria-label="Calendar" className="flex flex-wrap gap-1.5">
           {pill(go({ day: back }), "‹", false, month ? "Month before" : "7 days before")}
           {pill(go({ day: today }), "Today")}
@@ -86,6 +102,12 @@ export function Calendar({ m, today, choice, apps }: { m: Marketing; today: stri
           {pill(go({ view: "month" }), "Month", month)}
         </nav>
       </header>
+      {building.map((b) => (
+        <p key={b.app} className="mb-4 rounded-md border-l-[3px] px-3 py-2 text-sm" style={{ borderColor: appOf(b.app).color, background: "rgb(255 255 255 / 0.04)", color: "#fff" }}>
+          {appOf(b.app).name}: building a bank of videos, from {text(b.since, { day: "numeric", month: "long" })}
+          <span className="tabular-nums" style={ink2}> · {b.done} of {b.total} up · one after another, as soon as each is ready; today&apos;s times are estimates</span>
+        </p>
+      ))}
       {month ? (
         <div className="grid grid-cols-7 border-l border-t" style={line}>
           {week.map((d) => <p key={d} className="border-b border-r px-1.5 py-1 text-xs" style={{ ...line, ...soft }}>{text(d, { weekday: "short" })}</p>)}
@@ -107,20 +129,19 @@ export function Calendar({ m, today, choice, apps }: { m: Marketing; today: stri
       ) : (
         <>
           <div className="hidden grid-cols-7 gap-2 xl:grid">
-            {week.map((d) => <div key={d} className="min-w-0 border-t pt-2" style={{ borderColor: d === today ? "#fff" : "var(--d-line)" }}><div className="mb-2">{heading(d)}</div><DayPosts list={on(d)} /></div>)}
+            {week.map((d) => <div key={d} className="min-w-0 border-t pt-2" style={{ borderColor: d === today ? "#fff" : "var(--d-line)" }}><div className="mb-2">{heading(d)}</div><Day list={on(d)} now={d === today} /></div>)}
           </div>
           <div className="xl:hidden">
             {week.map((d) => (
               <details key={d} open={d === choice.day || undefined} className="border-t" style={line}>
                 <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3">{heading(d)}<span className="text-xs tabular-nums" style={soft}>{on(d).length || "Nothing"}</span></summary>
-                <div className="pb-3"><DayPosts list={on(d)} /></div>
+                <div className="pb-3"><Day list={on(d)} now={d === today} /></div>
               </details>
             ))}
           </div>
         </>
       )}
       <footer className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" style={soft}>
-        <span>India time</span>
         <nav aria-label="Calendar app" className="flex flex-wrap gap-1.5">
           {pill(go({ app: null }), "All apps", !choice.app)}
           {apps.map((id) => (
