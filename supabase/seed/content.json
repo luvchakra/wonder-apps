@@ -2098,13 +2098,13 @@
       ],
       "screens": [
         {
-          "alt": "WonderID product site on desktop: 'Govern every identity. Verify every access.' above a tenant overview",
+          "alt": "WonderID product site on desktop, showing one directory of people, external users, machine identities and AI agents",
           "src": "/screenshots/wonderid/home-desktop.webp",
           "kind": "desktop",
-          "caption": "The product site — every identity governed, starting with AI agents"
+          "caption": "The product site: people, machines and AI agents in one directory"
         },
         {
-          "alt": "WonderID product site on a phone with the tenant overview preview",
+          "alt": "WonderID product site on a phone: 'Govern every identity. Verify every access.'",
           "src": "/screenshots/wonderid/home-mobile.webp",
           "kind": "mobile",
           "caption": "The same, on a phone"
