@@ -6,8 +6,8 @@ import { HOME_RESTORE_KEY } from "./ScrollMemory";
 
 /**
  * Returns the reader to the main WonderApps page, at the spot they left it.
- * Used in the nav bar and above the footer. The main page hides it with CSS (`[data-home]` in
- * globals.css), not by checking the pathname: when hosting re-renders the main page, the server's
+ * Used in the nav bar and above the footer. The main page and the portfolio hide it with CSS (`[data-home]` and `[data-no-back]`
+ * in globals.css), not by checking the pathname: when hosting re-renders the main page, the server's
  * pathname isn't "/", so the check put the button in that page and broke its hydration.
  */
 export function BackToMain({ variant = "nav", onNavigate }: { variant?: "nav" | "footer"; onNavigate?: () => void }) {

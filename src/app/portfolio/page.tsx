@@ -33,6 +33,7 @@ export default async function Portfolio() {
   const citedFigures = startups.reduce((n, s) => n + s.market.figures.length, 0);
   return (
     <>
+      <div data-no-back hidden />
       <Hero products={startups.map(({ slug, name, category, accent, screens }) => ({ slug, name, category, accent, screens }))} />
 
       {/* Snapshot */}
