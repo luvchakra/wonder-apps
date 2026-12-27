@@ -11,6 +11,8 @@ export const site = {
   contactPath: "/contact",
   /** Same inbox for every product — the respective business name is what changes next to it in copy. */
   contactEmail: "connect@wonderapps.biz",
+  /** WonderApps' own accounts, not an app's: those come from the portal's Marketing menu. */
+  accounts: [{ app: "wonderapps", platform: "reddit", handle: "WonderAppsBiz", url: "https://www.reddit.com/user/WonderAppsBiz/" }],
   nav: [
     { href: "/#tools", label: "Free tools" },
     { href: "/portfolio", label: "Investor portfolio" },
