@@ -1,3 +1,5 @@
+import type { SocialAccount } from "@/lib/content/schema";
+
 /**
  * Site configuration: who we are, where we live and how people reach us. These are settings,
  * not copy, so they stay in code (the mailer, mailto links and metadata need them without a
@@ -11,8 +13,8 @@ export const site = {
   contactPath: "/contact",
   /** Same inbox for every product — the respective business name is what changes next to it in copy. */
   contactEmail: "connect@wonderapps.biz",
-  /** WonderApps' own accounts, not an app's: those come from the portal's Marketing menu. */
-  accounts: [{ app: "wonderapps", platform: "reddit", handle: "WonderAppsBiz", url: "https://www.reddit.com/user/WonderAppsBiz/" }],
+  /** WonderApps' own accounts, not an app's: those come from the portal's Marketing menu. Empty: nothing is shown. */
+  accounts: [] as readonly SocialAccount[],
   nav: [
     { href: "/#tools", label: "Free tools" },
     { href: "/portfolio", label: "Investor portfolio" },
