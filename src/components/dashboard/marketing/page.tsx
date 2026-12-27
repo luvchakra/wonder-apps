@@ -3,11 +3,12 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { zonedDate } from "@/lib/dashboard/window";
 import { APPS, isApp } from "@/lib/marketing/schema";
 import { readMarketing, type Marketing } from "@/lib/marketing/store";
+import { calendarChoice } from "./calendar";
 import { Members } from "./members";
 import { Activities, Analysis, analysisDays, AppPills, Channel, ControlsView, Overview, PlanView } from "./views";
 
 export const VIEWS = {
-  overview: { title: "Marketing.", text: "What needs you, what goes out next, and how far each job is. Open a line for more." },
+  overview: { title: "Marketing.", text: "What needs you, what goes out when, and how far each app is." },
   plan: { title: "Plan.", text: "Who each app speaks to, how often it posts, what is measured, and the dates." },
   youtube: { title: "YouTube.", text: "Each app's channel: its numbers, videos, plan and limits." },
   instagram: { title: "Instagram.", text: "Each app's profile: its numbers, posts, plan and limits." },
@@ -48,7 +49,7 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
         <>
           {m.controls.paused && view !== "controls" ? <p role="status" className="text-sm" style={{ color: "#ffd479" }}>All marketing is paused. Resume it under Controls.</p> : null}
           {view === "overview" || view === "plan" || view === "controls" ? null : <AppPills base={base} current={view === "activities" ? chosen : app} all={view === "activities"} extra={view === "analysis" || view === "members" ? `&days=${days}` : ""} />}
-          {view === "overview" ? <Overview m={m} today={today} />
+          {view === "overview" ? <Overview m={m} today={today} calendar={calendarChoice(q, today)} />
             : view === "plan" ? <PlanView m={m} />
             : view === "controls" ? <ControlsView m={m} />
             : view === "activities" ? <Activities m={m} app={chosen} today={today} />

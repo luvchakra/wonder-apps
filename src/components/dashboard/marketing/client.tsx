@@ -242,7 +242,7 @@ function ActivityForm({ stored, start, onDone, action: a }: { stored?: StoredAct
       </div>
       <Field name="Wording" hint="The exact words that go out.">{(id) => <textarea id={id} rows={6} maxLength={8000} value={v.text} onChange={(e) => setV({ ...v, text: e.target.value })} className={field} style={fieldStyle} />}</Field>
       <Field name="Needs from you" hint="One line. It keeps this under “Needs you” until you empty it.">{(id) => <input id={id} maxLength={300} value={v.ask ?? ""} onChange={(e) => setV({ ...v, ask: e.target.value })} className={field} style={fieldStyle} />}</Field>
-      {v.status === "running" ? (
+      {v.status === "running" && !v.series ? (
         <div className="grid gap-4 sm:grid-cols-3">
           {(["done", "total"] as const).map((k) => (
             <Field key={k} name={k === "done" ? "Parts done" : "Parts in all"} hint={k === "total" ? "0 shows no progress." : undefined}>{(id) => <input id={id} type="number" min={0} max={100_000} value={v.progress?.[k] ?? 0} onChange={(e) => setV({ ...v, progress: { done: 0, total: 0, ...v.progress, [k]: Number(e.target.value) } })} className={field} style={fieldStyle} />}</Field>
