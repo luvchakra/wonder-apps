@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowUpRight, Check } from "lucide-react";
 import { ads, cards, type AdId, type Strip } from "@/content/ads";
 import type { Startup } from "@/content/types";

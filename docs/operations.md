@@ -13,6 +13,23 @@ Reference values and one-off steps. The rules that apply to every change are in 
 - Schedules (`vercel.json`, India time): ticket email `08:00` and `18:00` daily; notices (new accounts, tool use) every 20 minutes.
   The free plan allows one run every 15 minutes at most and 5,000 runs a month for the whole account; these use about 4,400.
 
+## Usage
+
+The free plan gives each hosting account 4 hours of server time ("Active CPU"), 1 million requests and 1 million
+function calls in a **moving window of 30 days**. Over it, every site in the account is paused until someone acts.
+
+- Look: `node scripts/hosting-usage.mjs --scope <team>` (needs access to that account). It lists each allowance, the
+  pace, and in how many days it would run out; it exits with 1 from 50%, or when the pace would use it up in a month.
+- Which pages or callers: `npx vercel metrics vercel.cdn_request.count --group-by requestPath --since 12h` (also
+  `clientUserAgent`, `asnName`); server time per route, last 30 minutes only on the free plan:
+  `npx vercel metrics vercel.function_invocation.function_cpu_time_ms --aggregation sum --group-by route --since 29m`.
+- What costs here, measured 2026-12-27: our own releases (71 in a day; each empties the page cache and is followed by a
+  check that opens 11 pages twice), pages rebuilt every five minutes, and links that fetched dozens of pages ahead.
+- Keep it low: pages are built once and rebuilt at most hourly (`CONTENT_REVALIDATE`); public links are `QuietLink`;
+  a page that needs only something from its address reads that in the browser (`/contact`); `/api/version` is static;
+  open dashboard tabs stop refreshing after 15 minutes; batch small
+  changes into one release.
+
 ## Email
 
 - `src/lib/mailer.ts` defaults: `SMTP_HOST` `smtpout.secureserver.net`, `SMTP_PORT` `465`,

@@ -2,7 +2,7 @@
 
 import { accentInk } from "@/lib/accent";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ArrowUpRight, RefreshCw } from "lucide-react";
 import { totalsFor, type ProductProgress } from "@/content/progress";

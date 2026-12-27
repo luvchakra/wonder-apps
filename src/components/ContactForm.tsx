@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
+import Link from "@/components/QuietLink";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 import type { Startup } from "@/content/types";
@@ -14,9 +14,21 @@ const label = "block text-sm font-medium text-fg-muted mb-1.5";
 
 export type ContactProduct = Pick<Startup, "slug" | "name" | "accent">;
 
-export function ContactForm({ products: startups, defaultInterest }: { products: ContactProduct[]; defaultInterest?: string }) {
+/** Old names in links shared before a product was renamed. */
+const RENAMED: Record<string, string> = { wonderagent: "wonderid", wonderjobs: "wonderworks" };
+const never = () => () => {};
+/** The product named in the address (`?interest=`). Read in the browser, so the page itself is built once for everyone. */
+const askedAbout = () => {
+  const slug = new URLSearchParams(window.location.search).get("interest") ?? "";
+  return RENAMED[slug] ?? slug;
+};
+
+export function ContactForm({ products: startups }: { products: ContactProduct[] }) {
   const [status, setStatus] = useState<Status>({ state: "idle" });
-  const [interests, setInterests] = useState<string[]>(defaultInterest ? [defaultInterest] : []);
+  const asked = useSyncExternalStore(never, askedAbout, () => "");
+  // Until the visitor picks something, the product in the address is the choice.
+  const [picked, setInterests] = useState<string[] | null>(null);
+  const interests = picked ?? startups.filter((s) => s.slug === asked).map((s) => s.slug);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,7 +63,7 @@ export function ContactForm({ products: startups, defaultInterest }: { products:
   }
 
   function toggle(slug: string) {
-    setInterests((cur) => (cur.includes(slug) ? cur.filter((s) => s !== slug) : [...cur, slug]));
+    setInterests(interests.includes(slug) ? interests.filter((s) => s !== slug) : [...interests, slug]);
   }
 
   return (

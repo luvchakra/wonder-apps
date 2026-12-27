@@ -19,6 +19,7 @@ test("careers is linked from the footer and says it isn't set up, with no sample
 });
 
 test("careers is in the top menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 }); // narrower menus have no room for it (Nav.tsx)
   await page.goto("/");
   await page.getByRole("banner").getByRole("link", { name: "Careers" }).first().click();
   await expect(page).toHaveURL(/\/careers$/);

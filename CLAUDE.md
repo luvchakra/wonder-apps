@@ -3,7 +3,7 @@
 Home of free browser tools that advertise WonderApps' AI-native startups, and their investor portfolio: WonderHome, WonderWorks (formerly WonderJobs), Wonder Creator,
 WonderArk, WonderID (formerly WonderAgent). Next.js 16, React 19, TypeScript, Tailwind 4,
 Framer Motion, zod, nodemailer (GoDaddy SMTP), Supabase over REST. Pages pre-render from
-Supabase every five minutes. System font stack on purpose.
+Supabase at most hourly (dashboard Refresh: at once). System font stack on purpose.
 
 ## Every session
 
@@ -158,6 +158,7 @@ Full guide: `docs/testing.md`.
 - One merge = one production deployment. Never merge half-done work; land ready PRs together. Docs, `docs/progress.md`, decks and CLAUDE.md updates go in the same PR as the code they describe. No docs-only PRs while a code PR is open or about to open.
 - Only `main` deploys: `vercel.json` → `git.deploymentEnabled` disables `claude/**`, `ccr-**`, `feature/**`, `dependabot/**`. Add new working-branch prefixes there. No previews unless someone will open one.
 - Budget: the daily cap is shared with WonderHome and counts every deployment Vercel creates, even one an ignored-build step cancels. Before deployment-heavy work, count the account's deployments in the last 24 hours across all projects. Above ~70%: no docs-only merges; keep the rest for production and hotfixes.
+- Server time is 4 hours per moving 30 days per account; over it the sites are paused. New public pages are pre-rendered and link with `QuietLink`; no polling without an end; no new schedule under an hour. Check: `scripts/hosting-usage.mjs`; guide: `docs/operations.md`, Usage.
 - Cap hit: stop merging (refused deployments are not queued). Wait until the oldest counted deployment is 24 hours old, then redeploy the latest `main` once. "Rate limited" is infrastructure, not a failure here.
 - Account and project IDs: `docs/operations.md`.
 

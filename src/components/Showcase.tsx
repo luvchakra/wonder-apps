@@ -1,7 +1,7 @@
 "use client";
 
 import { accentInk } from "@/lib/accent";
-import Link from "next/link";
+import Link from "@/components/QuietLink";
 import { ArrowRight, ArrowUpRight, Presentation } from "lucide-react";
 import type { PortfolioApp } from "@/content/ways-of-wise";
 import type { SocialAccount } from "@/lib/content/schema";

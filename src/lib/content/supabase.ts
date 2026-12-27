@@ -7,8 +7,12 @@
 export const SUPABASE_URL = (process.env.WONDERAPPS_SUPABASE_URL ?? "https://gsxvidvliqarhoxbyifo.supabase.co").replace(/\/$/, "");
 export const SUPABASE_PUBLISHABLE_KEY = process.env.WONDERAPPS_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_Z_0nyZgj8Rs2ueIm6lby6g_6N5vZRcQ";
 
-/** Pages built from the database are refreshed at most this often (seconds). */
-export const CONTENT_REVALIDATE = 300;
+/**
+ * Pages built from the database are rebuilt at most this often (seconds). Each rebuild costs server time from the
+ * hosting allowance, so not more often: the dashboard's Refresh shows an edit at once, and new progress figures
+ * rebuild the pages that quote them.
+ */
+export const CONTENT_REVALIDATE = 3600;
 
 type Cache = { revalidate: number; tags: string[] } | "no-store";
 

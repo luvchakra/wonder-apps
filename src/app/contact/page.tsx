@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/page-meta";
-import { Suspense } from "react";
 import { ContactForm } from "@/components/ContactForm";
 import { EmailCTA } from "@/components/EmailCTA";
 import { Reveal } from "@/components/Reveal";
@@ -14,11 +13,8 @@ export const metadata: Metadata = pageMeta({
   path: "/contact",
 });
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ interest?: string }> }) {
-  const { interest: raw } = await searchParams;
-  const interest = raw === "wonderagent" ? "wonderid" : raw === "wonderjobs" ? "wonderworks" : raw;
+export default async function ContactPage() {
   const startups = [...(await getStartups()), waysOfWise];
-  const valid = startups.some((s) => s.slug === interest) ? interest : undefined;
   return (
     <section className="theme-light bg-bg-soft text-fg">
       <div className="container grid gap-12 pt-[calc(var(--nav-h)+4rem)] pb-24 lg:grid-cols-12 lg:gap-16">
@@ -53,9 +49,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           </div>
         </Reveal>
         <Reveal delay={0.1} className="lg:col-span-7">
-          <Suspense>
-            <ContactForm products={startups.map(({ slug, name, accent }) => ({ slug, name, accent }))} defaultInterest={valid} />
-          </Suspense>
+          <ContactForm products={startups.map(({ slug, name, accent }) => ({ slug, name, accent }))} />
         </Reveal>
       </div>
     </section>
