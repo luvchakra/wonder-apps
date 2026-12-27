@@ -12,7 +12,7 @@ const host = (url: string) => url.replace(/^https:\/\//, "").replace(/\/.*$/, ""
 
 /** Links to our own sites say which email brought the reader, never who they are. `new_members_by_source` reads these. */
 function tagged(url: string, campaign: string): string {
-  if (!campaign || !/^https:\/\/([a-z0-9-]+\.)*wonderapps\.biz([/?#]|$)/i.test(url)) return url;
+  if (!campaign || !/^https:\/\/([a-z0-9-]+\.)*(wonderapps\.biz|waysofwise\.com)([/?#]|$)/i.test(url)) return url;
   const u = new URL(url);
   for (const [k, v] of [["utm_source", "email"], ["utm_medium", "email"], ["utm_campaign", campaign]]) u.searchParams.set(k, v);
   return u.href;
@@ -58,6 +58,7 @@ export function render(w: Wording, b: Brand, org: string, logoSrc: string, campa
   const parts = blocks(w.body);
   const link = w.link && tagged(w.link, campaign);
   const subject = plain(w.subject);
+  const team = `${/^the /i.test(b.name) ? "" : "The "}${b.name} team`;
   const about = [b.about, w.why].filter(Boolean).join(" ");
   const out = "If you’d rather not hear from us, just reply “no thanks” and we won’t write again.";
 
@@ -73,14 +74,14 @@ export function render(w: Wording, b: Brand, org: string, logoSrc: string, campa
   const html =
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head><body style="margin:0;background:#ffffff">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" style="padding:16px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td style="font:16px/1.5 Arial,Helvetica,sans-serif;color:#1b2140">` +
-    head + body + button + p(`Thank you,<br>The ${esc(b.name)} team`, "0 0 24px") +
+    head + body + button + p(`Thank you,<br>${esc(team)}`, "0 0 24px") +
     `<p style="margin:0;padding-top:16px;border-top:1px solid #dfe3f0;font-size:13px;line-height:1.5;color:#5a6180">This is an email from ${esc(b.name)} (<a href="${esc(tagged(b.site, campaign))}" style="color:#1b2140">${esc(host(b.site))}</a>). ${esc(about)} ${out}</p>` +
     `</td></tr></table></td></tr></table></body></html>`;
 
   const text = [
     ...parts.map((x) => x.lines.map((l) => (x.list ? `- ${plain(l)}` : plain(l))).join("\n")),
     ...(w.button && link ? [`${w.button}: ${link}`] : []),
-    `Thank you,\nThe ${b.name} team`,
+    `Thank you,\n${team}`,
     `--\nThis is an email from ${b.name} (${b.site}). ${about} ${out}`,
   ].join("\n\n");
   return { subject, html, text };

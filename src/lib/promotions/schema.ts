@@ -10,7 +10,7 @@ export const APPS = [
   { id: "wondercreator", name: "Wonder Creator", site: "https://creator.wonderapps.biz", color: "#be185d" },
   { id: "wonderark", name: "WonderArk", site: "https://ark.wonderapps.biz", color: "#1d4ed8" },
   { id: "wonderid", name: "WonderID", site: "https://id.wonderapps.biz", color: "#3730a3" },
-  { id: "waysofwise", name: "The Ways Of Wise", site: "", color: "#3f3f46" },
+  { id: "waysofwise", name: "The Ways of the Wise", site: "https://waysofwise.com", color: "#f29a2e" },
   { id: "wonderapps", name: "WonderApps", site: "https://wonderapps.biz", color: "#1b2140" },
 ] as const;
 export type AppId = (typeof APPS)[number]["id"];
@@ -57,12 +57,14 @@ export const daily = z.number().int().min(1).max(DAILY_MAX);
 /** Plain addresses only: no names, lists, comments or quoting. */
 export const address = z.string().trim().toLowerCase().max(254).regex(/^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/, "That isn't an email address.");
 
-export const mailbox = z.object({ address, daily, sealed: z.string().max(2000) });
+/** `copyTo`: gets a separate copy of every real email, for review. Readers never see it. */
+const copyTo = address.or(z.literal(""));
+export const mailbox = z.object({ address, daily, copyTo: copyTo.default(""), sealed: z.string().max(2000) });
 
 const version = z.number().int().min(0);
 export const change = z.discriminatedUnion("action", [
   z.object({ action: z.literal("mailbox"), address, password: z.string().max(100), version }),
-  z.object({ action: z.literal("daily"), daily, version }),
+  z.object({ action: z.literal("sending"), daily, copyTo, version }),
   z.object({ action: z.literal("brand"), app: appId, brand, version }),
   z.object({ action: z.literal("wording"), id: z.string().regex(/^[a-z0-9-]{1,40}$/).nullable(), wording, version }),
   z.object({ action: z.literal("no_contact"), addresses: z.array(address).min(1).max(500) }),

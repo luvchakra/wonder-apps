@@ -11,7 +11,7 @@ import { APPS, brand as brandShape, defaultBrand, mailbox as mailboxShape, PER_P
 type Row = { id: string; data: unknown; version: number; updated_at: string; updated_by: string };
 export type StoredBrand = Brand & { app: AppId; version: number };
 export type StoredWording = Wording & { id: string; version: number };
-export type Mailbox = { address: string; daily: number; version: number; updatedAt: string };
+export type Mailbox = { address: string; daily: number; copyTo: string; version: number; updatedAt: string };
 export type History = { last24h: number; noContact: number; days: { day: string; app: string; emailId: string; sent: number; failed: number; unsure: number }[] };
 export type PromoState = {
   state: "ok" | "no_key" | "no_vault" | "not_set_up" | "error";
@@ -67,7 +67,7 @@ export async function readPromotions(): Promise<PromoState> {
     const [rows, history] = await Promise.all([restRpc<Row[]>("promo_read", { write_key: writeKey() }), restRpc<History>("promo_history", { write_key: writeKey() })]);
     const s = shape(rows);
     const m = s.mailbox;
-    return { state: "ok", ...s, mailbox: m && { address: m.address, daily: m.daily, version: m.version, updatedAt: m.updatedAt }, history };
+    return { state: "ok", ...s, mailbox: m && { address: m.address, daily: m.daily, copyTo: m.copyTo, version: m.version, updatedAt: m.updatedAt }, history };
   } catch (e) {
     if (missing(e)) return none("not_set_up");
     console.error("[promotions] read failed");
@@ -76,13 +76,13 @@ export async function readPromotions(): Promise<PromoState> {
 }
 
 /** Everything one email needs, with the mailbox password opened. */
-export async function readForSending(id: string): Promise<{ wording: StoredWording; brand: StoredBrand; mailbox: { address: string; daily: number; password: string } | null } | null> {
+export async function readForSending(id: string): Promise<{ wording: StoredWording; brand: StoredBrand; mailbox: { address: string; daily: number; copyTo: string; password: string } | null } | null> {
   const s = shape(await restRpc<Row[]>("promo_read", { write_key: writeKey() }));
   const wording = s.emails.find((e) => e.id === id && !e.archived);
   const brand = wording && s.brands.find((b) => b.app === wording.app);
   if (!wording || !brand) return null;
   const password = s.mailbox && unseal(REF, s.mailbox.sealed)?.toString("utf8");
-  return { wording, brand, mailbox: s.mailbox && password ? { address: s.mailbox.address, daily: s.mailbox.daily, password } : null };
+  return { wording, brand, mailbox: s.mailbox && password ? { address: s.mailbox.address, daily: s.mailbox.daily, copyTo: s.mailbox.copyTo, password } : null };
 }
 
 export type Saved = { ok: true } | { ok: false; status: number; error: string };
@@ -99,8 +99,8 @@ async function save(id: string, patch: object, version: number, actor: string): 
 
 export const saveMailbox = (address: string, password: string, version: number, actor: string) =>
   save("mailbox", { address, sealed: seal(REF, Buffer.from(password)), ...(version ? {} : { daily: DEFAULT_DAILY }) }, version, actor);
-export const saveDaily = async (daily: number, version: number, actor: string): Promise<Saved> =>
-  version ? save("mailbox", { daily }, version, actor) : { ok: false, status: 409, error: "Connect the mailbox first." };
+export const saveSending = async (patch: { daily: number; copyTo: string }, version: number, actor: string): Promise<Saved> =>
+  version ? save("mailbox", patch, version, actor) : { ok: false, status: 409, error: "Connect the mailbox first." };
 export const saveBrand = (app: AppId, b: Brand, version: number, actor: string) => save(`brand-${app}`, b, version, actor);
 export const saveWording = (id: string, w: Wording, version: number, actor: string) => save(`email-${id}`, w, version, actor);
 

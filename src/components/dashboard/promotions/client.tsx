@@ -184,7 +184,7 @@ function SendView({ brand, emails, mailbox, history, me, goTo }: { brand: Stored
       if (stop.current) break;
       const answer: Reply = await post({ action: "send", id: email.id, version: email.version, brandVersion: brand.version, ...r }).catch(() => ({ outcome: "unknown" as const }));
       const text = answer.outcome ? OUTCOME[answer.outcome] : "Not sent";
-      setResults((x) => [...x, { to: r.to, ok: answer.outcome === "sent", text: answer.error ? `${text}. ${answer.error}` : text }]);
+      setResults((x) => [...x, { to: r.to, ok: answer.outcome === "sent", text: answer.error ? `${text}. ${answer.error}` : answer.copy === false ? `${text}, but the copy for you didn't go out` : text }]);
       if (STOPS.has(answer.outcome)) break;
     }
     setRunning(false);
@@ -214,7 +214,7 @@ function SendView({ brand, emails, mailbox, history, me, goTo }: { brand: Stored
             <Field name="People">
               {(f) => <textarea id={f} rows={8} value={list} disabled={running} spellCheck={false} placeholder={"placements@college.example, Example College"} onChange={(e) => { setList(e.target.value); setConfirming(false); }} className={`${field} font-mono`} style={fieldStyle} />}
             </Field>
-            {to.length || unread.length ? <p role="status" className="text-sm" style={problem ? bad : ink2}>{problem ?? `${people(to.length)} on the list. ${left} can go out in this 24 hours.`}</p>
+            {to.length || unread.length ? <p role="status" className="text-sm" style={problem ? bad : ink2}>{problem ?? `${people(to.length)} on the list. ${left} can go out in this 24 hours.${mailbox?.copyTo ? ` A separate copy of each goes to ${mailbox.copyTo}.` : ""}`}</p>
               : problem ? <p className="text-sm" style={ink2}>{problem}</p> : null}
             {!mailbox ? <button type="button" className={`${btn} justify-self-start`} style={outline} onClick={() => goTo("Mailbox")}>Connect the mailbox</button>
               : !brand.version ? <button type="button" className={`${btn} justify-self-start`} style={outline} onClick={() => goTo("Branding")}>Open branding</button> : null}
@@ -406,6 +406,7 @@ function MailboxView({ mailbox, history, emails }: { mailbox: Mailbox | null; hi
   const [address, setAddress] = useState(mailbox?.address ?? "");
   const [password, setPassword] = useState("");
   const [daily, setDaily] = useState(String(mailbox?.daily ?? ""));
+  const [copyTo, setCopyTo] = useState(mailbox?.copyTo ?? "");
   const [list, setList] = useState("");
   const version = mailbox?.version ?? 0;
   return (
@@ -439,11 +440,16 @@ function MailboxView({ mailbox, history, emails }: { mailbox: Mailbox | null; hi
       </Card>
       <div className="grid content-start gap-6">
         {mailbox ? (
-          <Card title="Daily limit" hint={`How many people can be written to in any 24 hours, all apps together. A new mailbox that sends too much gets blocked, so raise it slowly. ${history.last24h} sent in the last 24 hours.`}>
-            <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); void limit.run({ action: "daily", daily: Number(daily), version }, "Saved."); }}>
-              <input aria-label="Daily limit" type="number" min={1} max={DAILY_MAX} value={daily} onChange={(e) => setDaily(e.target.value)} className={`${field} max-w-28`} style={fieldStyle} />
-              <button type="submit" disabled={limit.busy} className={btn} style={outline}>Save limit</button>
-              {limit.note}
+          <Card title="Limit and copies" hint={`How many people can be written to in any 24 hours, all apps together. A new mailbox that sends too much gets blocked, so raise it slowly. ${history.last24h} sent in the last 24 hours.`}>
+            <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void limit.run({ action: "sending", daily: Number(daily), copyTo, version }, "Saved."); }}>
+              <Field name="Daily limit">{(id) => <input id={id} type="number" min={1} max={DAILY_MAX} value={daily} onChange={(e) => setDaily(e.target.value)} className={`${field} max-w-28`} style={fieldStyle} />}</Field>
+              <Field name="Send me a copy of every email" hint="The address for a separate copy, for review. Readers never see it. Leave empty for none.">
+                {(id) => <input id={id} type="email" autoComplete="off" value={copyTo} onChange={(e) => setCopyTo(e.target.value)} className={field} style={fieldStyle} />}
+              </Field>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="submit" disabled={limit.busy} className={btn} style={outline}>Save</button>
+                {limit.note}
+              </div>
             </form>
           </Card>
         ) : null}

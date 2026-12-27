@@ -96,3 +96,14 @@ test("the page never receives the mailbox password, sealed or open", async () =>
   assert.equal(s.mailbox?.address, "promo@example.invalid");
   assert.doesNotMatch(JSON.stringify(s), /sealed|v1\.|abcdabcd/);
 });
+
+test("a copy for review is a separate email, and a copy that fails doesn't change the result", async () => {
+  const withCopy = () => rows().map((x) => (x.id === "mailbox" ? { ...x, data: { ...(x.data as object), copyTo: "review@example.invalid" } } : x));
+  const r = await run([json(200, withCopy()), claimed, json(200, null)], () => sendOne(ask, "a@example.invalid"));
+  assert.deepEqual(r.result, { outcome: "sent", copy: true });
+  assert.deepEqual(r.mails.map((m) => m.to), [["office@college.example"], ["review@example.invalid"]]);
+  assert.equal(r.mails[1].subject, "[Copy of the email to office@college.example] For Example College");
+  assert.doesNotMatch(JSON.stringify(r.mails[0]), /review@/);
+  const failed = await run([json(200, withCopy()), claimed, json(200, null)], () => sendOne(ask, "a@example.invalid"), { code: "ESOCKET" });
+  assert.deepEqual([failed.result, failed.mails.length], [{ outcome: "unknown" }, 1]);
+});

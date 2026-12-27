@@ -4,7 +4,7 @@ import { clientIp, limited, noStore, sameOrigin } from "@/lib/dashboard/request-
 import { getSession } from "@/lib/dashboard/session";
 import { change } from "@/lib/promotions/schema";
 import { cleanPassword, sendOne, sendTest, tryMailbox } from "@/lib/promotions/send";
-import { addNoContact, readPromotions, saveBrand, saveDaily, saveMailbox, saveWording } from "@/lib/promotions/store";
+import { addNoContact, readPromotions, saveBrand, saveMailbox, saveSending, saveWording } from "@/lib/promotions/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,8 +38,8 @@ export async function POST(req: Request) {
         if (!t.ok) return reply({ ok: false, error: t.refused ? "Google refused that address and app password. Nothing was saved. Check that both belong to the same mailbox." : "Google's mail server didn't answer. Nothing was saved; try again in a minute." }, 400);
         return saved(await saveMailbox(c.address, password, c.version, session.email));
       }
-      case "daily":
-        return saved(await saveDaily(c.daily, c.version, session.email));
+      case "sending":
+        return saved(await saveSending({ daily: c.daily, copyTo: c.copyTo }, c.version, session.email));
       case "brand":
         return saved(await saveBrand(c.app, c.brand, c.version, session.email));
       case "wording": {
