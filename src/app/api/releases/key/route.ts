@@ -35,10 +35,10 @@ export async function POST(req: Request) {
   const { app, team, key } = parsed.data;
   try {
     const r = await handOver(app, team, key);
-    console.log(`[releases] ${app} rollback key ${r.ok ? "saved" : "refused"}`);
+    console.log(`[releases] ${app} rollback key ${r.ok ? "saved" : `refused: ${r.error}`}`);
     return reply(r.ok ? 200 : 400, r);
   } catch {
-    console.error(`[releases] ${app} rollback key couldn't be checked or saved`);
-    return reply(502, { ok: false, error: "The key couldn't be checked or saved. Try again." });
+    console.error(`[releases] ${app} rollback key: Vercel didn't answer`);
+    return reply(502, { ok: false, error: "The check failed: Vercel didn't answer. Try again." });
   }
 }

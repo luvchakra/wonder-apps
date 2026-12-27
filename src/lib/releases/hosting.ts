@@ -69,13 +69,18 @@ export async function handOver(app: AppId, team: string, raw: string): Promise<{
   if (!looksRight(key)) return { ok: false, error: "That doesn't look like a key." };
   if (!vaultReady()) return { ok: false, error: NO_VAULT };
   const { status, json } = await call(key, team, `/v4/aliases/${HOSTS[app]}`);
-  if (status >= 500) throw new Error(`Vercel answered ${status}`);
+  if (status >= 500) return { ok: false, error: `The check failed: Vercel answered ${status} about the live address. Try again.` };
   if (status !== 200 || typeof json.projectId !== "string") return { ok: false, error: `That key can't reach the project behind ${HOSTS[app]}.` };
   // A key for a whole account can describe itself and names no project. One that may not ask is a limited one.
-  const self = await call(key, team, "/v5/user/tokens/current");
-  if (self.status !== 200 && ![401, 403, 404].includes(self.status)) throw new Error(`Vercel answered ${self.status}`);
+  // Asked without the team: with it, Vercel answers 400 to every key.
+  const self = await call(key, null, "/v5/user/tokens/current");
+  if (self.status === 429 || self.status >= 500) return { ok: false, error: `The check failed: Vercel answered ${self.status} about the key itself. Try again.` };
   if (self.status === 200 && (self.json.token as { projectId?: unknown } | undefined)?.projectId !== json.projectId) return { ok: false, error: "That key isn't limited to this one project. Make it with the project's id." };
-  await save(app, key, json.projectId, team, "The app's own project");
+  try {
+    await save(app, key, json.projectId, team, "The app's own project");
+  } catch {
+    return { ok: false, error: "The key is right, but saving it failed. Try again." };
+  }
   return { ok: true };
 }
 
