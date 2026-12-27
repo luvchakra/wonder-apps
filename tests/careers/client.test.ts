@@ -95,3 +95,16 @@ test("the status token travels in the body, never in the URL", async () => {
   assert.deepEqual(JSON.parse(calls[0].body!), { token, action: "withdraw" });
   assert.ok(!logs.includes(token));
 });
+
+test("only the public job list is kept for an hour; the connection test and everything else always ask", async () => {
+  const seen: RequestInit[] = [];
+  const f = (async (_u: unknown, init?: RequestInit) => (seen.push(init!), json(200, { site: {}, jobs: [], job: job() }))) as typeof fetch;
+  const c = createClient(KEY, BASE, f);
+  await captureLogs(async () => {
+    await c.listJobs({ revalidate: 3600, tags: ["careers"] });
+    await c.listJobs();
+    await c.getJob("job_1");
+    await c.status("tok_1234567890", "view");
+  });
+  assert.deepEqual(seen.map((s) => s.next?.revalidate ?? s.cache), [3600, "no-store", "no-store", "no-store"]);
+});

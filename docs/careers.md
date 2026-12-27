@@ -14,7 +14,8 @@ The rules are in the Careers section of `CLAUDE.md`. This file holds the detail.
 - Server-only. The base URL is fixed; the only override allowed is `https://*.wonderapps.biz`.
 - 8 s timeout per request.
 - GETs are retried once on a network error or a 5xx. POSTs are never retried.
-- The job list is cached for 60 s. Nothing else is cached.
+- The job list is kept for up to an hour (saving or clearing the key fetches it anew), so a new job can take that long to
+  appear. Nothing else is cached: a job's own page always asks WonderJobs.
 - A `Retry-After` from WonderJobs is passed on.
 
 ## Key (`src/lib/careers/key.ts`, `crypto.ts`)

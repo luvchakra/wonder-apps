@@ -14,6 +14,9 @@ import { resolveKey } from "./key";
 export const DEFAULT_BASE_URL = "https://works.wonderapps.biz";
 const TIMEOUT_MS = 8_000;
 const LIST_TTL_MS = 60_000;
+/** The job list is asked for at most once an hour, however many visitors and servers there are: each call costs WonderJobs server time. */
+export const JOBS_TAG = "careers";
+const LIST_CACHE = { revalidate: 3600, tags: [JOBS_TAG] };
 
 /** WONDERJOBS_BASE_URL may point at another *.wonderapps.biz host (tests, staging); anything else is ignored. */
 export function baseUrl(override = process.env.WONDERJOBS_BASE_URL): string {
@@ -88,7 +91,7 @@ const MESSAGES: Record<Exclude<CareersErrorKind, "bad_input" | "conflict">, stri
   unavailable: "Careers is unavailable right now. Please try again later.",
 };
 
-type Opts = { key: string; base: string; fetchImpl?: typeof fetch; label: string };
+type Opts = { key: string; base: string; fetchImpl?: typeof fetch; label: string; keep?: typeof LIST_CACHE };
 
 async function call<T>(method: "GET" | "POST", path: string, body: unknown, o: Opts): Promise<T> {
   const f = o.fetchImpl ?? fetch;
@@ -102,7 +105,7 @@ async function call<T>(method: "GET" | "POST", path: string, body: unknown, o: O
         method,
         headers: { Authorization: `Bearer ${o.key}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined,
-        cache: "no-store",
+        ...(o.keep ? { next: o.keep } : { cache: "no-store" as const }), // only good answers are kept
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (e) {
@@ -139,7 +142,7 @@ export function createClient(key: string, base = baseUrl(), fetchImpl?: typeof f
   const o = (label: string): Opts => ({ key, base, fetchImpl, label });
   const enc = encodeURIComponent;
   return {
-    listJobs: () => call<{ site: CareerSite; jobs: Job[] }>("GET", "/api/careers/v1/jobs", null, o("jobs")),
+    listJobs: (keep?: typeof LIST_CACHE) => call<{ site: CareerSite; jobs: Job[] }>("GET", "/api/careers/v1/jobs", null, { ...o("jobs"), keep }),
     getJob: (id: string) => call<{ job: Job; site: CareerSite }>("GET", `/api/careers/v1/jobs/${enc(id)}`, null, o(`job ${id}`)),
     apply: (id: string, input: ApplicationInput) => call<{ ok: true; id: string }>("POST", `/api/careers/v1/jobs/${enc(id)}/applications`, input, o(`apply ${id}`)),
     // The token goes in the body, never in the URL, so it stays out of every log.
@@ -156,11 +159,11 @@ async function client() {
   return { c: createClient(r.key), key: r.key };
 }
 
-/** The job list, cached in memory for up to 60 s. Nothing else is cached. */
+/** The job list, kept for up to an hour. Nothing else is cached: a job's own page always asks, so a closed job never takes applications. */
 export async function listJobs() {
   const { c, key } = await client();
   if (listMemo && listMemo.key === key && Date.now() - listMemo.at < LIST_TTL_MS) return listMemo.value;
-  const value = await c.listJobs();
+  const value = await c.listJobs(LIST_CACHE);
   value.jobs = Array.isArray(value.jobs) ? value.jobs : [];
   listMemo = { at: Date.now(), key, value };
   return value;
