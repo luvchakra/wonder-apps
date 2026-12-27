@@ -31,8 +31,8 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
 
   return (
     <header className="theme-dark fixed inset-x-0 top-0 z-50 text-fg">
-      {/* Always a dark translucent bar, whatever sits beneath it — the one constant across light and dark bands. */}
-      <div className={`glass transition-shadow duration-500 ${scrolled || open ? "shadow-[0_1px_0_var(--line)]" : ""}`}>
+      {/* Always a dark solid bar, whatever sits beneath it — the one constant across light and dark bands. */}
+      <div className={`bar transition-shadow duration-500 ${scrolled || open ? "shadow-[0_1px_0_var(--line)]" : ""}`}>
         <nav className="container flex h-[var(--nav-h)] items-center justify-between" aria-label="Primary">
           <div className="flex items-center gap-3">
           <BackToMain onNavigate={() => setOpen(false)} />
@@ -90,7 +90,7 @@ export function Nav({ products: startups }: { products: NavProduct[] }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25 }}
-            className="glass fixed inset-x-0 top-[var(--nav-h)] bottom-0 z-40 overflow-y-auto xl:hidden"
+            className="bar fixed inset-x-0 top-[var(--nav-h)] bottom-0 z-40 overflow-y-auto xl:hidden"
           >
             <ul className="container flex flex-col gap-1 py-6">
               {startups.map((s, i) => (

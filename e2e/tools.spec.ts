@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { degrees, PDFDocument, rgb } from "@cantoo/pdf-lib";
 import { expect, test as base, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { unzipSync, zipSync } from "fflate";
+import jsQR from "jsqr";
 import { burn } from "@kenjiuno/msgreader/lib/Burner";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { exams } from "../src/content/exams";
@@ -946,4 +947,100 @@ test("removes a background, takes fixes with the brush, and saves at full size",
   expect(px[0]).toEqual([255, 255, 255, 255]);
   expect(px[1][0]).toBeLessThan(215);
   expect(px[3][1]).toBeLessThan(120);
+});
+
+test("makes QR codes a scanner reads, also with a logo and in Hindi", async ({ context }) => {
+  const page = await open(context, "/tools/qr-code-generator");
+  const scan = async (file: { bytes: Buffer }) => {
+    const [data, width, height] = await page.evaluate(async (base64) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]));
+      const x = Object.assign(document.createElement("canvas"), { width: 400, height: 400 }).getContext("2d")!;
+      x.drawImage(image, 0, 0, 400, 400);
+      return [[...x.getImageData(0, 0, 400, 400).data], image.width, image.height] as const;
+    }, file.bytes.toString("base64"));
+    expect(width).toBe(height);
+    expect(width).toBeGreaterThan(1500);
+    return Buffer.from(jsQR(Uint8ClampedArray.from(data), 400, 400)!.binaryData).toString("utf8");
+  };
+  await expect(page.locator("[data-go]")).toBeDisabled();
+  await page.fill("[data-field=link]", "wonderapps.biz/tools");
+  const link = await saved(page, () => page.click("[data-go]"));
+  expect(link.name).toBe("qr-wonderapps-biz.png");
+  expect(await scan(link)).toBe("https://wonderapps.biz/tools");
+  const svg = (await saved(page, () => page.click("[data-svg]"))).bytes.toString();
+  expect(svg).toMatch(/^<svg .*<path fill="#000000" d="M4 4h7v1h-7z/);
+
+  await page.setInputFiles("[data-logo]", save("logo.jpg", await picture(context, 300, 200)));
+  await expect(page.locator("[data-no-logo]")).toBeVisible();
+  await page.selectOption("[data-kind]", "text");
+  await page.fill("[data-field=text]", "नमस्ते, स्वागत है");
+  expect(await scan(await saved(page, () => page.click("[data-go]")))).toBe("नमस्ते, स्वागत है");
+  await page.selectOption("[data-kind]", "upi");
+  await page.fill("[data-field=upi]", "9876543210");
+  await page.locator("[data-field=upi]").blur();
+  await expect(status(page)).toHaveText(/looks like name@bank/);
+  await expect(page.locator("[data-go]")).toBeDisabled();
+  await page.fill("[data-field=upi]", "shop@okbank");
+  expect(await scan(await saved(page, () => page.click("[data-go]")))).toBe("upi://pay?pa=shop@okbank&pn=shop&cu=INR");
+});
+
+test("fills in a form's own boxes and writes anywhere on a turned page", async ({ context }) => {
+  const made = await PDFDocument.create();
+  const first = made.addPage([400, 500]);
+  const form = made.getForm();
+  form.createTextField("person.name").addToPage(first, { x: 50, y: 400, width: 200, height: 22 });
+  form.createCheckBox("agree").addToPage(first, { x: 50, y: 350, width: 16, height: 16 });
+  const plan = form.createRadioGroup("plan");
+  plan.addOptionToPage("Small", first, { x: 50, y: 300, width: 16, height: 16 });
+  plan.addOptionToPage("Large", first, { x: 90, y: 300, width: 16, height: 16 });
+  const city = form.createDropdown("city");
+  city.addOptions(["Pune", "Delhi"]);
+  city.addToPage(first, { x: 50, y: 250, width: 120, height: 20 });
+  made.addPage([400, 500]).setRotation(degrees(90));
+  const page = await open(context, "/tools/fill-pdf-form");
+  await give(page, save("form.pdf", await made.save()));
+  await page.getByLabel("name", { exact: true }).fill("Asha Rao");
+  await page.getByLabel("agree").check();
+  await page.getByLabel("plan").nth(1).check();
+  await page.getByLabel("city").selectOption("Delhi");
+  await page.click("[data-next]");
+  await expect(page.locator("[data-page]")).toHaveAttribute("data-shown", "2");
+  const tap = async (x: number, y: number) => {
+    const box = (await page.locator("[data-page]").boundingBox())!;
+    await page.locator("[data-page]").click({ position: { x: box.width * x, y: box.height * y } });
+  };
+  await tap(0.2, 0.25);
+  await page.getByLabel("Text on the page").fill("Room 12");
+  await tap(0.7, 0.7); // Only leaves the box.
+  await expect(page.getByLabel("Text on the page")).toHaveCount(1);
+  await page.check("input[value=tick]");
+  await tap(0.6, 0.5);
+  await page.check("input[value=text]");
+  await tap(0.2, 0.8);
+  await tap(0.5, 0.8);
+  await expect(page.getByLabel("Text on the page")).toHaveCount(1);
+  // Boxes keep their answers when the page is turned back.
+  await page.click("[data-prev]");
+  await expect(page.getByLabel("name", { exact: true })).toHaveValue("Asha Rao");
+
+  await page.uncheck("[data-lock]");
+  const open_ = await PDFDocument.load((await saved(page, () => page.click("[data-go]"))).bytes);
+  expect(open_.getForm().getTextField("person.name").getText()).toBe("Asha Rao");
+  expect(open_.getForm().getCheckBox("agree").isChecked()).toBe(true);
+  expect(open_.getForm().getRadioGroup("plan").getSelected()).toBe("Large");
+  expect(open_.getForm().getDropdown("city").getSelected()).toEqual(["Delhi"]);
+
+  await page.check("[data-lock]");
+  const locked = await saved(page, () => page.click("[data-go]"));
+  expect(locked.name).toBe("form-filled.pdf");
+  expect((await PDFDocument.load(locked.bytes)).getForm().getFields()).toHaveLength(0);
+  const shown = await getDocument({ data: new Uint8Array(locked.bytes) }).promise;
+  const words = async (n: number) => (await (await shown.getPage(n)).getTextContent()).items.flatMap((i) => ("str" in i && i.str.trim() ? [i] : []));
+  expect((await words(1)).map((w) => w.str)).toEqual(expect.arrayContaining(["Asha Rao", "Delhi"]));
+  const [room] = await words(2);
+  expect(room.str).toBe("Room 12");
+  // Where it was tapped, as the turned page is seen.
+  const [x, y] = (await shown.getPage(2)).getViewport({ scale: 1 }).convertToViewportPoint(room.transform[4], room.transform[5]);
+  expect(Math.abs(x - 0.2 * 500)).toBeLessThan(3);
+  expect(Math.abs(y - 0.25 * 400)).toBeLessThan(8);
 });
