@@ -33,7 +33,7 @@ export const ads: Record<AdId, { headline: string; body: string; points: string[
   wonderhome: {
     headline: "The school circular is scanned. Who remembers the date?",
     body: "Add it to WonderHome and each date, fee and task becomes its own entry. It keeps track of meals, bills and repairs too.",
-    points: ["Meals, groceries, bills, school and repairs in one place", "Type to it, or talk hands-free", "Asks before anything important", "Eight languages, including Hindi and Marathi"],
+    points: ["Meals, groceries, bills, school and repairs in one place", "Type to it, or talk hands-free", "Never pays or orders anything for you", "Eight languages, including Hindi and Marathi"],
     cta: "See WonderHome",
     mark: "/brands/wonderhome/mark.webp",
     shot: "home-desktop",
@@ -59,7 +59,7 @@ export const cards: Record<string, { mark: string; body: string; points: string[
     points: [
       "Add a school circular and every date and fee becomes its own entry",
       "Type, or talk hands-free while you cook",
-      "Payments and deletions always wait for your yes",
+      "Never pays or orders anything for you",
     ],
     facts: [
       ["For", "Busy families"],
@@ -198,8 +198,8 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     id: "chats",
     title: "Chats and emails",
     rows: [{ tools: ["whatsapp-chat-to-pdf", "email-to-pdf"], app: "wonderhome", feature: "Family plans buried in the chat? Tell one assistant, by text or voice.",
-      detail: "WonderHome keeps meals, bills, school dates and repairs in one place, and asks before anything important.",
-      points: ["Type, or talk hands-free", "A view made for children", "Private by default"],
+      detail: "WonderHome keeps meals, bills, school dates and repairs in one place, and reminds the right person in time.",
+      points: ["Type, or talk hands-free", "A view made for children", "Never pays or orders for you"],
       shot: "features-desktop" }],
   },
   {

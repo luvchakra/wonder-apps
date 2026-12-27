@@ -158,7 +158,7 @@
           "title": "A private household graph"
         },
         {
-          "body": "One conversation contract across channels; payments, orders and health changes never ride on voice alone.",
+          "body": "One conversation contract across channels; health changes never ride on voice alone, and it never pays or orders.",
           "title": "Governed voice"
         }
       ],
@@ -612,7 +612,7 @@
           "title": "Household graph"
         },
         {
-          "body": "One conversation behaves the same by text and by voice, and any channel added later follows the same rules. Payments and orders can never be approved by voice alone.",
+          "body": "One conversation behaves the same by text and by voice, and any channel added later follows the same rules. WonderHome never pays or orders anything for you.",
           "title": "Governed voice"
         },
         {
@@ -777,28 +777,28 @@
       ],
       "screens": [
         {
-          "alt": "WonderHome landing page on desktop showing the hero 'WonderHome takes care, so you can live more' and a household dashboard preview",
+          "alt": "WonderHome landing page on desktop showing the hero 'WonderHome takes care, so you can live more' beside a home with its dinner, homework and bills",
           "src": "/screenshots/wonderhome/home-desktop.webp",
           "kind": "desktop",
           "caption": "The product site — same design language as the app"
         },
         {
-          "alt": "WonderHome on a phone, showing the mobile hero and Today view",
+          "alt": "WonderHome home page on a phone",
           "src": "/screenshots/wonderhome/home-mobile.webp",
           "kind": "mobile",
-          "caption": "Installs like an app on iPhone and Android"
+          "caption": "Works in the browser, and can be added to the home screen"
         },
         {
-          "alt": "WonderHome features grid: 16 household domains from Family & Profiles to HomeSend and Your language",
+          "alt": "What WonderHome does for a family: HomeTalk, photos, calendar, school, meals, bills, health and the house",
           "src": "/screenshots/wonderhome/features-desktop.webp",
           "kind": "desktop",
-          "caption": "Sixteen features, each a household outcome"
+          "caption": "Each part takes one thing off your mind"
         },
         {
-          "alt": "WonderHome security section: private by default, tenant isolation, child privacy, governed AI",
+          "alt": "How WonderHome works in three steps, and how the family stays in charge",
           "src": "/screenshots/wonderhome/security-desktop.webp",
           "kind": "desktop",
-          "caption": "Private by default — security as a family feature"
+          "caption": "Never pays or orders for you, and anything can be undone"
         }
       ],
       "tagline": "Smarter homes · Happier families",
@@ -814,15 +814,15 @@
             "title": "Outcomes, not chores"
           },
           {
-            "body": "Every consequential action shows what it understood, what it plans and the impact — with Confirm, Change and Cancel. Payments, deletions and access changes always ask.",
+            "body": "Every consequential action shows what it understood, what it plans and the impact — with Confirm, Change and Cancel. Deletions and access changes always ask, and WonderHome never pays or orders anything itself.",
             "title": "Asks before it acts"
           },
           {
-            "body": "Forward a whole school circular and every date, fee and item becomes its own tracked entry — a moved date updates in place, never a duplicate. 'No, almond milk' or 'Actually, make that Friday': WonderHome swaps or undoes what it did and keeps both steps on record.",
+            "body": "Send in a whole school circular and every date, fee and item becomes its own tracked entry — a moved date updates in place, never a duplicate. 'No, almond milk' or 'Actually, make that Friday': WonderHome swaps or undoes what it did and keeps both steps on record.",
             "title": "Reads anything, corrects like a person"
           },
           {
-            "body": "Type, or talk hands-free and hear the answer, with the same household context either way. Payments and orders are never approved by voice.",
+            "body": "Type, or talk hands-free and hear the answer, with the same household context either way. WonderHome never pays or orders anything for you.",
             "title": "One HomeTalk, by text or voice"
           },
           {
@@ -830,7 +830,7 @@
             "title": "Whole-household coverage, in eight languages"
           },
           {
-            "body": "Tenant isolation is enforced in the database, children get age-appropriate views, health context needs its own explicit permission, and household data is never training data.",
+            "body": "Tenant isolation is enforced in the database, children get age-appropriate views, health context needs its own explicit permission, and WonderHome does not use household data to train AI.",
             "title": "Private by design"
           }
         ]
@@ -1122,10 +1122,10 @@
           "caption": "The same, on a phone"
         },
         {
-          "alt": "WonderWorks features page: what you can do for jobs, internships, teaching and co-founders",
+          "alt": "What WonderWorks does for finding work: jobs, teaching jobs, résumés, mock interviews, scholarships and tracking",
           "src": "/screenshots/wonderworks/kinds-desktop.webp",
           "kind": "desktop",
-          "caption": "More than jobs: one way to search and track every kind"
+          "caption": "From the first search to the interview, in one place"
         },
         {
           "alt": "WonderWorks control page: choose how much Wonder handles, with each action marked as on its own or asks you first",
