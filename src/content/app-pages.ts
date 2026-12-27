@@ -79,7 +79,7 @@ export const appPages: Record<string, AppPage> = {
       { shot: "features-desktop", alt: "What WonderHome does for a family: school, meals, bills, health, the house and more", caption: "School, meals, bills, repairs, pets and more, in one app." },
       { shot: "security-desktop", alt: "How WonderHome works in three steps, and how you stay in charge", caption: "Three steps to set up, and you decide what stays." },
     ],
-    goodToKnow: ["In eight languages, including Hindi and Marathi", "Works in your browser, on phone and computer", "Children get their own simpler view, without the bills", "Meals, bills, school, health and voice chat are in the Pro plan. Choose it in Settings; nothing is charged"],
+    goodToKnow: ["In eight languages, including Hindi and Marathi", "Works in your browser, on phone and computer", "Children get their own simpler view, without the bills"],
   },
   wondercreator: {
     headline: "Everything begins with a little wonder.",
