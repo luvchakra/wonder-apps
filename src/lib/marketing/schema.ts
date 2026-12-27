@@ -83,6 +83,10 @@ export const activity = z.object({
   /** The published item. */
   link: https.or(z.literal("")),
   result: text(2000),
+  /** What the founder has to decide or do, in one line. It puts the activity under "Needs you" until it is emptied. */
+  ask: text(300).optional(),
+  /** How far a job of many parts is, such as 3 of 26. A total of 0 shows nothing. */
+  progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0).max(100_000) }).refine((p) => p.done <= p.total, "More is done than there is in total.").optional(),
 }).refine((a) => a.day || a.status === "idea" || a.status === "skipped", { error: "Pick a date. Only an idea can go without one.", path: ["day"] });
 export type Activity = z.infer<typeof activity>;
 

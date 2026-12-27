@@ -177,6 +177,10 @@ test("what needs the founder is what is overdue or must be approved within two d
   const l = [act({ id: "late", day: "2026-12-26" }), act({ id: "soon", day: "2026-12-29", status: "planned" }), act({ id: "ready", day: "2026-12-28" }), act({ id: "far", day: "2026-12-30", status: "planned" }), act({ id: "going", day: "2026-12-01", status: "running" })];
   assert.deepEqual(needsYou(l, "2026-12-27", true).map((a) => a.id), ["late", "soon"]);
   assert.deepEqual(needsYou(l, "2026-12-27", false).map((a) => a.id), ["late"]);
+  const asked = [act({ id: "q", status: "idea", day: "", ask: "Yes or no?" }), act({ id: "both", status: "planned", day: "2026-12-28", ask: "Which one?" }), act({ id: "over", status: "done", ask: "Old" }), act({ id: "empty", status: "idea", day: "", ask: "" })];
+  assert.deepEqual(needsYou(asked, "2026-12-27", true).map((a) => a.id), ["both", "q"]);
+  assert.equal(activity.safeParse(act({ progress: { done: 3, total: 26 } })).success, true);
+  assert.equal(activity.safeParse(act({ progress: { done: 27, total: 26 } })).success, false);
   assert.equal(change.safeParse({ action: "mode", app: "wonderworks", platform: "instagram", mode: "paused", version: 0 }).success, false);
   assert.equal(change.safeParse({ action: "mode", app: "wonderworks", platform: "email", mode: "paused", version: 1 }).success, false);
 });

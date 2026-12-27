@@ -7,7 +7,7 @@ import { Members } from "./members";
 import { Activities, Analysis, analysisDays, AppPills, Channel, ControlsView, Overview, PlanView } from "./views";
 
 export const VIEWS = {
-  overview: { title: "Marketing.", text: "What is being done for each app, what comes next, and what it brings." },
+  overview: { title: "Marketing.", text: "What needs you, what goes out next, and how far each job is. Open a line for more." },
   plan: { title: "Plan.", text: "Who each app speaks to, how often it posts, what is measured, and the dates." },
   youtube: { title: "YouTube.", text: "Each app's channel: its numbers, videos, plan and limits." },
   instagram: { title: "Instagram.", text: "Each app's profile: its numbers, posts, plan and limits." },
