@@ -185,6 +185,28 @@ const art: Record<string, ReactNode> = {
       <path d="M65 51c0-9 4-14 11-14s11 5 11 14z" className="art-on" />
     </>
   ),
+  "qr-code-generator": (
+    <>
+      <rect x="25" y="9" width="46" height="46" rx="4" className="art-paper" />
+      {[[30, 14], [54, 14], [30, 38]].map(([x, y]) => (
+        <g key={`${x} ${y}`}>
+          <rect x={x} y={y} width="12" height="12" rx="2" className="art-on" />
+          <rect x={x + 4} y={y + 4} width="4" height="4" className="art-ink" />
+        </g>
+      ))}
+      <path d="M46 14h4v4h-4zM46 22h4v4h-4zM30 30h4v4h-4zM38 30h4v4h-4zM46 30h4v4h-4zM54 30h4v4h-4zM62 30h4v4h-4zM46 38h4v4h-4zM54 38h4v4h-4zM50 46h4v4h-4zM62 42h4v4h-4zM58 46h4v4h-4z" className="art-ink" />
+    </>
+  ),
+  "fill-pdf-form": (
+    <>
+      <rect x="20" y="5" width="56" height="54" rx="3" className="art-paper" />
+      <path d="M27 14h16M27 28h12M37 46h22" className="art-line" />
+      <rect x="27" y="18" width="42" height="7" rx="1.5" className="art-on" />
+      <rect x="27" y="32" width="42" height="7" rx="1.5" className="art-on" />
+      <rect x="27" y="43" width="7" height="7" rx="1.5" className="art-on" />
+      <path d="m28.5 46.5 2 2 4-5M31 21.5h12" className="art-line" />
+    </>
+  ),
   "picture-to-svg": (
     <>
       <Photo x={4} y={16} w={34} h={30} />

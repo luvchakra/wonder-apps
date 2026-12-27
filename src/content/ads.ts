@@ -184,7 +184,7 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     id: "forms",
     title: "Forms and signatures",
     rows: [
-      { tools: ["signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word.",
+      { tools: ["signature-resizer", "sign-pdf", "fill-pdf-form"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word.",
         detail: "Fill in one career profile. WonderWorks makes the résumé from it, and a cover letter for each job.",
         points: ["Every job match explained", "Applications tracked in one place", "People to learn and build with"],
         shot: "control-desktop" },
@@ -205,7 +205,7 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
   {
     id: "business",
     title: "Money and business",
-    rows: [{ tools: ["bank-statement-to-excel", "meesho-flipkart-label-crop"], app: "wonderark", feature: "Orders going out? See the stock of every warehouse in one place.",
+    rows: [{ tools: ["bank-statement-to-excel", "meesho-flipkart-label-crop", "qr-code-generator"], app: "wonderark", feature: "Orders going out? See the stock of every warehouse in one place.",
       detail: "In WonderArk, purchases, sales orders and returns all update the same stock count.",
       points: ["Purchase and sales orders", "Crew calendar for field jobs", "Invoices and GST"],
       shot: "how-it-works-desktop" }],

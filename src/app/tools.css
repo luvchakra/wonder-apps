@@ -411,6 +411,132 @@
   border: 1px solid var(--field);
   background: repeating-conic-gradient(#e4e4e7 0 25%, #fff 0 50%) 0 0 / 20px 20px;
 }
+.tool .qr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+.tool .qr > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.tool .qr .options label {
+  flex: 1 1 12rem;
+}
+.tool .qr .options .swatch {
+  flex: 0 1 7rem;
+}
+.tool .qr input[type="file"] {
+  display: block;
+  max-width: 100%;
+  min-height: 3rem;
+  padding-top: 0.75rem;
+  font-weight: 400;
+}
+.tool .qr input::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1.5px solid var(--field);
+  border-radius: 0.7rem;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tool .options .choices {
+  flex: 1 1 18rem;
+}
+.tool .options .choices label {
+  flex: none;
+}
+.tool .qr-out canvas {
+  display: block;
+  width: min(100%, 20rem);
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.tool .qr-out .options {
+  justify-content: center;
+}
+.tool .qr-out .go {
+  margin-left: 0;
+}
+.tool .sheet-scroll {
+  overflow: auto;
+  max-height: 85vh;
+  overscroll-behavior: contain;
+}
+.tool .sheet-scroll .sheet {
+  container-type: inline-size;
+  max-width: 52rem;
+  margin-inline: auto;
+  cursor: text;
+}
+.tool .sheet-scroll .sheet.big {
+  width: 220%;
+  max-width: none;
+}
+.tool .sheet .answer,
+.tool .sheet .note input {
+  position: absolute;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #0f1a3d;
+  font: 400 calc(var(--letters) * 100cqw) / 1.2 Helvetica, Arial, sans-serif;
+}
+.tool .sheet .answer {
+  padding-left: 0.2em;
+  background: rgb(47 91 255 / 0.13);
+  resize: none;
+}
+.tool .sheet .answer:is([type="checkbox"], [type="radio"]) {
+  padding: 0;
+  accent-color: #0f1a3d;
+}
+.tool .sheet .answer:focus {
+  outline: 2px solid #2f5bff;
+}
+.tool .sheet .note input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: none;
+  outline: none;
+}
+.tool .sheet .placed svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #0f1a3d;
+  stroke-width: 0.13;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.tool .handle {
+  position: absolute;
+  left: -30px;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  border: 7px solid #fff;
+  border-radius: 50%;
+  background: #2f5bff;
+  box-shadow: 0 0 0 1px #2f5bff;
+  cursor: move;
+  touch-action: none;
+}
+.tool .sheet-scroll .placed:not(:focus-within, :hover) :is(.handle, button) {
+  visibility: hidden;
+}
+.tool .sheet-scroll .placed:not(:focus-within, :hover) {
+  outline-color: transparent;
+}
 .tool input[type="color"] {
   display: block;
   width: 100%;

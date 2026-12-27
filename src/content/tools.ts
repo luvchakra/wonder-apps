@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "bank" | "resume";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "qr" | "fill" | "bank" | "resume";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -306,7 +306,7 @@ export const tools: ToolPage[] = [
       { q: "Do you keep my signature?", a: "No. It exists only while this page is open and disappears when you close it." },
     ],
     app: "wonderworks",
-    related: ["merge-pdf", "signature-resizer", "split-pdf"],
+    related: ["fill-pdf-form", "merge-pdf", "signature-resizer", "split-pdf"],
   },
   {
     slug: "remove-pdf-password",
@@ -554,6 +554,50 @@ export const tools: ToolPage[] = [
     ],
     app: "waysofwise",
     related: ["photo-resizer", "compress-image", "picture-to-svg"],
+  },
+  {
+    slug: "qr-code-generator",
+    tool: "qr",
+    name: "QR code generator",
+    blurb: "A code for a link, WiFi, UPI or WhatsApp that never expires.",
+    title: "QR code generator: free, no expiry, no sign-up, with logo",
+    description: "Make a QR code that never expires for a link, WiFi, UPI payment, WhatsApp or contact. Add a logo and colours, save PNG or SVG. No sign-up.",
+    h1: "QR code generator with no expiry",
+    intro: "Make a code for a link, your WiFi, a UPI payment or a contact. It works for as long as what it points to, with no account and no trial.",
+    steps: ["Choose what the code should open and type it in.", "Pick colours and add your logo if you like.", "Try it with your phone, then download PNG or SVG."],
+    faq: [
+      privacy,
+      { q: "Does the code ever expire?", a: "No. The link or words are inside the code itself and don’t pass through us, so there is nothing we could switch off. It stops only if the page it opens goes away." },
+      { q: "Why do some other QR codes stop working?", a: "They hold a short link that belongs to the maker’s website, which can switch it off when a trial or subscription ends. Ours holds your own link." },
+      { q: "Can I change the link later or count scans?", a: "No. That needs a service in the middle, and that is what can expire. For a link you may want to change, use a page on your own website." },
+      { q: "How do I make a UPI code for my shop?", a: "Choose UPI payment and type your UPI ID. Add an amount only if every customer pays the same. Pay yourself a small amount to check the name before you print it." },
+      { q: "Which file should I print?", a: "SVG stays sharp at any size, so it suits signs and packaging. PNG is easiest for documents and chats. Print the code at least 2 cm wide and keep the empty edge around it." },
+      { q: "Will it scan with a logo in the middle?", a: "It should. With a logo, the code carries extra repair data to make up for the covered part. Test it with two phones before a large print." },
+    ],
+    app: "waysofwise",
+    related: ["meesho-flipkart-label-crop", "picture-to-svg", "jpg-to-pdf"],
+  },
+  {
+    slug: "fill-pdf-form",
+    tool: "fill",
+    name: "Fill in a PDF form",
+    blurb: "Type on any PDF, tick boxes and add the date, then save it.",
+    title: "Fill PDF form online: type, tick and date, free, no sign-up",
+    description: "Fill in any PDF form in your browser. Type in its boxes or anywhere on the page, add ticks and dates, and save. Free, no sign-up, not uploaded.",
+    h1: "Fill in a PDF form",
+    intro: "Type in the form’s own boxes, or tap anywhere on the page to add words, a tick or today’s date. Scanned forms work too.",
+    steps: ["Choose the PDF form.", "Type in its boxes, or pick Text, Date, Tick or Cross and tap the page.", "Select Save filled PDF."],
+    faq: [
+      privacy,
+      { q: "Do I need an account or a trial?", a: "No. You fill it in, save it and you are done. There is no watermark and no page limit." },
+      { q: "The PDF is a scan with no boxes. Can I still fill it in?", a: "Yes. Tap where you want to write and type. Drag the round handle to move the words, and choose the text size above the page." },
+      { q: "Can I write in Hindi or another language?", a: "Yes, anything your keyboard can type. Languages other than English and most European ones go in as a sharp picture of the words." },
+      { q: "How do I sign it?", a: "Save the filled form, then open it in our Sign PDF tool to draw, type or photograph your signature." },
+      { q: "Can others change my answers?", a: "Leave Lock the answers ticked and the boxes become part of the page. Untick it if someone else still has to fill in the rest." },
+      { q: "The form only says “Please wait”. Why?", a: "It is an older kind of form that only Adobe’s own program can open. Open it there, print it to PDF, then add the new file here." },
+    ],
+    app: "wonderworks",
+    related: ["sign-pdf", "merge-pdf", "signature-resizer"],
   },
   {
     slug: "picture-to-svg",

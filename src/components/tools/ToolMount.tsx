@@ -17,6 +17,8 @@ const mounts: Record<ToolPage["tool"], () => Promise<(root: HTMLElement) => void
   bank: async () => (await import("@/lib/tools/bank")).mountBank,
   resume: async () => (await import("@/lib/tools/resume")).mountResume,
   cutout: async () => (await import("@/lib/tools/cutout")).mountCutout,
+  qr: async () => (await import("@/lib/tools/qr")).mountQr,
+  fill: async () => (await import("@/lib/tools/fill")).mountFill,
   svg: async () => (await import("@/lib/tools/svg")).mountSvg,
   grow: async () => (await import("@/lib/tools/grow")).mountGrow,
 };
