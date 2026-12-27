@@ -69,6 +69,7 @@ export function countTool(step: "file" | "done") {
 
 /** A link to one of our apps was opened. */
 export function countLink(href: string) {
-  const app = /^https:\/\/(home|works|creator|ark|id)\.wonderapps\.biz(\/|$)/.exec(href)?.[1];
+  const [, ours, own] = /^https:\/\/(?:(home|works|creator|ark|id)\.wonderapps\.biz|(waysofwise)\.com)(?:\/|$)/.exec(href) ?? [];
+  const app = ours ?? own;
   if (app) send({ kind: "click", page: location.pathname, app });
 }

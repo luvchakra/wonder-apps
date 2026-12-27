@@ -18,7 +18,9 @@ export type AdApp = Pick<Startup, "slug" | "name" | "url" | "accent" | "screens"
  */
 
 const shotOf = (app: AdApp, name: string) => app.screens.find((s) => s.src.includes(name)) ?? app.screens[0];
-const colours = (app: AdApp) => ({ "--ad": app.accent, "--ad-ink": accentInk(app.accent) }) as React.CSSProperties;
+/** The Ways of the Wise's plum turns grey as a tint, so its cards take the amber of its logo. */
+const base = (app: AdApp) => ({ "--ad": app.accent, ...(app.slug === waysOfWise.slug ? { "--ad-tint": "#f59a23" } : {}) });
+const colours = (app: AdApp) => ({ ...base(app), "--ad-ink": accentInk(app.accent) }) as React.CSSProperties;
 
 function Points({ points, className }: { points: string[]; className: string }) {
   return (
@@ -59,7 +61,7 @@ export function AdStrip({ app, strip, accounts }: { app: AdApp; strip: Strip; ac
           <SocialLinks name={app.name} accounts={accounts} look="icons" />
         </div>
       </div>
-      <Image src={shotOf(app, strip.shot).src} alt="" width={480} height={300} sizes="272px" className="feature-strip-shot" />
+      <Image src={strip.shot.startsWith("/") ? strip.shot : shotOf(app, strip.shot).src} alt="" width={480} height={300} sizes="272px" className="feature-strip-shot" />
     </aside>
   );
 }
@@ -108,7 +110,7 @@ export function AppCard({ app, accounts }: { app: AdApp & Pick<Startup, "tagline
   const shot = shotOf(app, "home-desktop");
   const phone = app.screens.find((s) => s.kind === "mobile");
   return (
-    <li style={{ "--ad": app.accent } as React.CSSProperties}>
+    <li style={base(app) as React.CSSProperties}>
       <div className="app-card-shots">
         <Image src={shot.src} alt={shot.alt} width={800} height={500} sizes="(min-width: 1024px) 480px, (min-width: 640px) 50vw, 100vw" className="app-card-shot" />
         {phone ? <Image src={phone.src} alt="" width={390} height={844} sizes="150px" className="app-card-phone" /> : null}

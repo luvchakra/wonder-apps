@@ -7,7 +7,7 @@ export type AdId = "wonderhome" | "wonderworks" | "wondercreator" | "wonderark" 
 
 export const ads: Record<AdId, { headline: string; body: string; points: string[]; cta: string; mark: string; shot: string }> = {
   wonderworks: {
-    headline: "The photo was the easy part. Now find the job.",
+    headline: "That was the easy part. Now find the job.",
     body: "WonderWorks searches real job sources, explains how each job fits you and prepares the application. The decisions stay yours.",
     points: ["Jobs, internships, teaching jobs and scholarships, with the source named on each", "Eight ATS-friendly résumé templates, in PDF or Word", "A résumé, cover letter and answers prepared for each job", "Free courses with certificates"],
     cta: "Find jobs with WonderWorks",
@@ -39,7 +39,7 @@ export const ads: Record<AdId, { headline: string; body: string; points: string[
     shot: "home-desktop",
   },
   waysofwise: {
-    headline: "Homework sent. Time for a story.",
+    headline: "All done here. Time for a story.",
     body: "The Ways of the Wise makes short animated stories for ages 2 to 16: old wisdom, superstitions put to the test, and school subjects told as stories. No ads, and free to join.",
     points: ["269 episodes of about five minutes", "Whisker the cat, Baba & Baby, and Kaalu & Tara", "English, with some Hindi words", "No ads, and no ad or analytics trackers"],
     cta: "Visit The Ways of the Wise",
@@ -139,41 +139,45 @@ export const cards: Record<string, { mark: string; body: string; points: string[
   },
 };
 
-/** `feature` is the catchy line, `detail` one sentence more. `points` and the picture (`shot`) show where there is room. */
+/**
+ * `feature` is the catchy line, `detail` one sentence more. `points` and the picture show where there is room:
+ * `shot` names one of the app's screens, or is the path of a picture used only here.
+ */
 export type Strip = { app: AdId; feature: string; detail: string; points: string[]; shot: string };
 
 /**
- * The home page's tools by category, in rows of up to three. After each row comes a thin advert: one
- * catchy line about one live feature that fits the tools just above it, never the same line twice. A new
- * tool joins a row, or a new entry here makes a category: its title and its place in the ribbon follow.
+ * The home page's tools by category, in rows of up to three, each followed by an advert, never the same one
+ * twice. WonderWorks and The Ways of the Wise are ready to promote, so most adverts are theirs, whatever the
+ * tools beside them; the other apps get one each (founder's decision, 2026-12-27). A new tool joins a row, or
+ * a new entry here makes a category: its title and its place in the ribbon follow.
  */
 export const categories: { id: string; title: string; rows: ({ tools: string[] } & Strip)[] }[] = [
   {
     id: "photos",
     title: "Photos and images",
     rows: [
-      { tools: ["compress-image", "photo-resizer", "remove-background"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel.",
-        detail: "Wonder Creator keeps your photos, notes and voice memos together and helps you shape them into finished work.",
-        points: ["Writing, images, audio and video plans", "AI suggests, you decide", "Your own public page"],
-        shot: "studio-desktop" },
-      { tools: ["increase-image-size-in-kb", "picture-to-svg"], app: "wondercreator", feature: "Making the next version? Every one is kept, so you can go back.",
-        detail: "In Wonder Creator you can compare or restore any version, and see what was made from what.",
-        points: ["Photos, voice notes, PDFs and links together", "Change the format as you go", "Feedback with no likes or ranking"],
-        shot: "publish-desktop" },
+      { tools: ["compress-image", "photo-resizer", "remove-background"], app: "wonderworks", feature: "Tired of checking ten job sites? Search them in one go.",
+        detail: "WonderWorks removes the duplicates, names the source of every listing and explains how well it fits you.",
+        points: ["Jobs, internships and scholarships", "Résumé and answers prepared for you", "You choose how much it handles"],
+        shot: "home-desktop" },
+      { tools: ["increase-image-size-in-kb", "picture-to-svg"], app: "waysofwise", feature: "A sleepy alley cat with very good advice. Meet Whisker.",
+        detail: "The Ways of the Wise tells short animated stories, each with one small lesson to keep.",
+        points: ["8 series, 269 episodes", "For ages 2 to 16", "No ads"],
+        shot: "/screenshots/waysofwise/friends-desktop.webp" },
     ],
   },
   {
     id: "pdf",
     title: "PDF",
     rows: [
-      { tools: ["merge-pdf", "split-pdf"], app: "wonderark", feature: "Sorting invoices by hand? Let every sale post itself to your books.",
-        detail: "WonderArk posts sales and purchases to your accounts by itself, and opens the document behind every figure.",
-        points: ["GST return figures from real sales", "Profit and loss, and cash flow", "Bank reconciliation with saved rules"],
-        shot: "home-desktop" },
-      { tools: ["jpg-to-pdf", "remove-pdf-password"], app: "wonderhome", feature: "Scanned a school circular? Add it to WonderHome and every date and fee is tracked.",
-        detail: "If the school moves the date, WonderHome updates the same entry instead of adding a second one.",
-        points: ["Meals, groceries and bills", "School, health and househelp", "Eight languages"],
-        shot: "home-desktop" },
+      { tools: ["merge-pdf", "split-pdf"], app: "wonderworks", feature: "Learn something new tonight. The courses are free, with certificates.",
+        detail: "AI, Python, design, English for work and more on WonderWorks, in short video lessons.",
+        points: ["From beginner to advanced", "Listen with the screen locked", "Pick up where you stopped"],
+        shot: "kinds-desktop" },
+      { tools: ["jpg-to-pdf", "remove-pdf-password"], app: "waysofwise", feature: "Quiet time before bed? There’s a story for that.",
+        detail: "Turn on audio only, and the story plays with the screen off.",
+        points: ["About five minutes each", "Resume on any device", "Free to join"],
+        shot: "/screenshots/waysofwise/features-desktop.webp" },
     ],
   },
   {
@@ -182,12 +186,12 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     rows: [
       { tools: ["signature-resizer", "sign-pdf"], app: "wonderworks", feature: "Applying for a job? Eight ATS-friendly résumé templates, in PDF or Word.",
         detail: "Fill in one career profile. WonderWorks makes the résumé from it, and a cover letter for each job.",
-        points: ["Every job match explained", "Applications tracked in one place", "Free courses with certificates"],
-        shot: "home-desktop" },
-      { tools: ["photo-with-name-and-date", "passport-photo-sheet"], app: "wonderworks", feature: "Photo ready? Search job boards and employers’ own career sites in one go.",
-        detail: "WonderWorks removes the duplicates, names the source of every listing and explains how well it fits you.",
-        points: ["Jobs, internships and scholarships", "Résumé and answers prepared for you", "You choose how much it handles"],
+        points: ["Every job match explained", "Applications tracked in one place", "People to learn and build with"],
         shot: "control-desktop" },
+      { tools: ["photo-with-name-and-date", "passport-photo-sheet"], app: "wondercreator", feature: "More than one photo? Turn the set into a carousel.",
+        detail: "Wonder Creator keeps your photos, notes and voice memos together and helps you shape them into finished work.",
+        points: ["Writing, images, audio and video plans", "AI suggests, you decide", "Every version kept"],
+        shot: "studio-desktop" },
     ],
   },
   {
@@ -212,11 +216,11 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
     rows: [{ tools: ["resume-checker"], app: "wonderworks", feature: "Found the gaps? Get a résumé version made for that one job.",
       detail: "WonderWorks adds a cover letter and answers, all drafts for you to edit.",
       points: ["See why each job fits", "Practise with mock interviews", "People to learn and build with"],
-      shot: "home-desktop" }],
+      shot: "extension-desktop" }],
   },
 ];
-/** The last thin advert, under the file box: no category fits it yet. */
-export const lastStrip: Strip = { app: "waysofwise", feature: "Paperwork done? Short animated stories for ages 2 to 16, with no ads.",
-  detail: "Whisker the cat and friends, about five minutes each, with one small lesson to keep.",
-  points: ["Old wisdom, science, numbers and money", "English, with some Hindi words", "No ad or analytics trackers"],
-  shot: "home-desktop" };
+/** The last advert, under the file box. */
+export const lastStrip: Strip = { app: "waysofwise", feature: "Is it really bad luck? A black cat in lab glasses finds out.",
+  detail: "Kaalu & Tara put superstitions to the test. Other friends turn science, maths and money into stories.",
+  points: ["No ads, ever", "No comments, no strangers", "English, with some Hindi words"],
+  shot: "/screenshots/waysofwise/promises-desktop.webp" };

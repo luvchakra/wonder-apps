@@ -38,7 +38,7 @@ one before, or the visitor gets a message and no file. Keep it that way; never a
 
 ## Ads
 
-- `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each row of up to three tools is followed by one thin advert for a live feature that fits those tools (`categories`), never the same one twice, and the apps are small cards at the end. Say only what the product does today; no user counts, ratings, reviews or prices.
+- `src/content/ads.ts` holds the words of the ads on tool pages. On the home page each row of up to three tools is followed by one advert for a live feature (`categories`), never the same one twice, and each app has a card at the end. WonderWorks and The Ways of the Wise are ready to promote, so they get most adverts, on the home page and on tool pages (`app` in `tools.ts`), and the first two cards; the other apps appear once or twice. An advert need not fit the tool beside it. Say only what the product does today; no user counts, ratings, reviews or prices.
 - Tools are yellow (`--tool`), ads sit on a soft tint of the app's colour (never a dark or strong block), with the app's logo and picture, and always say whose app it is, so an ad never looks like a tool's button. On a tool page the ad comes after the tool and its result.
 - The home page's card for each app (`cards` in `ads.ts`) has its picture, what it does, three points and a few facts, always on a light tint: stacked on a phone, wide with a second picture on a computer. WonderID's repeats only what its own public page says.
 - The Ways of the Wise has no `startup` document (no deck, market figures or tracker), so its name, address and picture are in `src/content/ways-of-wise.ts`.

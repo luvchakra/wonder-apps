@@ -17,7 +17,7 @@ export type ToolPage = {
   intro: string;
   steps: string[];
   faq: { q: string; a: string }[];
-  /** The app advertised on the page. */
+  /** The app advertised on the page: mostly WonderWorks or The Ways of the Wise (see docs/tools.md, Ads). */
   app: AdId;
   related: string[];
   /** Compress pages: starting size limit in KB. */
@@ -57,7 +57,7 @@ export const tools: ToolPage[] = [
         a: "Only in browsers that can open HEIC, such as Safari. In other browsers, save the photo as JPG first.",
       },
     ],
-    app: "wonderhome",
+    app: "waysofwise",
     related: ["merge-pdf", "compress-image", "sign-pdf"],
   },
   {
@@ -83,7 +83,7 @@ export const tools: ToolPage[] = [
       },
       { q: "What happens to a transparent background?", a: "It becomes white, because JPG has no transparency." },
     ],
-    app: "wondercreator",
+    app: "waysofwise",
     related: ["compress-image-to-20kb", "compress-image-to-50kb", "compress-image-to-100kb", "photo-resizer"],
     targetKb: 100,
   },
@@ -253,7 +253,7 @@ export const tools: ToolPage[] = [
       { q: "Can I merge a password-protected PDF?", a: "Remove the password first with our Remove PDF password tool, then add that copy." },
       { q: "What happens to fillable form fields?", a: "The answers stay visible, but they become part of the page and can no longer be edited." },
     ],
-    app: "wonderark",
+    app: "waysofwise",
     related: ["split-pdf", "remove-pdf-password", "jpg-to-pdf", "sign-pdf"],
   },
   {
@@ -278,7 +278,7 @@ export const tools: ToolPage[] = [
         a: "As one ZIP file holding a PDF for each page. Phones and computers can open ZIP files without extra software.",
       },
     ],
-    app: "wonderark",
+    app: "waysofwise",
     related: ["merge-pdf", "sign-pdf", "jpg-to-pdf"],
   },
   {
@@ -305,7 +305,7 @@ export const tools: ToolPage[] = [
       { q: "Can I sign more than one page?", a: "Yes. Move to another page and add the signature again. You can place as many as you need." },
       { q: "Do you keep my signature?", a: "No. It exists only while this page is open and disappears when you close it." },
     ],
-    app: "wonderark",
+    app: "wonderworks",
     related: ["merge-pdf", "signature-resizer", "split-pdf"],
   },
   {
@@ -330,7 +330,7 @@ export const tools: ToolPage[] = [
       { q: "Does my original file change?", a: "No. You get a new copy, and the original keeps its password." },
       { q: "Is it safe to keep a copy without a password?", a: "Anyone who can open your phone or computer can then read it, so delete the copy once you no longer need it." },
     ],
-    app: "wonderhome",
+    app: "waysofwise",
     related: ["merge-pdf", "split-pdf", "sign-pdf"],
   },
   {
@@ -504,7 +504,7 @@ export const tools: ToolPage[] = [
       { q: "What should I still check?", a: "The four totals, and the descriptions. Amounts and balances are proved by the check, but a long description may pick up a word from the line next to it." },
       { q: "Is there a page limit?", a: "No. There is no limit on pages, no account and no charge." },
     ],
-    app: "wonderark",
+    app: "waysofwise",
     related: ["remove-pdf-password", "meesho-flipkart-label-crop", "merge-pdf"],
   },
   {
@@ -552,7 +552,7 @@ export const tools: ToolPage[] = [
       { q: "Can I use it for a passport or visa photo?", a: "Check first. Many authorities refuse photos that were changed on a computer. A new photo against a plain wall is safer." },
       { q: "Why is the first picture slower?", a: "Your browser first loads the part that finds the subject, about 9 MB. After that it works on your own device." },
     ],
-    app: "wondercreator",
+    app: "waysofwise",
     related: ["photo-resizer", "compress-image", "picture-to-svg"],
   },
   {
@@ -599,7 +599,7 @@ export const tools: ToolPage[] = [
       },
       { q: "What about Word and Excel attachments?", a: "Their names are listed with the email, but they are not turned into pages. Only attached PDFs and pictures are added." },
     ],
-    app: "wonderark",
+    app: "waysofwise",
     related: ["merge-pdf", "sign-pdf", "whatsapp-chat-to-pdf"],
   },
 ];
