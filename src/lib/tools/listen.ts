@@ -73,21 +73,18 @@ export function mountListen(root: HTMLElement) {
   let job = 0;
 
   const show = () => {
-    // Follow the text as it comes in, unless the reader has scrolled up.
-    const follow = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
     box.value = layout.value === "times" ? withTimes(found) : asParagraphs(found);
-    if (follow) box.scrollTop = box.scrollHeight;
   };
 
   const work = async (file: File, mine: number) => {
     const still = () => mine === job;
-    await working(root, "Opening the recording…");
+    await working(root);
     const sound = await soundOf(file);
     const queue = pieces(sound);
     if (!still()) return;
     if (!queue.length) throw new UserError("This recording is silent.");
-    loading = (part) => still() && void working(root, "Loading the speech reader, once, about 80 MB…", part);
-    await working(root, "Getting the speech reader ready…");
+    loading = (part) => still() && void working(root, part, "Downloading the speech reader, about 80 MB. This happens only once.");
+    await working(root);
     const workers = await start();
     if (!still()) return;
     source = file.name;
@@ -95,17 +92,8 @@ export function mountListen(root: HTMLElement) {
     const total = queue.length;
     let next = 0;
     let done = 0;
-    const began = performance.now();
-    found = [];
-    show();
-    layout.disabled = box.readOnly = true;
-    el(root, "[data-work]").hidden = false;
     stop.hidden = false;
-    const tell = () => {
-      const left = ((performance.now() - began) / Math.max(1, done)) * (total - done);
-      void working(root, `Listening${done > 1 && left > 20_000 ? `, about ${left > 90_000 ? `${Math.round(left / 60_000)} minutes` : "a minute"} left` : ""}…`, done / total);
-    };
-    tell();
+    void working(root, 0);
     try {
       await Promise.all(
         workers.map(async (worker) => {
@@ -117,8 +105,7 @@ export function mountListen(root: HTMLElement) {
             parts[i] = reply.found ?? [];
             done++;
             found = parts.flat();
-            show();
-            tell();
+            void working(root, done / total);
           }
         }),
       );
@@ -133,12 +120,15 @@ export function mountListen(root: HTMLElement) {
     say(root, "Done. Check names and numbers before you use it.");
   };
 
+  /** Shows what was heard: all of it, or as far as it came. */
   const finish = () => {
-    layout.disabled = box.readOnly = false;
+    show();
+    el(root, "[data-work]").hidden = !found.length;
     stop.hidden = true;
   };
   onFiles(root, ([file]) => {
     const mine = ++job;
+    found = [];
     void run(root, null, () => work(file, mine)).finally(() => mine === job && finish());
   });
   stop.addEventListener("click", () => {

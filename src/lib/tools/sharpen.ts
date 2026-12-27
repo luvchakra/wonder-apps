@@ -154,22 +154,22 @@ export function mountSharpen(root: HTMLElement) {
     const still = () => mine === job;
     return run(root, go, async () => {
       if (!source) return;
-      await working(root, "Getting ready… The first photo takes longer, because the tool loads about 8 MB.");
+      await working(root);
       if (!still()) return;
-      const result = await sharpen(source.photo, source.shrink * Number(strength.value), still, (part) => still() && void working(root, "Sharpening your photo…", part));
+      const result = await sharpen(source.photo, source.shrink * Number(strength.value), still, (part) => still() && void working(root, part));
       if (!result) return;
       made = result;
       el(root, "[data-work]").hidden = false;
       draw();
       const [w, h] = outSize();
-      say(root, `Done, ${w} × ${h} pixels. Move the slider to compare. Still soft? Choose Strong. Looks painted? Choose Light.`);
+      say(root, `Done, ${w} × ${h} pixels.`);
     });
   };
 
   onFiles(root, ([file]) => {
     const mine = ++job;
     void run(root, go, async () => {
-      await working(root, "Opening the photo…");
+      await working(root);
       const image = await decode(file);
       const photo = flat(image, Math.min(1, Math.sqrt(MAX_SOURCE / (image.width * image.height))));
       image.close();
@@ -191,7 +191,7 @@ export function mountSharpen(root: HTMLElement) {
   go.addEventListener("click", () =>
     run(root, go, async () => {
       if (!source || !made) return;
-      await working(root, "Making your JPG…");
+      await working(root);
       const [w, h] = outSize();
       const out = canvasOf(w, h);
       out.ctx.drawImage(flat(made, Math.min(1, w / made.width)), 0, 0, w, h);

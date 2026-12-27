@@ -30,7 +30,7 @@ export function mountLabels(root: HTMLElement) {
 
   onFiles(root, (files) =>
     run(root, go, async () => {
-      await working(root, "Reading the labels…", 0);
+      await working(root, 0);
       const next: typeof opened = [];
       const found: Label[] = [];
       let onlyInvoice = 0;
@@ -38,7 +38,7 @@ export function mountLabels(root: HTMLElement) {
         const pdf = await readPdf(file);
         next.push({ file, pdf });
         for (let n = 1; n <= pdf.numPages; n++) {
-          await working(root, `Reading page ${n} of ${pdf.numPages}${files.length > 1 ? `, file ${i + 1} of ${files.length}` : ""}…`, (i + (n - 1) / pdf.numPages) / files.length);
+          await working(root, (i + (n - 1) / pdf.numPages) / files.length);
           const page = await pdf.getPage(n);
           if (page.rotate % 360) throw new UserError(`Page ${n} of ${file.name} is turned sideways. Download the labels again as the marketplace gives them.`);
           const view = page.getViewport({ scale: 1 });
@@ -108,7 +108,7 @@ export function mountLabels(root: HTMLElement) {
 
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      await working(root, "Creating your PDF…");
+      await working(root);
       const sources = await Promise.all(opened.map(async ({ file }) => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false })));
       const out = await PDFDocument.create();
       const ordered = sortOrders(labels, sort.value as "file");

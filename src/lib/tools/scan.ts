@@ -154,18 +154,18 @@ export function mountScan(root: HTMLElement) {
     return run(root, again, async () => {
       const found: Line[][] = [];
       const doubts: number[] = [];
-      const step = (text: string, part?: number) => mine === job && void working(root, text, part);
+      const step = (part?: number) => mine === job && void working(root, part);
       /** Reads one picture; `from` and `to` are its share of all the pages. */
-      const take = async (picture: HTMLCanvasElement, name: string, from: number, to: number) => {
+      const take = async (picture: HTMLCanvasElement, from: number, to: number) => {
         let most = 0;
         // A page can be looked at twice, and the bar should never go back.
-        progress = (part) => step(`Reading ${name}…`, from + (to - from) * (most = Math.max(most, part)));
-        step(kept.has(langs.value) ? `Reading ${name}…` : "Getting the text reader ready… The first time takes longer, because it loads about 4 to 6 MB.", from || undefined);
-        const { lines, sure } = await readEitherWay(picture, langs.value, () => step(`${name} is hard to read. Trying it turned another way…`));
+        progress = (part) => step(from + (to - from) * (most = Math.max(most, part)));
+        step(from || undefined);
+        const { lines, sure } = await readEitherWay(picture, langs.value, () => step());
         found.push(lines);
         doubts.push(sure);
       };
-      await working(root, "Opening…");
+      await working(root);
       for (const [i, file] of files.entries()) {
         if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
           const pdf = await readPdf(file);
@@ -176,7 +176,7 @@ export function mountScan(root: HTMLElement) {
               const text = words.map((w) => w.text).join("");
               // Old Hindi fonts store English letters behind the Hindi shapes, so those pages are read as pictures.
               if (text.length > 20 && (langs.value === "eng" || HINDI.test(text))) found.push(linesInOrder(words));
-              else await take(await draw(page), `page ${n} of ${pdf.numPages}`, (i + (n - 1) / pdf.numPages) / files.length, (i + n / pdf.numPages) / files.length);
+              else await take(await draw(page), (i + (n - 1) / pdf.numPages) / files.length, (i + n / pdf.numPages) / files.length);
               page.cleanup();
             }
           } finally {
@@ -188,7 +188,7 @@ export function mountScan(root: HTMLElement) {
           const picture = prepare(image, Number(turn.value));
           image.close();
           if (small) throw new UserError(`${file.name} is too small to hold any text.`);
-          await take(picture, file.name, i / files.length, (i + 1) / files.length);
+          await take(picture, i / files.length, (i + 1) / files.length);
         }
         if (mine !== job) return;
       }

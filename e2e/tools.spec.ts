@@ -27,12 +27,15 @@ const test = base.extend<{ quiet: void }>({
         if (r.method() === "GET" && r.url().startsWith(`${FILES_HOST}/`)) return;
         if (r.method() !== "GET" || (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseURL!))) problems.push(`unexpected request ${r.method()} ${r.url()}`);
       });
-      // While the progress bar shows, nothing that saves may be pressed. Rows of files are ready one by one.
+      // While a tool works, only its progress bar may show, and nothing that saves may be pressed.
       await context.addInitScript(() => {
         new MutationObserver(() => {
-          if (!document.querySelector("[data-busy]:not([hidden])")) return;
-          const open = document.querySelector(".tool :is(.go, .save):not([data-stop], [data-list] *):enabled");
+          const tool = document.querySelector(".tool");
+          if (!tool?.querySelector("[data-busy]:not([hidden])")) return;
+          const open = tool.querySelector(":is(.go, .save):not([data-stop]):enabled");
           if (open) console.error(`“${open.textContent}” can be pressed while the tool works`);
+          const seen = [...tool.querySelectorAll("*")].find((part) => !part.closest("[data-busy]") && part.checkVisibility({ visibilityProperty: true }));
+          if (seen) console.error(`${seen.outerHTML.slice(0, 80)} shows while the tool works`);
         }).observe(document, { subtree: true, childList: true, attributes: true });
       });
       await use();
@@ -1291,46 +1294,71 @@ test("reads a page that lies on its side, and says when a picture has no clear t
   await expect(status(page)).toHaveText(/no text that is clear enough|No text was found/, { timeout: 60_000 });
 });
 
-test("shows a progress bar and a grey Download until the picture is ready", async ({ context }) => {
+test("shows only a progress bar until the picture is ready", async ({ context }) => {
   const model = readFileSync("e2e/fixtures/cutout/fine.onnx");
   let arrive = () => {};
   const held = new Promise<void>((done) => (arrive = done));
+  let asked = () => {};
+  const reached = new Promise<void>((done) => (asked = done));
   await context.route(`${FILES_HOST}/**`, async (route) => {
+    asked();
     await held;
     const body = route.request().url().endsWith(".part1") ? model.subarray(0, 100) : model.subarray(100);
     await route.fulfill({ body, headers: { "access-control-allow-origin": "*" } });
   });
   const page = await open(context, "/tools/remove-background");
   await give(page, save("ball.jpg", await ballPhoto(await context.newPage())));
-  await expect(page.locator("[data-busy]")).toContainText("This is a first version", { timeout: 30_000 });
+  await reached;
   await expect(page.getByRole("progressbar")).toBeInViewport();
   // The length isn't known yet, so no percentage is claimed.
   await expect(page.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
-  await expect(page.locator("[data-go]")).toBeDisabled();
-  await expect(page.locator("[data-busy-go]")).toHaveText("Download PNG");
-  await expect(page.locator("[data-busy-go]")).toBeDisabled();
+  for (const part of ["[data-drop]", "[data-result]", "[data-go]", "[data-way]", "[data-status]"]) await expect(page.locator(part)).toBeHidden();
   arrive();
   await status(page).filter({ hasText: "Done, 1200 × 900" }).waitFor({ timeout: 30_000 });
   await expect(page.locator("[data-busy]")).toBeHidden();
+  await expect(page.locator("[data-result]")).toBeVisible();
   await expect(page.locator("[data-go]")).toBeEnabled();
+  // Download comes before the picture, so it is in sight on a phone too.
+  const top = async (part: string) => (await page.locator(part).boundingBox())!.y;
+  expect(await top("[data-go]")).toBeLessThan(await top("[data-result]"));
 });
 
-test("counts through several files, and each Download waits for its own", async ({ context }) => {
+test("counts through several files and shows them all at the end", async ({ context }) => {
   const page = await open(context, "/tools/compress-image");
   await page.evaluate(() => {
     const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
     const bar = document.querySelector("[role=progressbar]")!;
     new MutationObserver(() => {
-      const ready = document.querySelectorAll("[data-list] .save:enabled").length;
-      const now = `${bar.getAttribute("aria-valuenow")}% ${ready} of ${document.querySelectorAll("[data-list] .save").length}`;
+      const now = `${bar.getAttribute("aria-valuenow")}% ${document.querySelectorAll("[data-list] li").length}`;
       if (seen.at(-1) !== now) seen.push(now);
     }).observe(bar, { attributes: true });
   });
   const photo = await picture(context, 900, 900);
   await give(page, save("1.jpg", photo), save("2.jpg", photo), save("3.jpg", photo), save("4.jpg", photo));
   await status(page).filter({ hasText: "4 images are ready" }).waitFor();
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen).toEqual(["0% 0 of 4", "25% 1 of 4", "50% 2 of 4", "75% 3 of 4"]);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(["0% 0", "25% 0", "50% 0", "75% 0"]);
   await expect(page.locator("[data-list] .save:enabled")).toHaveCount(4);
   await expect(page.locator("[data-zip]")).toBeEnabled();
+});
+
+test("brings the finished result into sight on a phone", async ({ context }) => {
+  const maker = await context.newPage();
+  await maker.setViewportSize({ width: 800, height: 300 });
+  await maker.setContent(`<body style="background:#fff;font:24px/1.6 sans-serif">The water supply will be closed on Saturday morning.`);
+  const letter = await maker.screenshot({ type: "jpeg", quality: 85 });
+  const page = await open(context, "/tools/image-to-word-excel");
+  await page.setViewportSize({ width: 390, height: 640 });
+  await give(page, save("letter.jpg", letter));
+  await status(page).filter({ hasText: /^Found/ }).waitFor({ timeout: 60_000 });
+  await expect(page.locator("[data-word]")).toBeInViewport({ ratio: 1 });
+});
+
+test("gives the keyboard its place back after the work", async ({ context }) => {
+  const page = await open(context, "/tools/compress-image");
+  await give(page, save("1.jpg", await picture(context, 900, 900)));
+  await status(page).filter({ hasText: "Done" }).waitFor();
+  await page.locator("[data-target]").fill("40");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Download 1-40kb.jpg" })).toBeVisible();
+  await expect(page.locator("[data-target]")).toBeFocused();
 });

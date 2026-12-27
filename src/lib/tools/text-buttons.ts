@@ -12,7 +12,7 @@ export function textButtons(root: HTMLElement, box: HTMLTextAreaElement, source:
     button.addEventListener("click", () =>
       run(root, button, async () => {
         const value = text();
-        await working(root, "Making your file…");
+        await working(root);
         const blob = await make(value);
         download(blob, `${baseName(source())}-text.${ending}`);
         say(root, `Saved, ${size(blob.size)}.`);

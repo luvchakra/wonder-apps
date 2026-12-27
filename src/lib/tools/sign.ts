@@ -156,7 +156,7 @@ export function mountSign(root: HTMLElement) {
 
   onFiles(root, ([picked]) =>
     run(root, null, async () => {
-      await working(root, "Opening…");
+      await working(root);
       // Check first that the file can be saved again, so nobody signs a PDF we can't write.
       const { openPdf } = await import("./pdf");
       await openPdf(picked);
@@ -185,7 +185,7 @@ export function mountSign(root: HTMLElement) {
 
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      await working(root, "Saving your PDF…");
+      await working(root);
       const { pdfBlob, stamp } = await import("./pdf");
       const stamps = [];
       for (const p of placed) {
