@@ -20,6 +20,7 @@ function calls in a **moving window of 30 days**. Over it, every site in the acc
 
 - Look: `node scripts/hosting-usage.mjs --scope <team>` (needs access to that account). It lists each allowance, the
   pace, and in how many days it would run out; it exits with 1 from 50%, or when the pace would use it up in a month.
+  It tries again for up to 5 minutes when it is refused, then prints FAILED and exits with 2: no lines is never "all ok".
 - Which pages or callers: `npx vercel metrics vercel.cdn_request.count --group-by requestPath --since 12h` (also
   `clientUserAgent`, `asnName`); server time per route, last 30 minutes only on the free plan:
   `npx vercel metrics vercel.function_invocation.function_cpu_time_ms --aggregation sum --group-by route --since 29m`.

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
 import { test } from "node:test";
-import { readUsage } from "../scripts/hosting-usage.mjs";
+import { readUsage, withRetries } from "../scripts/hosting-usage.mjs";
 
 const cpu = (days: number[], used = days.reduce((a, b) => a + b, 0)) => ({
   allowances: [{ name: "Active CPU", used, included: 4, unit: "hours", periods: days.map((used, i) => ({ periodKey: `d${i}`, used })) }],
@@ -28,6 +30,33 @@ test("half used is worth a look, and used up says so", () => {
 
 test("an answer without allowances is an error, never zero use", () => {
   assert.throws(() => readUsage({}));
+});
+
+test("it runs when started through a linked folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "usage-"));
+  try {
+    symlinkSync(resolve("scripts"), join(dir, "linked"));
+    writeFileSync(join(dir, "npx"), `#!/bin/sh\necho '${JSON.stringify(cpu(Array(31).fill(0.02)))}'\n`);
+    chmodSync(join(dir, "npx"), 0o755);
+    const run = spawnSync(process.execPath, [join(dir, "linked", "hosting-usage.mjs")], { encoding: "utf8", env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` } });
+    assert.match(run.stdout, /^ok {3}Active CPU: 15\.5%/);
+    assert.equal(run.status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a refused read is tried again, and one that keeps failing is an error", async () => {
+  let calls = 0;
+  const waited: number[] = [];
+  const wait = async (ms: number) => void waited.push(ms);
+  const third = () => {
+    if (++calls < 3) throw new Error("403");
+    return "read";
+  };
+  assert.equal(await withRetries(third, [1, 2, 3], wait), "read");
+  assert.deepEqual(waited, [1, 2]);
+  await assert.rejects(withRetries(() => { throw new Error("403"); }, [1, 2], wait), /403/);
 });
 
 test("public pages use QuietLink, so opening one doesn't ask the server for the rest", () => {
