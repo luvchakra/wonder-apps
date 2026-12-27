@@ -61,3 +61,4 @@ next-env.d.ts
 # Files copied at install (scripts/copy-tool-files.mjs)
 /public/pdfjs/
 /public/cutout/run/
+/public/reader/

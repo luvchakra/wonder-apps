@@ -174,7 +174,7 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
         detail: "AI, Python, design, English for work and more on WonderWorks, in short video lessons.",
         points: ["From beginner to advanced", "Listen with the screen locked", "Pick up where you stopped"],
         shot: "kinds-desktop" },
-      { tools: ["jpg-to-pdf", "remove-pdf-password"], app: "waysofwise", feature: "Quiet time before bed? There’s a story for that.",
+      { tools: ["jpg-to-pdf", "image-to-word-excel", "remove-pdf-password"], app: "waysofwise", feature: "Quiet time before bed? There’s a story for that.",
         detail: "Turn on audio only, and the story plays with the screen off.",
         points: ["About five minutes each", "Resume on any device", "Free to join"],
         shot: "/screenshots/waysofwise/features-desktop.webp" },

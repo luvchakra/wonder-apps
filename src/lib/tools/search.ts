@@ -16,6 +16,7 @@ const SAME_JOB: Record<ToolPage["tool"], string> = {
   cutout: "remove remover delete erase change background bg transparent see through cut out cutout white plain backdrop photo picture image product logo png",
   qr: "qr code maker generator create make barcode scan link url website wifi upi payment gpay phonepe whatsapp vcard contact menu free permanent expire logo",
   fill: "fill fillable form type write text on add edit editor tick check box date complete application pdf filler",
+  scan: "ocr text read reader extract copy convert scan scanned scanner photo picture image screenshot jpg jpeg png pdf word docx doc excel xlsx editable table hindi english type",
   svg: "svg vector vectorize trace convert png jpg jpeg picture image logo cricut sticker cut file scalable",
   grow: "increase bigger larger raise more add grow size kb photo picture image jpg jpeg png minimum",
   sign: "sign signature esign signing autograph draw initials agreement contract lease document pdf",

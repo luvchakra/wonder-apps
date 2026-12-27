@@ -7,7 +7,7 @@ import type { AdId } from "./ads";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "qr" | "fill" | "bank" | "resume";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "qr" | "fill" | "scan" | "bank" | "resume";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -598,6 +598,27 @@ export const tools: ToolPage[] = [
     ],
     app: "wonderworks",
     related: ["sign-pdf", "merge-pdf", "signature-resizer"],
+  },
+  {
+    slug: "image-to-word-excel",
+    tool: "scan",
+    name: "Image to Word and Excel",
+    blurb: "Turn a photo or scanned page into text you can edit, in English or Hindi.",
+    title: "Image to text, Word or Excel, free: English and Hindi",
+    description: "Turn a photo, screenshot or scanned PDF into text you can edit. Save it as Word or Excel, or copy it. English and Hindi, free, not uploaded.",
+    h1: "Image to Word and Excel",
+    intro: "Add a photo, a screenshot or a scanned PDF. The words are read on your own device, ready to correct, copy, or save as Word or Excel.",
+    steps: ["Pick the language, and whether the page holds text or a table.", "Add photos or a PDF, then correct the text where needed.", "Copy it, or save it as Word or Excel."],
+    faq: [
+      privacy,
+      { q: "Can it read handwriting?", a: "No. It is made for printed text. Handwriting comes out wrong or not at all." },
+      { q: "How do I get a clear result?", a: "Lay the page flat, use good light, hold the phone straight above it and fill the picture with the page. Names and numbers can still be misread, so check them." },
+      { q: "Can it keep the columns of a table?", a: "Yes. Choose “A table, bill or list”. Columns are found by the space between them, so a table with clear gaps works best. Merged cells and colours are not kept." },
+      { q: "Will the Word file look like my page?", a: "It holds the words, paragraphs and simple tables, not the pictures, fonts or design. That keeps it easy to edit." },
+      { q: "Why is the first page slow?", a: "The text reader, 4 to 6 MB, loads once. After that a page takes from a few seconds to half a minute, depending on your device." },
+    ],
+    app: "wonderworks",
+    related: ["jpg-to-pdf", "bank-statement-to-excel", "fill-pdf-form"],
   },
   {
     slug: "picture-to-svg",

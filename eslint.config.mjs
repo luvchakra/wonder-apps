@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     // Copied from packages by scripts/copy-tool-files.mjs.
     "public/pdfjs/**",
     "public/cutout/run/**",
+    "public/reader/**",
   ]),
 ]);
 
