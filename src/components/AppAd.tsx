@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Check } from "lucide-react";
-import { ads, type AdId, type Strip } from "@/content/ads";
+import { ads, cards, type AdId, type Strip } from "@/content/ads";
 import type { Startup } from "@/content/types";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { accentInk } from "@/lib/accent";
@@ -96,5 +96,48 @@ export function AppAd({ app, accounts, as: Heading = "h2", className = "" }: { a
       </div>
       <Device shot={shotOf(app, ad.shot)} className="app-poster-shot" sizes="(min-width: 1024px) 480px, 88vw" />
     </aside>
+  );
+}
+
+/**
+ * An app's card on the home page: its picture, what it does, a few facts and its channels, always on a light
+ * tint. A phone stacks it; a computer has the room for a wide one, with the app's phone view beside the first.
+ */
+export function AppCard({ app, accounts }: { app: AdApp & Pick<Startup, "tagline">; accounts: SocialAccount[] }) {
+  const card = cards[app.slug];
+  const shot = shotOf(app, "home-desktop");
+  const phone = app.screens.find((s) => s.kind === "mobile");
+  return (
+    <li style={{ "--ad": app.accent } as React.CSSProperties}>
+      <div className="app-card-shots">
+        <Image src={shot.src} alt={shot.alt} width={800} height={500} sizes="(min-width: 1024px) 480px, (min-width: 640px) 50vw, 100vw" className="app-card-shot" />
+        {phone ? <Image src={phone.src} alt="" width={390} height={844} sizes="150px" className="app-card-phone" /> : null}
+      </div>
+      <div className="app-card-words">
+        <div className="flex items-center gap-3">
+          <Image src={card.mark} alt="" width={96} height={96} className="size-12 shrink-0 object-contain" />
+          <div>
+            <h3 className="text-xl leading-tight font-semibold">{app.name}</h3>
+            <p className="mt-0.5 text-[0.9375rem] text-[var(--ad-ink)]">{app.tagline}</p>
+          </div>
+        </div>
+        <p className="mt-4 leading-relaxed">{card.body}</p>
+        <Points points={card.points} className="app-poster-points text-[0.9375rem]" />
+        <dl className="app-card-facts">
+          {card.facts.map(([term, text]) => (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 pt-5">
+          <a href={app.url} target="_blank" rel="noopener" className="app-poster-cta">
+            Open {app.name} <ArrowUpRight className="size-4" aria-hidden />
+          </a>
+          <SocialLinks name={app.name} accounts={accounts} look="icons" />
+        </div>
+      </div>
+    </li>
   );
 }

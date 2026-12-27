@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { ArrowUpRight } from "lucide-react";
 import { OldHomeLinks } from "@/components/OldHomeLinks";
-import { SocialLinks } from "@/components/SocialLinks";
-import { AdStrip } from "@/components/AppAd";
+import { AdStrip, AppCard } from "@/components/AppAd";
 import { CategoryRibbon } from "@/components/tools/CategoryRibbon";
 import { FileCounter } from "@/components/tools/FileCounter";
 import { FilePromise } from "@/components/tools/FilePromise";
@@ -11,7 +9,6 @@ import { ToolLinks } from "@/components/tools/ToolLinks";
 import { categories, lastStrip, type AdId } from "@/content/ads";
 import { site } from "@/content/site";
 import { waysOfWise } from "@/content/ways-of-wise";
-import { accentInk } from "@/lib/accent";
 import { getSocialAccounts, getStartups } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
@@ -83,16 +80,7 @@ export default async function Home() {
           <p className="mt-5 max-w-xl text-lg text-fg-muted">Fix a photo or a PDF right here. No sign-up, no watermark, and your file never leaves your device.</p>
           <ul className="app-cards mt-10">
             {apps.map((s) => (
-              <li key={s.slug}>
-                <a href={s.url} target="_blank" rel="noopener" style={{ "--ad": accentInk(s.accent) } as React.CSSProperties}>
-                  <span>
-                    <b>{s.name}</b>
-                    <small>{s.tagline}</small>
-                  </span>
-                  <ArrowUpRight className="size-5 shrink-0" aria-hidden />
-                </a>
-                <SocialLinks name={s.name} accounts={accountsOf(s.slug)} className="px-[1.1rem] pb-1" />
-              </li>
+              <AppCard key={s.slug} app={s} accounts={accountsOf(s.slug)} />
             ))}
           </ul>
         </div>

@@ -48,6 +48,97 @@ export const ads: Record<AdId, { headline: string; body: string; points: string[
   },
 };
 
+/**
+ * The home page's card for each app, by public slug: what it does, three things worth knowing and a few facts.
+ * WonderID's says only what its own public page says, because its marketing is on hold.
+ */
+export const cards: Record<string, { mark: string; body: string; points: string[]; facts: [string, string][] }> = {
+  wonderhome: {
+    mark: "/brands/wonderhome/mark.webp",
+    body: "Bills, meals, school dates and repairs, kept by one assistant your whole family can talk to.",
+    points: [
+      "Add a school circular and every date and fee becomes its own entry",
+      "Type, or talk hands-free while you cook",
+      "Payments and deletions always wait for your yes",
+    ],
+    facts: [
+      ["For", "Busy families"],
+      ["Languages", "Eight, including Hindi and Marathi"],
+      ["Works on", "iPhone, Android and web"],
+    ],
+  },
+  wonderworks: {
+    mark: "/brands/wonderworks/wonderworks-mark.webp",
+    body: "One search across employers’ own career sites and job boards, with every match explained.",
+    points: [
+      "A résumé, cover letter and answers prepared for each job",
+      "Free courses with certificates",
+      "Practise with AI mock interviews",
+    ],
+    facts: [
+      ["For", "Job seekers, students and teachers"],
+      ["Covers", "Jobs, internships and scholarships"],
+      ["Résumés", "Eight templates, in PDF or Word"],
+    ],
+  },
+  wondercreator: {
+    mark: "/brands/wondercreator/wondercreator-mark.webp",
+    body: "Bring in your photos, notes and voice memos, see how they connect, and shape them into finished work.",
+    points: [
+      "AI suggests a direction and leaves the choice to you",
+      "Every version kept, to compare or restore",
+      "Your own public page, with no likes and no ranking",
+    ],
+    facts: [
+      ["For", "Writers, photographers, filmmakers and musicians"],
+      ["Makes", "Writing, carousels, images, audio and video plans"],
+      ["Takes in", "Photos, voice notes, PDFs and links"],
+    ],
+  },
+  wonderark: {
+    mark: "/brands/wonderark/wonderark-mark.webp",
+    body: "Customers, stock, field jobs and accounts work from the same record, so nothing is typed twice.",
+    points: [
+      "One stock count for every warehouse, order and return",
+      "Sales and purchases post themselves to your books",
+      "New customers found and scored, with the reason why",
+    ],
+    facts: [
+      ["For", "Growing businesses"],
+      ["Modules", "Discovery, Inventory, Service, CRM and Finance"],
+      ["Tax", "GST return figures from real sales"],
+    ],
+  },
+  wonderid: {
+    mark: "/brands/wonderid/wonderid-mark.webp",
+    body: "One governed directory for people, service accounts, API keys and AI agents.",
+    points: [
+      "Every identity has an owner and access it can justify",
+      "Access requests with real approvals, never self-approved",
+      "A record of how each access was used",
+    ],
+    facts: [
+      ["For", "Security and identity teams"],
+      ["Covers", "Human and non-human identities"],
+      ["Works with", "The identity and HR systems you already run"],
+    ],
+  },
+  waysofwise: {
+    mark: "/brands/waysofwise/mark.webp",
+    body: "Calm, short animated stories that leave children with one small lesson to keep.",
+    points: [
+      "Whisker the cat, Baba & Baby, and Kaalu & Tara",
+      "Old wisdom, science, numbers and money",
+      "No ads, and no ad or analytics trackers",
+    ],
+    facts: [
+      ["For", "Ages 2 to 16"],
+      ["Library", "8 series, 269 episodes of about five minutes"],
+      ["Language", "English, with some Hindi words"],
+    ],
+  },
+};
+
 /** `feature` is the catchy line, `detail` one sentence more. `points` and the picture (`shot`) show where there is room. */
 export type Strip = { app: AdId; feature: string; detail: string; points: string[]; shot: string };
 
