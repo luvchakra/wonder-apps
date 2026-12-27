@@ -8,7 +8,7 @@ import { examFor } from "./exams";
 
 export type ToolPage = {
   slug: string;
-  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "qr" | "fill" | "scan" | "sharpen" | "bank" | "resume";
+  tool: "images-to-pdf" | "compress" | "resize" | "merge" | "split" | "sign" | "unlock" | "grow" | "chat" | "email" | "labels" | "svg" | "cutout" | "qr" | "fill" | "scan" | "sharpen" | "listen" | "bank" | "resume";
   /** Short name for links and cards. */
   name: string;
   blurb: string;
@@ -782,6 +782,28 @@ export const tools: ToolPage[] = [
     ],
     app: "waysofwise",
     related: ["photo-resizer", "remove-background", "compress-image"],
+  },
+  {
+    slug: "audio-to-text",
+    tool: "listen",
+    name: "Audio to text",
+    blurb: "Turn a meeting, lecture or voice note in English into text.",
+    title: "Audio to text, free: transcribe meetings and voice notes",
+    description: "Turn an English recording, voice note or video into text, with times if you like. Save it as Word. Free, no sign-up, and never uploaded.",
+    h1: "Audio to text",
+    intro: "Add a meeting, lecture, interview or voice note in English and get it as text. Your own device does the listening, so the recording is never uploaded.",
+    steps: ["Choose an audio or video file.", "Keep the page open while it listens. The text appears as it goes.", "Correct it, then copy it or save it as Word."],
+    faq: [
+      { q: "Is my recording uploaded?", a: "No. It is opened and heard inside your browser, and no one else receives it. Only the speech reader itself is downloaded to your device, from our separate file host." },
+      { q: "Which languages does it know?", a: "English for now. We tried Hindi and the result was not good enough to offer." },
+      { q: "How long does it take?", a: "On a computer, usually well under the length of the recording. On a phone it is much slower, so use a computer for anything over a few minutes." },
+      { q: "Why is the first time slow?", a: "The speech reader is about 80 MB and loads once, so use WiFi. Your browser normally keeps it for the next time." },
+      { q: "How exact is it?", a: "Clear speech close to the microphone comes out well. Names, numbers, strong accents, noise and people talking at once cause mistakes, so read it through." },
+      { q: "Does it say who is speaking?", a: "No. It writes down the words, and the time of each sentence if you choose Text with times." },
+      { q: "Is there a limit?", a: "Up to two hours in one file, with no limit on how many. There is no account and no charge." },
+    ],
+    app: "wonderworks",
+    related: ["whatsapp-chat-to-pdf", "image-to-word-excel", "email-to-pdf"],
   },
   {
     slug: "image-to-word-excel",

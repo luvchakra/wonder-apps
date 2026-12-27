@@ -20,6 +20,7 @@ const mounts: Record<ToolPage["tool"], () => Promise<(root: HTMLElement) => void
   qr: async () => (await import("@/lib/tools/qr")).mountQr,
   fill: async () => (await import("@/lib/tools/fill")).mountFill,
   sharpen: async () => (await import("@/lib/tools/sharpen")).mountSharpen,
+  listen: async () => (await import("@/lib/tools/listen")).mountListen,
   scan: async () => (await import("@/lib/tools/scan")).mountScan,
   svg: async () => (await import("@/lib/tools/svg")).mountSvg,
   grow: async () => (await import("@/lib/tools/grow")).mountGrow,

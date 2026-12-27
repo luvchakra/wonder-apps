@@ -18,6 +18,7 @@ const SAME_JOB: Record<ToolPage["tool"], string> = {
   qr: "qr code maker generator create make barcode scan link url website wifi upi payment gpay phonepe whatsapp vcard contact menu free permanent expire logo",
   fill: "fill fillable form type write text on add edit editor tick check box date complete application pdf filler",
   sharpen: "sharpen sharp sharper unblur deblur blur blurry blurred fix clear clearer enhance enhancer improve quality restore old hd 4k upscale upscaler enlarge photo picture image",
+  listen: "audio voice speech sound recording record transcribe transcription transcript transcriber text convert mp3 m4a wav ogg opus mp4 video meeting lecture interview note notes dictation english word",
   scan: "ocr text read reader extract copy convert scan scanned scanner photo picture image screenshot jpg jpeg png pdf word docx doc excel xlsx editable table hindi english type",
   svg: "svg vector vectorize trace convert png jpg jpeg picture image logo cricut sticker cut file scalable",
   grow: "increase bigger larger raise more add grow size kb photo picture image jpg jpeg png minimum",

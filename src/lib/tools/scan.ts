@@ -1,10 +1,10 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 import type { Worker as Reader } from "tesseract.js";
-import { countTool } from "@/lib/usage/client";
 import { canvasOf, decode, flat } from "./image";
 import { asTable, asText, linesInOrder, type Line } from "./page-layout";
 import { readPdf, wordsOf } from "./reader";
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { textButtons } from "./text-buttons";
+import { el, onFiles, run, say, UserError } from "./ui";
 
 // Letters about 30 pixels tall read best: an A4 page at this many pixels across, and never a huge canvas.
 const PAGE_WIDTH = 2000;
@@ -210,36 +210,8 @@ export function mountScan(root: HTMLElement) {
   again.addEventListener("click", () => files.length && void read());
   layout.addEventListener("change", show);
 
-  const name = () => `${baseName(files[0]?.name ?? "page")}-text`;
-  const text = () => {
-    if (!box.value.trim()) throw new UserError("There is no text to save yet.");
-    return box.value;
-  };
-  const save = (button: HTMLButtonElement, make: () => Promise<{ blob: Blob; ending: string }>) =>
-    button.addEventListener("click", () =>
-      run(root, button, async () => {
-        const { blob, ending } = await make();
-        download(blob, `${name()}.${ending}`);
-        say(root, `Saved, ${size(blob.size)}.`);
-      }),
-    );
-  save(el(root, "[data-word]"), async () => ({ blob: await (await import("./text-files")).wordFile(text()), ending: "docx" }));
-  save(el(root, "[data-excel]"), async () => {
-    const bytes = (await import("./text-files")).excelFile(text());
-    return { blob: new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), ending: "xlsx" };
+  textButtons(root, box, () => files[0]?.name ?? "page", {
+    word: ["docx", async (text) => (await import("./text-files")).wordFile(text)],
+    excel: ["xlsx", async (text) => new Blob([(await import("./text-files")).excelFile(text) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })],
   });
-  const copy = el<HTMLButtonElement>(root, "[data-copy]");
-  copy.addEventListener("click", () =>
-    run(root, copy, async () => {
-      const value = text();
-      try {
-        await navigator.clipboard.writeText(value);
-      } catch {
-        box.select();
-        throw new UserError("Your browser didn’t allow copying. The text is selected, so copy it yourself.");
-      }
-      countTool("done");
-      say(root, "Copied.");
-    }),
-  );
 }

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { degrees, PDFDocument, rgb } from "@cantoo/pdf-lib";
 import { expect, test as base, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { unzipSync, zipSync } from "fflate";
+import { FILES_HOST } from "../src/content/files-host";
 import jsQR from "jsqr";
 import { burn } from "@kenjiuno/msgreader/lib/Burner";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -22,6 +23,8 @@ const test = base.extend<{ quiet: void }>({
       // The Hindi text reader mentions two settings it no longer has; that is not a fault.
       context.on("console", (m) => m.type() === "error" && !/^Warning: Parameter not found: /.test(m.text()) && problems.push(m.text()));
       context.on("request", (r) => {
+        // Large models come from our file host; the tests answer for it.
+        if (r.method() === "GET" && r.url().startsWith(`${FILES_HOST}/`)) return;
         if (r.method() !== "GET" || (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseURL!))) problems.push(`unexpected request ${r.method()} ${r.url()}`);
       });
       await use();
@@ -1121,6 +1124,40 @@ test("a blurry photo comes out sharper, at its own size or twice that", async ({
   await page.selectOption("[data-size]", "2");
   expect(jpegSize((await saved(page, () => page.click("[data-go]"))).bytes)).toEqual([640, 400]);
   await maker.close();
+});
+
+test("writes down a recording, with times, and saves it", async ({ context }) => {
+  const asked: string[] = [];
+  await context.route(`${FILES_HOST}/**`, (route) => {
+    const name = new URL(route.request().url()).pathname.replace(/^\/speech-\d+\//, "");
+    asked.push(name);
+    return route.fulfill({ path: join("e2e/fixtures/speech", name), headers: { "access-control-allow-origin": "*" } });
+  });
+  // Five seconds of a hum, as a WAV file. The stand-in for the model hears "Good morning everyone." every two.
+  const hum = Buffer.alloc(44 + 5 * 16000 * 2);
+  hum.write("RIFF");
+  hum.writeUInt32LE(hum.length - 8, 4);
+  hum.write("WAVEfmt ", 8);
+  [16, 1 | (1 << 16), 16000, 32000, 2 | (16 << 16)].forEach((v, i) => hum.writeUInt32LE(v, 16 + i * 4));
+  hum.write("data", 36);
+  hum.writeUInt32LE(hum.length - 44, 40);
+  for (let i = 0; i < 5 * 16000; i++) hum.writeInt16LE(Math.round(9000 * Math.sin(i / 6)), 44 + i * 2);
+
+  const page = await open(context, "/tools/audio-to-text");
+  const text = page.locator("[data-text]");
+  await give(page, save("meeting.wav", hum));
+  await expect(status(page)).toHaveText(/^Done/, { timeout: 60_000 });
+  await expect(text).toHaveValue("Good morning everyone. Good morning everyone. Good morning everyone.");
+  await page.selectOption("[data-layout]", "times");
+  await expect(text).toHaveValue("[0:00] Good morning everyone.\n[0:02] Good morning everyone.\n[0:04] Good morning everyone.");
+  await text.fill("Good evening.");
+  const word = await saved(page, () => page.getByRole("button", { name: "Save Word" }).click());
+  expect(word.name).toBe("meeting-text.docx");
+  expect(new TextDecoder().decode(unzipSync(word.bytes)["word/document.xml"])).toContain("Good evening.");
+  expect(asked.sort()).toEqual(["decoder-1.bin", "decoder-2.bin", "encoder.bin", "list.json", "words.json"]);
+
+  await give(page, save("broken.mp3", "not a recording"));
+  await expect(status(page)).toHaveText(/could not be opened/);
 });
 
 test("every tool answers a broken file in plain words", async ({ context }) => {

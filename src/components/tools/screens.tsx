@@ -690,6 +690,46 @@ function Sharpen() {
   );
 }
 
+function Listen() {
+  return (
+    <>
+      <Drop label="Choose a recording" hint="or drop an audio or video file here" accept="audio/*,video/*,.m4a,.opus,.ogg" />
+      <div className="options">
+        <button className="save" type="button" data-stop hidden>
+          Stop
+        </button>
+      </div>
+      <Status />
+      <div data-work hidden>
+        <label className="advert">
+          What was said. Correct anything before you save.
+          <textarea data-text rows={14} />
+        </label>
+        <div className="options">
+          <label>
+            Show
+            <select data-layout>
+              <option value="text">Text</option>
+              <option value="times">Text with times</option>
+            </select>
+          </label>
+        </div>
+        <div className="options">
+          <button className="save" type="button" data-copy>
+            Copy text
+          </button>
+          <button className="save" type="button" data-txt>
+            Save TXT
+          </button>
+          <button className="go" type="button" data-word>
+            Save Word
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function Scan() {
   return (
     <>
@@ -967,6 +1007,8 @@ export function ToolScreen({ page }: { page: ToolPage }) {
       return <QrCode />;
     case "sharpen":
       return <Sharpen />;
+    case "listen":
+      return <Listen />;
     case "scan":
       return <Scan />;
     case "fill":
