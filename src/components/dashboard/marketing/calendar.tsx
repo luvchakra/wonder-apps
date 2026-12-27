@@ -12,7 +12,7 @@ const line = { borderColor: "var(--d-line)" };
 const AMBER = "#ffd479";
 const appOf = (id: AppId) => APPS.find((a) => a.id === id)!;
 const ICON: Record<Place, LucideIcon> = { instagram: Camera, youtube: SquarePlay, email: Mail, website: Globe };
-const STATE: Record<SlotState, string> = { done: "Done", planned: "Planned", waiting: "Needs your yes", late: "Date passed, not marked done" };
+const STATE: Record<SlotState, string> = { done: "Done", making: "Planned, the video is still being made", planned: "Planned", waiting: "Needs your yes", late: "Date passed, not marked done" };
 const text = (ymd: string, o: Intl.DateTimeFormatOptions) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
 
 /** What the address asks for: seven days from `day`, or its month. */
@@ -30,7 +30,7 @@ const address = (c: CalendarChoice) => {
 function Mark({ s }: { s: Slot }) {
   const Icon = ICON[s.platform];
   const label = `${PLACES[s.platform]}, ${KINDS[s.kind]}: ${STATE[s.state]}`;
-  const body = <><Icon className="size-3.5" aria-hidden />{s.time || null}{s.state === "done" ? <Check className="size-3.5" style={{ color: "#5fd35f" }} aria-hidden /> : null}<span className="sr-only">{label}</span></>;
+  const body = <><Icon className="size-3.5" aria-hidden />{s.time || null}{s.state === "making" ? <span aria-hidden>…</span> : null}{s.state === "done" ? <Check className="size-3.5" style={{ color: "#5fd35f" }} aria-hidden /> : null}<span className="sr-only">{label}</span></>;
   const cls = "inline-flex items-center gap-1 whitespace-nowrap tabular-nums";
   return s.state === "done" && s.link ? <a href={s.link} target="_blank" rel="noreferrer" title={label} className={`${cls} underline underline-offset-2`}>{body}</a> : <span title={label} className={cls}>{body}</span>;
 }
@@ -156,6 +156,7 @@ export function Calendar({ m, today, choice, apps }: { m: Marketing; today: stri
         {(["instagram", "youtube", "email"] as const).map((p) => { const I = ICON[p]; return <span key={p} className="inline-flex items-center gap-1"><I className="size-3.5" aria-hidden />{PLACES[p]}</span>; })}
         <span className="inline-flex items-center gap-1"><Check className="size-3.5" style={{ color: "#5fd35f" }} aria-hidden />Done, opens the post</span>
         <span>No mark: planned</span>
+        <span>… still being made</span>
       </footer>
     </section>
   );

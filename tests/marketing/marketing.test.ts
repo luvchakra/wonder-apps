@@ -7,6 +7,7 @@ import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
 import { moved, shape, withKnown, type Day, type StoredActivity, type StoredPost } from "@/lib/marketing/store";
+import { videoRows, videoTally } from "@/lib/marketing/videos";
 
 const UC = "UCaaaaaaaaaaaaaaaaaaaaaa";
 const act = (o: Partial<StoredActivity> = {}): StoredActivity => ({ id: "a", version: 1, app: "wonderworks", platform: "youtube", kind: "post", title: "T", text: "Words", where: "", day: "2026-12-28", time: "18:30", status: "approved", link: "", result: "", ...o });
@@ -221,6 +222,37 @@ test("a channel that builds a bank has no fixed times, limits or hours, but a pa
   assert.deepEqual(banks(l, [{ ...on, bank: "" }]), []);
   assert.deepEqual(slots(l, "2026-12-27", true, [on]).map((x) => x.key), ["old", "out", "s-0", "c", "ig"]);
   assert.ok(slots(l, "2026-12-28", true, [on]).some((x) => x.key === "v"));
+});
+
+test("each marketing video is one row, built from its activities", () => {
+  const en = { subject: "Jobs", lang: "en" as const }, hi = { subject: "Jobs", lang: "hi" as const };
+  const parts = [{ title: "A", link: "https://example.com/a" }, { title: "B", link: "" }];
+  const l = [
+    act({ id: "1", platform: "instagram", kind: "short", status: "done", day: "2026-12-27", link: "https://example.com/1", video: en }),
+    act({ id: "2", platform: "youtube", kind: "short", status: "approved", day: "2026-12-30", video: en }),
+    act({ id: "3", platform: "youtube", kind: "video", status: "planned", day: "2026-12-30", making: true, video: en }),
+    act({ id: "4", platform: "instagram", kind: "short", status: "approved", day: "", video: hi }),
+    act({ id: "5", platform: "youtube", kind: "video", status: "skipped", video: hi }),
+    act({ id: "6", platform: "instagram", kind: "short", status: "running", series: { times: ["10:00"], parts }, video: { subject: "Episodes", lang: "en" } }),
+    act({ id: "7", platform: "youtube", kind: "short", status: "done" }),
+  ];
+  const rows = videoRows(l, "wonderworks");
+  assert.deepEqual(rows.map((r) => r.subject), ["Episodes", "Jobs"]);
+  assert.deepEqual(rows[0].cells, { "reel-en": { state: "parts", done: 1, total: 2 } });
+  assert.deepEqual(Object.entries(rows[1].cells).map(([k, c]) => [k, c!.state]), [["reel-en", "live"], ["short-en", "planned"], ["full-en", "making"], ["reel-hi", "ready"]]);
+  assert.deepEqual(videoTally(rows), { live: 2, planned: 2, ready: 1, making: 1 });
+  assert.deepEqual(videoRows(l, "wonderark"), []);
+});
+
+test("an unfinished video is held and asks nothing of the founder", () => {
+  const a = act({ id: "x", status: "planned", making: true, day: "2026-12-27" });
+  assert.deepEqual(heldBy(a, defaultControls, null, [a]), ["The video isn't finished yet"]);
+  assert.deepEqual(needsYou([a], "2026-12-28", true), []);
+  assert.equal(slots([a], "2026-12-28", true)[0].state, "making");
+  const undated = act({ id: "y", status: "approved", day: "", video: { subject: "Jobs", lang: "en" } });
+  assert.deepEqual(heldBy(undated, defaultControls, null, [undated]), ["It has no date yet"]);
+  assert.equal(activity.safeParse({ ...undated, id: undefined }).success, true);
+  assert.equal(activity.safeParse({ ...undated, id: undefined, video: undefined }).success, false);
 });
 
 test("a paused channel says how many posts wait on it", () => {
