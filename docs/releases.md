@@ -125,6 +125,13 @@ CI/CD page (or the change request that is live) → Roll back → choose the ver
 - An app's own project can hand its key over itself: `POST /api/releases/key` with `app`, `team` and `key`. The portal
   keeps it only if it opens the project behind that app's live address and no other project. The founder approved one
   such key per app on 2026-12-27.
+- **What such a key can do.** Vercel has nothing narrower than one project, and such a key can read and change everything
+  in it: versions, domains, settings and environment variables. Values saved as "Secret" (or "Sensitive") can't be read back
+  by anyone, others can. So treat it like a password to that app: keep database keys and other secrets of that type, and
+  give the key an end date a year ahead. It can't reach other projects or the account, or make new keys.
+- **What the portal uses it for:** a rollback the founder asked for, putting a version live that the founder approved, and
+  switching to a version that passed the pipeline when Vercel stopped doing so after a rollback. Nothing else reads it, and
+  no answer or log contains it.
 
 ### Database changes that can be rolled back
 

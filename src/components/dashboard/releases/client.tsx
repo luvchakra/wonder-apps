@@ -137,7 +137,7 @@ export function KeyForm({ app, appName, last4 }: { app: string; appName: string;
       <p>{last4 ? "To replace it:" : "It gives this app a one-click Roll back button."}</p>
       <ol className="mt-1.5 list-decimal space-y-1 pl-5">
         <li>Sign in to the Vercel account that owns {appName}, and open <a href="https://vercel.com/account/settings/tokens" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" style={{ color: "#fff" }}>Vercel tokens</a>.</li>
-        <li>Name it “{appName} rollback”, choose that account as its scope, set no expiration, and press Create.</li>
+        <li>Name it “{appName} rollback”, as its scope choose that account and then only this app’s project, set it to run out in a year, and press Create.</li>
         <li>Paste it here. It is checked, then stored encrypted.</li>
       </ol>
       <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void send({ action: "key", app, key }, () => setKey("")); }}>

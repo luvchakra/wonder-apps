@@ -91,8 +91,8 @@ export async function connect(app: AppId, raw: string, actor: string): Promise<{
   const key = raw.trim();
   if (!looksRight(key)) return { ok: false, error: "That doesn't look like a key. Copy it again, without spaces." };
   if (!vaultReady()) return { ok: false, error: NO_VAULT };
+  // A key limited to one project may not list teams, and doesn't need one named.
   const teams = await call(key, null, "/v2/teams?limit=50");
-  if (teams.status === 401 || teams.status === 403) return { ok: false, error: "Vercel refused that key." };
   const ids = ((teams.json.teams ?? []) as { id: string }[]).map((t) => t.id);
   for (const team of [...ids, null]) {
     const { status, json } = await call(key, team, `/v4/aliases/${HOSTS[app]}`);
@@ -100,7 +100,7 @@ export async function connect(app: AppId, raw: string, actor: string): Promise<{
     await save(app, key, json.projectId, team, actor);
     return { ok: true };
   }
-  return { ok: false, error: `That key can't reach the project behind ${HOSTS[app]}. Make it in the Vercel account that owns the app.` };
+  return { ok: false, error: `Vercel refused that key, or it can't reach the project behind ${HOSTS[app]}. Make it in the Vercel account that owns the app.` };
 }
 
 type Deployment = { uid: string };
@@ -108,6 +108,7 @@ type Deployment = { uid: string };
 const liveId = async (h: Hosting) => (await api(h, `/v4/aliases/${HOSTS[h.app]}`)).json.deploymentId;
 async function built(h: Hosting, sha: string): Promise<Deployment[]> {
   const { status, json } = await api(h, `/v6/deployments?projectId=${h.project}&target=production&state=READY&sha=${sha}&limit=10`);
+  if (status === 401 || status === 403) throw new Error("Vercel refused the hosting key. It may have run out: they last a year. The app's own project can hand over a new one.");
   if (status !== 200) throw new Error(`Vercel answered ${status} when asked for its versions.`);
   return (json.deployments ?? []) as Deployment[];
 }
