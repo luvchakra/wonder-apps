@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { best, byWeekday, growth, kept, overdue, postOf, trend, weekly } from "@/lib/marketing/analysis";
+import { best, byWeekday, growth, kept, needsYou, overdue, postOf, trend, weekly } from "@/lib/marketing/analysis";
 import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
@@ -158,4 +158,25 @@ test("the plan is read with its version, and one that doesn't fit is counted", (
   assert.deepEqual(raw({ text: "## Who" }).plan, { text: "## Who", version: 3 });
   assert.equal(raw({}).unreadable, 1);
   assert.equal(change.safeParse({ action: "shift", app: "wonderworks", platform: "instagram", days: 0 }).success, false);
+});
+
+test("email and website work is kept without a channel, and an email still waits for approval", () => {
+  const mail = act({ platform: "email", kind: "email", status: "planned" });
+  assert.equal(activity.safeParse(mail).success, true);
+  assert.match(heldBy(mail, defaultControls, null, [mail]).join(), /approval/);
+  assert.match(heldBy({ ...mail, status: "approved", time: "23:00" }, { ...defaultControls, paused: true }, null, [mail]).join(), /paused.*Outside/);
+  assert.deepEqual(heldBy({ ...mail, status: "approved" }, defaultControls, null, [mail]), []);
+  const site = act({ platform: "website", kind: "page", status: "running" });
+  assert.deepEqual(heldBy(site, defaultControls, null, [site]), []);
+  assert.equal(activity.safeParse({ ...site, day: "" }).success, false);
+  assert.equal(postOf({ ...site, link: "https://wonderapps.biz" }, [post({})]), undefined);
+  assert.equal(change.safeParse({ action: "shift", app: "wonderworks", platform: "email", days: 1 }).success, false);
+});
+
+test("what needs the founder is what is overdue or must be approved within two days", () => {
+  const l = [act({ id: "late", day: "2026-12-26" }), act({ id: "soon", day: "2026-12-29", status: "planned" }), act({ id: "ready", day: "2026-12-28" }), act({ id: "far", day: "2026-12-30", status: "planned" }), act({ id: "going", day: "2026-12-01", status: "running" })];
+  assert.deepEqual(needsYou(l, "2026-12-27", true).map((a) => a.id), ["late", "soon"]);
+  assert.deepEqual(needsYou(l, "2026-12-27", false).map((a) => a.id), ["late"]);
+  assert.equal(change.safeParse({ action: "mode", app: "wonderworks", platform: "instagram", mode: "paused", version: 0 }).success, false);
+  assert.equal(change.safeParse({ action: "mode", app: "wonderworks", platform: "email", mode: "paused", version: 1 }).success, false);
 });

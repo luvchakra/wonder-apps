@@ -1,10 +1,10 @@
 import { addDays } from "@/lib/dashboard/window";
-import { UNLIMITED, type AppId, type Kind, type Platform } from "./schema";
+import { UNLIMITED, type AppId, type Kind, type Place, type Platform } from "./schema";
 import { weekStart } from "./rules";
 import type { Day, StoredActivity, StoredPost } from "./store";
 
 /** What the Analysis page shows, worked out from stored rows only. "Not known" stays null. */
-const of = <T extends { app: AppId; platform: Platform }>(l: T[], app: AppId, p: Platform) => l.filter((x) => x.app === app && x.platform === p);
+const of = <T extends { app: AppId; platform: Place }>(l: T[], app: AppId, p: Place) => l.filter((x) => x.app === app && x.platform === p);
 type Measure = "followers" | "views";
 
 /** One value per day: the last reading carried forward, gaps before the first. Only rows read the same way as the latest are compared. */
@@ -37,6 +37,12 @@ export function weekly(list: StoredActivity[], today: string, weeks: number) {
 
 /** Planned and overdue: the day has passed and nobody marked it done or skipped. */
 export const overdue = (list: StoredActivity[], today: string) => list.filter((a) => (a.status === "planned" || a.status === "approved") && a.day && a.day < today);
+
+/** What waits for the founder now: overdue work, and wording to approve that goes out today or in the next two days. */
+export function needsYou(list: StoredActivity[], today: string, approval: boolean) {
+  const late = overdue(list, today);
+  return [...late, ...list.filter((a) => approval && a.status === "planned" && a.day >= today && a.day <= addDays(today, 2))];
+}
 
 /** Of the activities whose day has come, how many were done. */
 export function kept(list: StoredActivity[], today: string, from: string) {

@@ -4,7 +4,7 @@ import { useId, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { btn, field, fieldStyle, outline, soft, solid } from "@/components/dashboard/plans/client";
-import { activity as activityShape, APPS, controls as controlsShape, KINDS, MODES, PLATFORMS, STATUSES, type Activity, type AppId, type Change, type Controls, type Kind, type Platform } from "@/lib/marketing/schema";
+import { activity as activityShape, APPS, controls as controlsShape, KINDS, MODES, PLACES, PLATFORMS, STATUSES, UNLIMITED, type Activity, type AppId, type Change, type Controls, type Kind, type Platform } from "@/lib/marketing/schema";
 import type { StoredAccount, StoredActivity } from "@/lib/marketing/store";
 
 type Reply = { ok?: boolean; error?: string; note?: string };
@@ -73,6 +73,22 @@ export function PauseAll({ paused, version }: { paused: boolean; version: number
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" disabled={a.busy} className={btn} style={paused ? solid : outline} onClick={() => a.run({ action: "pause", paused: !paused, version }, paused ? "Marketing is on again." : "Everything is paused.")}>
         {paused ? "Resume marketing" : "Pause all marketing"}
+      </button>
+      {a.note}
+    </div>
+  );
+}
+
+/** Holds or frees one channel without opening its page. */
+export function PauseChannel({ stored }: { stored: StoredAccount }) {
+  const a = useAction();
+  if (!stored.url || !stored.version) return null;
+  const on = stored.mode === "on";
+  const name = PLATFORMS[stored.platform];
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" disabled={a.busy} className={btn} style={on ? outline : solid} onClick={() => a.run({ action: "mode", app: stored.app, platform: stored.platform, mode: on ? "paused" : "on", version: stored.version }, on ? `${name} is paused.` : `${name} is on.`)}>
+        {on ? `Pause ${name}` : `Turn ${name} on`}
       </button>
       {a.note}
     </div>
@@ -218,10 +234,10 @@ function ActivityForm({ stored, start, onDone, action: a }: { stored?: StoredAct
       {input("What", "title")}
       <div className="grid gap-4 sm:grid-cols-3">
         <Pick name="App" value={v.app} options={Object.fromEntries(APPS.map((x) => [x.id, x.name])) as Record<AppId, string>} onChange={set("app")} />
-        <Pick name="Where" value={v.platform} options={PLATFORMS} onChange={set("platform")} />
+        <Pick name="Where" value={v.platform} options={PLACES} onChange={set("platform")} />
         <Pick name="Type" value={v.kind} options={KINDS as Record<Kind, string>} onChange={set("kind")} />
         <Pick name="Status" value={v.status} options={stored?.status === "approved" ? { ...rest, approved } : rest} onChange={set("status")} />
-        {input("Date", "day", "date")}
+        {input("Date", "day", "date", v.status === "running" ? "The day it began." : undefined)}
         {input("Time (India)", "time", "time", "Can stay empty.")}
       </div>
       <Field name="Wording" hint="The exact words that go out.">{(id) => <textarea id={id} rows={6} maxLength={8000} value={v.text} onChange={(e) => setV({ ...v, text: e.target.value })} className={field} style={fieldStyle} />}</Field>
@@ -299,7 +315,7 @@ export function ActivityActions({ stored, today }: { stored: StoredActivity; tod
   const show = (e: Partial<Activity>) => { action.setMsg(null); setEdit(e); };
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      {start.status === "planned" ? <button type="button" disabled={action.busy} className={btn} style={solid} onClick={() => action.run({ action: "approve", id, version }, "Approved.")}>Approve</button> : null}
+      {start.status === "planned" && !start.text && !UNLIMITED.has(start.kind) ? <p className="w-full text-sm" style={ink2}>The wording isn&apos;t here yet, so there is nothing to approve.</p> : start.status === "planned" ? <button type="button" disabled={action.busy} className={btn} style={solid} onClick={() => action.run({ action: "approve", id, version }, "Approved.")}>Approve</button> : null}
       {open ? <button type="button" disabled={action.busy} className={btn} style={outline} onClick={() => show({ status: "done", day: start.day > today ? today : start.day })}>Mark done</button> : null}
       {open ? <button type="button" disabled={action.busy} className={btn} style={outline} onClick={() => action.run({ action: "activity", id, version, activity: { ...start, status: "skipped" } }, "Skipped.")}>Skip</button> : null}
       <button type="button" disabled={action.busy} className={btn} style={outline} onClick={() => show({})}>Edit</button>

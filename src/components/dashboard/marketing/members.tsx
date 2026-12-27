@@ -4,7 +4,7 @@ import { BreakdownBars, Card, Empty } from "@/components/dashboard/parts";
 import { addDays } from "@/lib/dashboard/window";
 import { between, byLanding, byLink, bySource, NOT_YET, since, SOURCES, sum, type AppMembers } from "@/lib/marketing/members";
 import { MEMBER_APPS } from "@/lib/marketing/members-store";
-import { APPS, PLATFORMS, type AppId } from "@/lib/marketing/schema";
+import { APPS, PLACES, type AppId } from "@/lib/marketing/schema";
 import type { Marketing } from "@/lib/marketing/store";
 
 const ink2 = { color: "var(--d-ink-2)" };
@@ -99,7 +99,7 @@ export function Members({ m, app, today, days }: { m: Marketing; app: AppId; tod
                       <tr key={d} className="border-t align-top" style={{ borderColor: "var(--d-line)" }}>
                         <th scope="row" className="whitespace-nowrap py-2.5 pr-4 font-normal">{day(d)}</th>
                         <td className="py-2.5 pr-4 text-right tabular-nums" style={ink2}>{n(sum(rows.filter((r) => r.day === d)))}</td>
-                        <td className="py-2.5 pr-4" style={ink2}>{mine.filter((a) => a.day === d && a.status === "done").map((a) => `${a.title} (${PLATFORMS[a.platform]})`).join("; ") || "—"}</td>
+                        <td className="py-2.5 pr-4" style={ink2}>{mine.filter((a) => a.day === d && a.status === "done").map((a) => `${a.title} (${PLACES[a.platform]})`).join("; ") || "—"}</td>
                       </tr>
                     ))}
                   </tbody>

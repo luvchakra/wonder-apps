@@ -302,9 +302,13 @@ Instagram, after checking the controls, and records it here.
 - Controls: one switch that pauses everything, approval before anything goes out, posting hours and days, and per
   channel on/paused/off with a daily and weekly limit. The careful settings are the defaults. `heldBy()` in
   `rules.ts` is the one place that decides whether an activity may go out; the pages show its reasons. Course videos
-  and changes to the channel itself don't count towards limits. Rules that can't be read count as paused.
+  and changes to the channel or a website don't count towards limits. Rules that can't be read count as paused.
 - Plan: the overall plan (Markdown, edited on the page) and the dates per channel. "Move dates" moves everything of one
   channel that isn't out yet by whole days, and refuses if anything would land in the past. Approvals stay.
+- Activities also cover email and websites (`PLACES`), which have no channel page, numbers or limits; the pause, approval,
+  hours and days still hold an email. "Under way" is for work that goes on for a while; its date is the day it began.
+  Activities is the page to run one app from: what needs the founder (`needsYou()`: overdue, or to approve within two
+  days), what goes out next, then every place folded, with pause and "Move dates" for its channel. Say how many people were emailed, never who.
 - Approval is given with the Approve button, for the exact wording. Changing the wording, the type or where it goes
   sends the activity back to Planned (`settledStatus()`).
 - Numbers (`read.ts`) are public counts only, never who watched, followed or commented. They are read with the
