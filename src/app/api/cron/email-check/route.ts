@@ -7,6 +7,7 @@ import { sendMail } from "@/lib/dashboard/mail";
 import { deliver } from "@/lib/dashboard/newsletter-run";
 import { clientIp, limited, noStore } from "@/lib/dashboard/request-guards";
 import { signInEmail } from "@/lib/dashboard/sign-in-email";
+import { newAccountsEmail, toolUseEmail } from "@/lib/notices/email";
 import { readPlans } from "@/lib/plans/store";
 import { ticketToken } from "@/lib/plans/ticket-answer";
 import { buildTicketEmail, ticketsUnreadEmail } from "@/lib/plans/ticket-email";
@@ -48,6 +49,8 @@ export async function POST(req: Request) {
     ticketsUnread: () => send(ticketsUnreadEmail(origin, now, timeZone)),
     newsletterWeekly: async () => (await deliver("weekly", to, { test: true })).result.ok,
     newsletterMonthly: async () => (await deliver("monthly", to, { test: true })).result.ok,
+    newAccount: () => send(newAccountsEmail("Sample app", { added: [{ what: "YouTube", n: 1 }], now, timeZone, origin })),
+    toolUse: () => send(toolUseEmail({ added: [{ what: "Sample tool: file opened", n: 1 }], now, timeZone, origin })),
     collectionAlert: () => alertOnProblems({ ok: false, stored: 0, ms: 0, periods: {}, products: [{ slug: "sample", status: "unreachable", note: "this is only a test" }] }, { sample: "Sample product" }, to),
     progressAlert: () => alertOnProgress([{ slug: "sample", ok: false, error: "this is only a test" }], { sample: "Sample product" }, to),
   };
