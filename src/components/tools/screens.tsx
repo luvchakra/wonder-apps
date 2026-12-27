@@ -40,6 +40,17 @@ const Status = ({ children }: { children?: ReactNode }) => (
   </>
 );
 
+/** One tap choice in a row. A swatch or a brush dot shows what it does; its name is still read out. */
+function Chip({ name, value, label, on, swatch, dot }: { name: string; value: string; label: string; on?: boolean; swatch?: string; dot?: number }) {
+  return (
+    <label className={swatch !== undefined ? "chip swatch-dot" : dot ? "chip brush-dot" : "chip"} title={swatch !== undefined || dot ? label : undefined}>
+      <input type="radio" name={name} value={value} defaultChecked={on} />
+      {swatch !== undefined ? <i style={swatch === "clear" ? undefined : { background: swatch }} /> : dot ? <i style={{ width: dot, height: dot }} /> : null}
+      <span className={swatch !== undefined || dot ? "sr-only" : undefined}>{label}</span>
+    </label>
+  );
+}
+
 function Compress({ targetKb }: { targetKb: number }) {
   return (
     <>
@@ -493,54 +504,51 @@ function RemoveBackground() {
       <Drop label="Choose a photo" hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
       <p className="loaded">Your first photo also downloads the part that finds the subject, about 45 MB, from our separate file host. The photo itself never leaves your device.</p>
       <Status />
-      <div data-work hidden>
-        <div className="options ready">
-          <button className="go" type="button" data-go>
-            Download PNG
-          </button>
-        </div>
+      <div className="fit" data-work hidden>
         <canvas className="vector" data-result role="img" aria-label="Your picture without its background" />
-        <p className="hint">Something missing or left over? Change Cut-out or use the brush.</p>
-        <div className="options">
-          <label>
-            Cut-out
-            <select data-way>
-              <option value="auto">Automatic</option>
-              <option value="all">Everything in front</option>
-              <option value="main">Main subject only</option>
-            </select>
-          </label>
-          <label>
-            Background
-            <select data-backdrop>
-              <option value="clear">See-through</option>
-              <option value="white">White</option>
-              <option value="colour">A colour</option>
-            </select>
-          </label>
-          <label hidden>
-            Colour
-            <input type="color" data-colour defaultValue="#ffd400" />
-          </label>
-          <label>
-            Brush
-            <select data-brush>
-              <option value="off">Off</option>
-              <option value="erase">Erase</option>
-              <option value="keep">Bring back</option>
-            </select>
-          </label>
-          <label hidden>
-            Brush size
-            <select data-width defaultValue="24">
-              <option value="10">Small</option>
-              <option value="24">Medium</option>
-              <option value="56">Large</option>
-            </select>
-          </label>
-          <button className="link" type="button" data-undo hidden disabled>
-            Undo
-          </button>
+        <div className="kit">
+          <fieldset className="chips tabs" data-sections>
+            <legend className="sr-only">What do you want to change?</legend>
+            <Chip name="section" value="way" label="Cut-out" on />
+            <Chip name="section" value="backdrop" label="Background" />
+            <Chip name="section" value="brush" label="Brush" />
+          </fieldset>
+          <fieldset className="chips" data-section="way">
+            <legend className="sr-only">Cut-out</legend>
+            <Chip name="way" value="auto" label="Automatic" on />
+            <Chip name="way" value="all" label="Everything" />
+            <Chip name="way" value="main" label="Main subject" />
+          </fieldset>
+          <fieldset className="chips" data-section="backdrop" hidden>
+            <legend className="sr-only">Background</legend>
+            <Chip name="backdrop" value="" label="See-through" swatch="clear" on />
+            <Chip name="backdrop" value="#ffffff" label="White" swatch="#ffffff" />
+            <Chip name="backdrop" value="#000000" label="Black" swatch="#000000" />
+            <Chip name="backdrop" value="#cfe6fb" label="Light blue" swatch="#cfe6fb" />
+            <Chip name="backdrop" value="#ffd400" label="Yellow" swatch="#ffd400" />
+            <input type="color" data-colour defaultValue="#ff5a5f" aria-label="Any other colour" title="Any other colour" />
+          </fieldset>
+          <div className="chips" data-section="brush" hidden>
+            <fieldset className="chips">
+              <legend className="sr-only">Brush</legend>
+              <Chip name="brush" value="erase" label="Erase" on />
+              <Chip name="brush" value="keep" label="Bring back" />
+            </fieldset>
+            <fieldset className="chips">
+              <legend className="sr-only">Brush size</legend>
+              <Chip name="width" value="10" label="Small" dot={6} />
+              <Chip name="width" value="24" label="Medium" dot={12} on />
+              <Chip name="width" value="56" label="Large" dot={20} />
+            </fieldset>
+          </div>
+          <div className="last">
+            <button className="save" type="button" data-undo hidden disabled>
+              Undo
+            </button>
+            <button className="go" type="button" data-go>
+              Download PNG
+            </button>
+          </div>
         </div>
       </div>
     </>

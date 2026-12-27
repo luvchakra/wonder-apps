@@ -153,12 +153,13 @@ function clean(photo: HTMLCanvasElement, art: CanvasRenderingContext2D, subject:
 export function mountCutout(root: HTMLElement) {
   const go = el<HTMLButtonElement>(root, "[data-go]");
   const view = el<HTMLCanvasElement>(root, "[data-result]");
-  const backdrop = el<HTMLSelectElement>(root, "[data-backdrop]");
   const colour = el<HTMLInputElement>(root, "[data-colour]");
-  const brush = el<HTMLSelectElement>(root, "[data-brush]");
-  const width = el<HTMLSelectElement>(root, "[data-width]");
+  const picked = (name: string) => root.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value ?? "";
+  /** The background's colour; empty when it is see-through. */
+  const backdrop = () => (root.querySelector('input[name="backdrop"]:checked') ? picked("backdrop") : colour.value);
+  /** The brush works only while its choices are open, so a finger can scroll past the picture otherwise. */
+  const brushing = () => picked("section") === "brush";
   const undo = el<HTMLButtonElement>(root, "[data-undo]");
-  const way = el<HTMLSelectElement>(root, "[data-way]");
   const strokes: Stroke[] = [];
   let source: { file: File; photo: HTMLCanvasElement; art: CanvasRenderingContext2D; mask: CanvasRenderingContext2D; subject: Subject | null; rough: Look | null; best: Look | null } | null = null;
   let turn = 0;
@@ -172,9 +173,9 @@ export function mountCutout(root: HTMLElement) {
     ctx.drawImage(art.canvas, 0, 0);
     ctx.globalCompositeOperation = "destination-in";
     ctx.drawImage(mask.canvas, 0, 0);
-    if (backdrop.value !== "clear") {
+    if (backdrop()) {
       ctx.globalCompositeOperation = "destination-over";
-      ctx.fillStyle = backdrop.value === "white" ? "#fff" : colour.value;
+      ctx.fillStyle = backdrop();
       ctx.fillRect(0, 0, view.width, view.height);
     }
   };
@@ -221,15 +222,17 @@ export function mountCutout(root: HTMLElement) {
       root,
       done
         ? `Done, ${view.width} × ${view.height} pixels.${note}`
-        : "Nothing stands out in this picture. Choose Bring back and paint over what you want to keep.",
+        : "Nothing stands out in this picture. Under Brush, choose Bring back and paint over what you want to keep.",
     );
 
   /** Shows the finest answer there is, the way the visitor chose. */
   const settle = (note = "") => {
     const { rough, best } = source!;
-    const made = best && combine(best, rough, way.value as Way);
+    const made = best && combine(best, rough, picked("way") as Way);
+    // Without the finer answer there is only one cut-out to show.
+    el<HTMLFieldSetElement>(root, '[data-section="way"]').disabled = !best;
     apply(made ?? rough);
-    finish(Boolean(made ?? rough), note || (made?.less && way.value === "auto" ? " Only the main subject was kept. For everything in front, change Cut-out." : ""));
+    finish(Boolean(made ?? rough), note || (made?.less && picked("way") === "auto" ? " Only the main subject was kept. For all that is in front, choose Everything." : ""));
   };
 
   /** Finds the subject: first quickly, then finely where the device can. */
@@ -289,18 +292,26 @@ export function mountCutout(root: HTMLElement) {
       await find();
     });
   });
-  way.addEventListener("change", () => source?.best && settle());
 
   const options = () => {
-    colour.parentElement!.hidden = backdrop.value !== "colour";
-    view.classList.toggle("painting", brush.value !== "off");
-    width.parentElement!.hidden = undo.hidden = brush.value === "off";
-    go.textContent = backdrop.value === "clear" ? "Download PNG" : "Download JPG";
+    root.querySelectorAll<HTMLElement>("[data-section]").forEach((part) => (part.hidden = part.dataset.section !== picked("section")));
+    view.classList.toggle("painting", brushing());
+    undo.hidden = !brushing();
+    colour.toggleAttribute("data-on", !root.querySelector('input[name="backdrop"]:checked'));
+    go.textContent = !backdrop() ? "Download PNG" : "Download JPG";
   };
   options();
-  brush.addEventListener("change", options);
-  backdrop.addEventListener("change", () => (options(), show()));
-  colour.addEventListener("input", show);
+  root.addEventListener("change", ({ target }) => {
+    const { name } = target as HTMLInputElement;
+    options();
+    if (name === "backdrop") show();
+    if (name === "way" && source?.best) settle();
+  });
+  colour.addEventListener("input", () => {
+    root.querySelectorAll<HTMLInputElement>('input[name="backdrop"]').forEach((choice) => (choice.checked = false));
+    options();
+    show();
+  });
   undo.addEventListener("click", () => (strokes.pop(), redraw()));
 
   let stroke: Stroke | null = null;
@@ -311,10 +322,10 @@ export function mountCutout(root: HTMLElement) {
     return [((e.clientX - box.left - view.clientLeft) / view.clientWidth) * view.width, ((e.clientY - box.top - view.clientTop) / view.clientHeight) * view.height];
   };
   view.addEventListener("pointerdown", (e) => {
-    if (brush.value === "off" || !e.isPrimary || !source) return;
+    if (!brushing() || !e.isPrimary || !source) return;
     view.setPointerCapture(e.pointerId);
     // The brush is measured on the screen, so it feels the same on any picture.
-    stroke = { keep: brush.value === "keep", width: (Number(width.value) / view.clientWidth) * view.width, points: [point(e)] };
+    stroke = { keep: picked("brush") === "keep", width: (Number(picked("width")) / view.clientWidth) * view.width, points: [point(e)] };
     strokes.push(stroke);
     undo.disabled = false;
     paint(stroke);
@@ -338,7 +349,7 @@ export function mountCutout(root: HTMLElement) {
       if (!source) return;
       await working(root);
       show();
-      const clear = backdrop.value === "clear";
+      const clear = !backdrop();
       const blob = await toBlob(view, clear ? "image/png" : "image/jpeg", 0.95);
       download(blob, `${baseName(source.file.name)}-no-background.${clear ? "png" : "jpg"}`);
       say(root, `Saved, ${size(blob.size)}.`);

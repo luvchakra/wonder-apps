@@ -969,13 +969,14 @@ test("removes a background, takes fixes with the brush, and saves at full size",
     const box = (await view.boundingBox())!;
     await view.click({ position: { x: box.width * x, y: box.height * y } });
   };
-  await page.selectOption("[data-brush]", "erase");
+  await page.getByRole("radio", { name: "Brush", exact: true }).check();
   await dab(0.5, 0.5);
-  await page.selectOption("[data-brush]", "keep");
+  await page.getByRole("radio", { name: "Bring back" }).check();
   await dab(0.1, 0.1);
   await dab(0.9, 0.9);
   await page.click("[data-undo]");
-  await page.selectOption("[data-backdrop]", "white");
+  await page.getByRole("radio", { name: "Background", exact: true }).check();
+  await page.getByRole("radio", { name: "White" }).check();
   const white = await saved(page, () => page.click("[data-go]"));
   expect(white.name).toBe("ball-no-background.jpg");
   const { px } = await at(white.bytes, "image/jpeg", [[600, 450], [120, 90], [1080, 810], [600, 280]]);
@@ -984,10 +985,33 @@ test("removes a background, takes fixes with the brush, and saves at full size",
   expect(px[1][0]).toBeLessThan(215);
   expect(px[3][1]).toBeLessThan(120);
   // Downloaded once, however often the picture is changed.
-  await page.selectOption("[data-way]", "main");
+  await page.getByRole("radio", { name: "Cut-out", exact: true }).check();
+  await page.getByRole("radio", { name: "Main subject" }).check();
   await status(page).filter({ hasText: "Done, 1200 × 900" }).waitFor();
   expect(asked.sort()).toEqual(["/cutout/1/fine.part1", "/cutout/1/fine.part2"]);
 });
+
+for (const [name, screen, shape] of [
+  ["a tall photo on a phone", { width: 390, height: 690 }, [1260, 2800]],
+  ["a wide photo on a small phone", { width: 360, height: 600 }, [1600, 900]],
+  ["a tall photo on a computer", { width: 1280, height: 720 }, [1260, 2800]],
+] as const)
+  test(`fits the whole picture and its choices on one screen: ${name}`, async ({ context }) => {
+    await fineModel(context);
+    const page = await open(context, "/tools/remove-background");
+    await page.setViewportSize(screen);
+    await give(page, save("photo.jpg", await picture(context, shape[0], shape[1])));
+    await status(page).filter({ hasText: /./ }).waitFor({ timeout: 30_000 });
+    for (const part of ["Cut-out", "Background", "Brush"]) {
+      await page.getByRole("radio", { name: part, exact: true }).check();
+      for (const seen of ["[data-result]", "[data-sections]", "[data-section]:not([hidden])", "[data-go]"]) await expect(page.locator(seen), `${part}, ${seen}`).toBeInViewport({ ratio: 1 });
+      const box = (await page.locator("[data-result]").boundingBox())!;
+      expect(box.width / box.height).toBeCloseTo(shape[0] / shape[1], 1);
+      expect(box.y).toBeGreaterThanOrEqual(await page.evaluate(() => (scrollY ? document.querySelector("header")!.getBoundingClientRect().bottom : 0)));
+    }
+    await expect(page.locator("[data-undo]")).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
 
 test("the simple cut-out stays when the finer one can’t be downloaded, and the next picture tries again", async ({ context }) => {
   let up = false;
@@ -1314,15 +1338,12 @@ test("shows only a progress bar until the picture is ready", async ({ context })
   await expect(page.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
   // The page follows right under the bar, with no empty space.
   expect((await page.locator(".tool").boundingBox())!.height).toBe((await page.locator("[data-busy]").boundingBox())!.height);
-  for (const part of ["[data-drop]", "[data-result]", "[data-go]", "[data-way]", "[data-status]"]) await expect(page.locator(part)).toBeHidden();
+  for (const part of ["[data-drop]", "[data-result]", "[data-go]", "[data-sections]", "[data-status]"]) await expect(page.locator(part)).toBeHidden();
   arrive();
   await status(page).filter({ hasText: "Done, 1200 × 900" }).waitFor({ timeout: 30_000 });
   await expect(page.locator("[data-busy]")).toBeHidden();
   await expect(page.locator("[data-result]")).toBeVisible();
   await expect(page.locator("[data-go]")).toBeEnabled();
-  // Download comes before the picture, so it is in sight on a phone too.
-  const top = async (part: string) => (await page.locator(part).boundingBox())!.y;
-  expect(await top("[data-go]")).toBeLessThan(await top("[data-result]"));
 });
 
 test("counts through several files and shows them all at the end", async ({ context }) => {
