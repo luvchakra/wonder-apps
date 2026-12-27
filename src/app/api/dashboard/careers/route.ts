@@ -1,7 +1,8 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { keyStatus, setKey } from "@/lib/careers/key";
-import { forgetJobsMemo, testConnection } from "@/lib/careers/wonderjobs";
+import { forgetJobsMemo, JOBS_TAG, testConnection } from "@/lib/careers/wonderjobs";
 import { clientIp, limited, noStore, sameOrigin } from "@/lib/dashboard/request-guards";
 import { getSession } from "@/lib/dashboard/session";
 
@@ -30,5 +31,6 @@ export async function POST(req: Request) {
   const r = await setKey(parsed.data.action === "save" ? parsed.data.key : null, session.email);
   if (!r.ok) return NextResponse.json(r, { status: 400, headers: noStore });
   forgetJobsMemo();
+  revalidateTag(JOBS_TAG, { expire: 0 });
   return NextResponse.json({ ok: true, status: await keyStatus() }, { headers: noStore });
 }
