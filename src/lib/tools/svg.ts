@@ -1,7 +1,7 @@
 import tracer from "imagetracerjs";
 import { canvasOf, decode } from "./image";
 import { CLEAR, clearBackground, paint, pickColours } from "./trace";
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, size, UserError, working } from "./ui";
 
 // Big enough for smooth curves, small enough to finish in seconds on a phone.
 const WORK = 1200;
@@ -58,9 +58,7 @@ export function mountSvg(root: HTMLElement) {
   const draw = () =>
     run(root, go, async () => {
       if (!source) return;
-      say(root, "Drawing the shapes…");
-      // Lets the message show before the work holds the page for a moment.
-      await new Promise((done) => setTimeout(done, 30));
+      await working(root, "Drawing the shapes…");
       clear.disabled = colours.value === "1";
       const { svg, colours: used } = trace(source.pixels, { colours: Number(colours.value), tidy: Number(tidy.value), clear: clear.checked, width: source.width, height: source.height });
       made = new Blob([svg], { type: "image/svg+xml" });
@@ -71,6 +69,7 @@ export function mountSvg(root: HTMLElement) {
 
   onFiles(root, ([file]) =>
     run(root, go, async () => {
+      await working(root, "Opening the picture…");
       const image = await decode(file);
       const scale = Math.min(4, WORK / Math.max(image.width, image.height));
       const { canvas, ctx } = canvasOf(image.width * scale, image.height * scale);

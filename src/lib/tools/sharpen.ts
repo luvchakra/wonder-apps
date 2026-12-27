@@ -1,6 +1,6 @@
 import { canvasOf, decode, flat, toBlob } from "./image";
 import { GROW, pieces, shrinkFor, TRIES, workSize, type Piece } from "./sharpen-plan";
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, size, UserError, working } from "./ui";
 
 const FAILED = "The sharpening tool could not load. Check your connection and try again. Very old browsers can’t run it.";
 const MAX_SOURCE = 12_000_000;
@@ -154,24 +154,22 @@ export function mountSharpen(root: HTMLElement) {
     const still = () => mine === job;
     return run(root, go, async () => {
       if (!source) return;
-      say(root, "Getting ready… The first photo takes longer, because the tool loads about 8 MB.");
-      const result = await sharpen(source.photo, source.shrink * Number(strength.value), still, (part) => still() && say(root, `Sharpening… ${Math.round(part * 100)}%`));
+      await working(root, "Getting ready… The first photo takes longer, because the tool loads about 8 MB.");
+      if (!still()) return;
+      const result = await sharpen(source.photo, source.shrink * Number(strength.value), still, (part) => still() && void working(root, "Sharpening your photo…", part));
       if (!result) return;
       made = result;
       el(root, "[data-work]").hidden = false;
       draw();
       const [w, h] = outSize();
       say(root, `Done, ${w} × ${h} pixels. Move the slider to compare. Still soft? Choose Strong. Looks painted? Choose Light.`);
-    }).finally(() => {
-      // A job that was overtaken must not switch the button back on.
-      if (!still()) go.disabled = true;
     });
   };
 
   onFiles(root, ([file]) => {
     const mine = ++job;
     void run(root, go, async () => {
-      say(root, "Opening the photo…");
+      await working(root, "Opening the photo…");
       const image = await decode(file);
       const photo = flat(image, Math.min(1, Math.sqrt(MAX_SOURCE / (image.width * image.height))));
       image.close();
@@ -193,6 +191,7 @@ export function mountSharpen(root: HTMLElement) {
   go.addEventListener("click", () =>
     run(root, go, async () => {
       if (!source || !made) return;
+      await working(root, "Making your JPG…");
       const [w, h] = outSize();
       const out = canvasOf(w, h);
       out.ctx.drawImage(flat(made, Math.min(1, w / made.width)), 0, 0, w, h);

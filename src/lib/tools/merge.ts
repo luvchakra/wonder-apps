@@ -1,4 +1,4 @@
-import { download, el, fileList, onFiles, run, say, size } from "./ui";
+import { download, el, fileList, onFiles, run, say, size, working } from "./ui";
 
 export function mountMerge(root: HTMLElement) {
   const items: { file: File }[] = [];
@@ -15,9 +15,10 @@ export function mountMerge(root: HTMLElement) {
   });
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      say(root, "Merging…");
+      await working(root, "Merging your PDFs…", 0);
       const { merge, pdfBlob } = await import("./pdf");
-      const doc = await merge(items.map((i) => i.file));
+      const doc = await merge(items.map((i) => i.file), (part) => working(root, "Merging your PDFs…", part));
+      await working(root, "Saving the merged PDF…");
       const blob = await pdfBlob(doc);
       download(blob, "merged.pdf");
       say(root, `Merged PDF saved: ${doc.getPageCount()} pages, ${size(blob.size)}.`);

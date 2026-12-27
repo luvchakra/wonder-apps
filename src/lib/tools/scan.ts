@@ -4,7 +4,7 @@ import { canvasOf, decode, flat } from "./image";
 import { asTable, asText, linesInOrder, type Line } from "./page-layout";
 import { readPdf, wordsOf } from "./reader";
 import { textButtons } from "./text-buttons";
-import { el, onFiles, run, say, UserError } from "./ui";
+import { el, onFiles, run, say, UserError, working } from "./ui";
 
 // Letters about 30 pixels tall read best: an A4 page at this many pixels across, and never a huge canvas.
 const PAGE_WIDTH = 2000;
@@ -94,9 +94,11 @@ async function readPicture(picture: HTMLCanvasElement, langs: string): Promise<{
 }
 
 /** Reads a page; if hardly anything makes sense, it may lie sideways or upside down, so the other ways are tried too. */
-async function readEitherWay(picture: HTMLCanvasElement, langs: string) {
+async function readEitherWay(picture: HTMLCanvasElement, langs: string, turning: () => void) {
   let best = await readPicture(picture, langs);
   if (best.sure >= SIDEWAYS) return best;
+  progress = () => {};
+  turning();
   for (const turn of [90, 270, 180]) {
     const other = await readPicture(prepare(picture, turn), langs);
     // Only a clear win counts, so a poor photo isn't turned by chance.
@@ -152,15 +154,19 @@ export function mountScan(root: HTMLElement) {
     return run(root, again, async () => {
       const found: Line[][] = [];
       const doubts: number[] = [];
-      const step = (text: string) => mine === job && say(root, text);
-      const take = async (picture: HTMLCanvasElement, name: string) => {
-        progress = (part) => step(`Reading ${name}… ${Math.round(part * 100)}%`);
-        step(kept.has(langs.value) ? `Reading ${name}…` : "Getting the text reader ready… The first time takes longer, because it loads about 4 to 6 MB.");
-        const { lines, sure } = await readEitherWay(picture, langs.value);
+      const step = (text: string, part?: number) => mine === job && void working(root, text, part);
+      /** Reads one picture; `from` and `to` are its share of all the pages. */
+      const take = async (picture: HTMLCanvasElement, name: string, from: number, to: number) => {
+        let most = 0;
+        // A page can be looked at twice, and the bar should never go back.
+        progress = (part) => step(`Reading ${name}…`, from + (to - from) * (most = Math.max(most, part)));
+        step(kept.has(langs.value) ? `Reading ${name}…` : "Getting the text reader ready… The first time takes longer, because it loads about 4 to 6 MB.", from || undefined);
+        const { lines, sure } = await readEitherWay(picture, langs.value, () => step(`${name} is hard to read. Trying it turned another way…`));
         found.push(lines);
         doubts.push(sure);
       };
-      for (const file of files) {
+      await working(root, "Opening…");
+      for (const [i, file] of files.entries()) {
         if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
           const pdf = await readPdf(file);
           try {
@@ -170,7 +176,7 @@ export function mountScan(root: HTMLElement) {
               const text = words.map((w) => w.text).join("");
               // Old Hindi fonts store English letters behind the Hindi shapes, so those pages are read as pictures.
               if (text.length > 20 && (langs.value === "eng" || HINDI.test(text))) found.push(linesInOrder(words));
-              else await take(await draw(page), `page ${n} of ${pdf.numPages}`);
+              else await take(await draw(page), `page ${n} of ${pdf.numPages}`, (i + (n - 1) / pdf.numPages) / files.length, (i + n / pdf.numPages) / files.length);
               page.cleanup();
             }
           } finally {
@@ -182,7 +188,7 @@ export function mountScan(root: HTMLElement) {
           const picture = prepare(image, Number(turn.value));
           image.close();
           if (small) throw new UserError(`${file.name} is too small to hold any text.`);
-          await take(picture, file.name);
+          await take(picture, file.name, i / files.length, (i + 1) / files.length);
         }
         if (mine !== job) return;
       }

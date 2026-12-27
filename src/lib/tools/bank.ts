@@ -1,7 +1,7 @@
 import { readStatement, StatementError, type Statement } from "./bank-parse";
 import { readPdf, wordsOf } from "./reader";
 import { csv, tally, workbook } from "./sheet-file";
-import { baseName, download, el, onFiles, run, say, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, UserError, working } from "./ui";
 
 const money = (paise: number) => (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
@@ -21,7 +21,7 @@ export function mountBank(root: HTMLElement) {
       if (!file) return;
       work.hidden = true;
       statement = null;
-      say(root, "Reading the statement…");
+      await working(root, "Reading the statement…");
       let pdf;
       try {
         pdf = await readPdf(file, password.value || undefined);
@@ -32,7 +32,10 @@ export function mountBank(root: HTMLElement) {
       locked.hidden = true;
       password.value = "";
       const pages = [];
-      for (let n = 1; n <= pdf.numPages; n++) pages.push(await wordsOf(await pdf.getPage(n)));
+      for (let n = 1; n <= pdf.numPages; n++) {
+        await working(root, `Reading page ${n} of ${pdf.numPages}…`, (n - 1) / pdf.numPages);
+        pages.push(await wordsOf(await pdf.getPage(n)));
+      }
       void pdf.loadingTask.destroy();
       try {
         statement = readStatement(pages);
@@ -82,6 +85,7 @@ export function mountBank(root: HTMLElement) {
       if (!file || !statement) return;
       const name = baseName(file.name);
       const { entries } = statement;
+      await working(root, "Making your file…");
       if (as.value === "xlsx") download(new Blob([workbook(entries) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${name}.xlsx`);
       else if (as.value === "csv") download(new Blob([csv(entries)], { type: "text/csv" }), `${name}.csv`);
       else {

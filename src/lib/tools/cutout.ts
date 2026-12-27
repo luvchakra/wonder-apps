@@ -1,6 +1,6 @@
 import { cleanEdge, clearHaze, dropSpecks, fillFrom, keptTooMuch, MODELS, onlyBeside, sides, solidify, subjectBox, toInput, toMask, type Box, type Kind } from "./cutout-mask";
 import { canvasOf, decode, flat, toBlob } from "./image";
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, size, UserError, working } from "./ui";
 
 // The photo, its mask and the result are all held at full size, so this is lower than for the other tools.
 const MAX_PIXELS = 12_000_000;
@@ -240,7 +240,7 @@ export function mountCutout(root: HTMLElement) {
     stop("Another picture was chosen.");
     return run(root, go, async () => {
       const now = source!;
-      say(root, "Finding the subject…");
+      await working(root, "Finding the subject…");
       try {
         const rough = await quick(now.photo);
         if (!still()) return;
@@ -252,13 +252,14 @@ export function mountCutout(root: HTMLElement) {
       }
       if (!fineWorks) return settle(WEAK);
       if (now.rough) apply(now.rough);
-      const loading = "This is a first version. Making the edges clean… The first picture takes longer, because the tool loads about 45 MB.";
-      say(root, loading);
-      // Lets the first version show before the heavy work starts.
-      await new Promise((ready) => setTimeout(ready, 30));
+      await working(root, "This is a first version. Making the edges clean…");
       if (!still()) return;
       try {
-        const best = await fine(now.photo, (part) => still() && say(root, part < 1 ? `${loading} ${Math.round(part * 100)}%` : "This is a first version. Making the edges clean… This can take up to a minute on a phone."));
+        const best = await fine(now.photo, (part) => {
+          if (!still()) return;
+          if (part < 1) void working(root, "This is a first version. Downloading the finer cut-out, once, about 45 MB…", part);
+          else void working(root, "This is a first version. Making the edges clean… This can take up to a minute on a phone.");
+        });
         if (!still()) return;
         now.best = best;
         settle();
@@ -270,16 +271,13 @@ export function mountCutout(root: HTMLElement) {
         if (!lost) fineWorks = false;
         settle(lost ? " The finer cut-out could not load, so this is the simple one. Check your connection and add the picture again." : WEAK);
       }
-    }).finally(() => {
-      // A job that was overtaken must not switch the button back on.
-      if (!still()) go.disabled = true;
     });
   };
 
   onFiles(root, ([file]) => {
     const mine = ++opening;
     void run(root, null, async () => {
-      say(root, "Opening the picture…");
+      await working(root, "Opening the picture…");
       const image = await decode(file);
       const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (image.width * image.height)));
       const { canvas: photo, ctx } = canvasOf(image.width * scale, image.height * scale);
@@ -342,6 +340,7 @@ export function mountCutout(root: HTMLElement) {
   go.addEventListener("click", () =>
     run(root, go, async () => {
       if (!source) return;
+      await working(root, "Making your picture…");
       show();
       const clear = backdrop.value === "clear";
       const blob = await toBlob(view, clear ? "image/png" : "image/jpeg", 0.95);

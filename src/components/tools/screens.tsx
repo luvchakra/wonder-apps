@@ -19,7 +19,23 @@ function Drop({ label, hint, accept, multiple = false }: { label: string; hint: 
   );
 }
 
-const Status = () => <p className="status" data-status role="status" />;
+/** What the tool is doing, then how it ended. While it works, a bar shows and Download is grey (`working` in ui.ts). */
+const Status = () => (
+  <>
+    <div className="busy" data-busy hidden>
+      <p>
+        <span data-busy-text role="status" /> <b data-busy-part aria-hidden="true" />
+      </p>
+      <div className="bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100}>
+        <i />
+      </div>
+      <button className="go" type="button" data-busy-go disabled>
+        Download
+      </button>
+    </div>
+    <p className="status" data-status role="status" />
+  </>
+);
 
 function Compress({ targetKb }: { targetKb: number }) {
   return (
@@ -473,6 +489,7 @@ function RemoveBackground() {
     <>
       <Drop label="Choose a photo" hint="or drop a JPG, PNG or WebP file here" accept={IMAGES} />
       <p className="loaded">Your first photo also downloads the part that finds the subject, about 45 MB, from our separate file host. The photo itself never leaves your device.</p>
+      <Status />
       <div data-work hidden>
         <canvas className="vector" data-result role="img" aria-label="Your picture without its background" />
         <div className="options">
@@ -520,7 +537,6 @@ function RemoveBackground() {
           </button>
         </div>
       </div>
-      <Status />
     </>
   );
 }
@@ -799,6 +815,7 @@ function FillPdf() {
   return (
     <>
       <Drop label="Choose a PDF form" hint="or drop one PDF file here" accept={PDFS} />
+      <Status />
       <div data-work hidden>
         <div className="options">
           <fieldset className="choices tabs">
@@ -825,7 +842,6 @@ function FillPdf() {
             </select>
           </label>
         </div>
-        <Status />
         <div className="pager">
           <button className="icon" type="button" data-prev aria-label="Previous page">
             ←

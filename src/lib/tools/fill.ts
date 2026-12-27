@@ -1,7 +1,7 @@
 import type { Answer, Mark } from "./fill-save";
 import { canvasOf } from "./image";
 import { openForView, PageViewer } from "./pdf-view";
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, size, UserError, working } from "./ui";
 
 type Kind = "text" | "date" | "tick" | "cross";
 /** x and y are the top left corner as parts of the page; size is the letter height in PDF points. */
@@ -240,7 +240,7 @@ export function mountFill(root: HTMLElement) {
 
   onFiles(root, ([picked]) =>
     run(root, null, async () => {
-      say(root, "Opening…");
+      await working(root, "Opening…");
       // Check first that the file can be saved again, so nobody fills in a PDF we can't write.
       const { openPdf } = await import("./pdf");
       await openPdf(picked);
@@ -260,7 +260,7 @@ export function mountFill(root: HTMLElement) {
     run(root, go, async () => {
       const written = items.filter((i) => i.kind === "tick" || i.kind === "cross" || i.text.trim());
       if (!written.length && !answers.size) throw new UserError("Nothing has been filled in yet. Tap the page where you want to write.");
-      say(root, "Saving…");
+      await working(root, "Saving your PDF…");
       const marks: Mark[] = [];
       for (const i of written) {
         const view = (await viewer.pdf!.getPage(i.page)).getViewport({ scale: 1 });
