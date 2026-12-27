@@ -10,22 +10,88 @@ export function el<T extends HTMLElement = HTMLElement>(root: ParentNode, select
 /** An error whose message is written for the visitor. */
 export class UserError extends Error {}
 
+type State = { last: number; active: Set<number>; held: Set<HTMLButtonElement>; breath: number };
+const states = new WeakMap<ParentNode, State>();
+const stateOf = (root: ParentNode) => {
+  let state = states.get(root);
+  if (!state) states.set(root, (state = { last: 0, active: new Set(), held: new Set(), breath: 0 }));
+  return state;
+};
+
+/**
+ * Shows the progress bar and greys out every button that saves, until the next `say`. `part` runs from 0 to 1
+ * and must be measured; leave it out and the bar only shows that work goes on. Await it before work that
+ * holds the page, so the bar is on screen first.
+ */
+export async function working(root: ParentNode, text: string, part?: number) {
+  const state = stateOf(root);
+  const busy = el(root, "[data-busy]");
+  const label = el(busy, "[data-busy-text]");
+  if (label.textContent !== text) label.textContent = text;
+  const bar = el(busy, "[role=progressbar]");
+  const percent = part === undefined ? null : Math.floor(Math.min(1, Math.max(0, part)) * 100);
+  el(busy, "[data-busy-part]").textContent = percent === null ? "" : `${percent}%`;
+  bar.toggleAttribute("data-unknown", percent === null);
+  bar.style.setProperty("--part", String((percent ?? 0) / 100));
+  if (percent === null) bar.removeAttribute("aria-valuenow");
+  else bar.setAttribute("aria-valuenow", String(percent));
+
+  const status = el(root, "[data-status]");
+  status.textContent = "";
+  status.dataset.kind = "info";
+  // Rows of files look after their own buttons.
+  for (const button of root.querySelectorAll<HTMLButtonElement>(":is(.go, .save):not([data-stop], [data-busy-go], [data-list] *):enabled")) {
+    button.disabled = true;
+    state.held.add(button);
+  }
+  busy.hidden = false;
+  // The tool's own button can be out of sight, so the bar carries a grey copy of it.
+  const own = root.querySelector("[data-go], [data-word]");
+  if (own?.textContent) el(busy, "[data-busy-go]").textContent = own.textContent;
+
+  if (performance.now() - state.breath < 50) return;
+  await new Promise((done) => setTimeout(done, 20));
+  state.breath = performance.now();
+}
+
+function idle(root: ParentNode) {
+  const { held } = stateOf(root);
+  el(root, "[data-busy]").hidden = true;
+  held.forEach((button) => (button.disabled = false));
+  held.clear();
+}
+
+/** Tells the visitor how it ended, and takes the progress bar away. */
 export function say(root: ParentNode, text: string, kind: "info" | "error" = "info") {
+  idle(root);
   const box = el(root, "[data-status]");
   box.textContent = text;
   box.dataset.kind = kind;
 }
 
-/** Runs one job at a time: disables the button, and turns any failure into a readable message. */
+/**
+ * Runs a job: disables the button until it ends, and turns any failure into a readable message. A job that a
+ * newer one has overtaken says nothing and gives its button back only when the newer one is done.
+ */
 export async function run(root: ParentNode, button: HTMLButtonElement | null, job: () => Promise<void>) {
+  const state = stateOf(root);
+  const mine = ++state.last;
+  const overtaken = () => [...state.active].some((other) => other > mine);
+  state.active.add(mine);
   if (button) button.disabled = true;
   try {
     await job();
   } catch (error) {
     if (!(error instanceof UserError)) console.error(error);
-    say(root, error instanceof UserError ? error.message : "Something went wrong with this file. Try another copy of it, or a smaller one.", "error");
+    if (!overtaken()) say(root, error instanceof UserError ? error.message : "Something went wrong with this file. Try another copy of it, or a smaller one.", "error");
   } finally {
-    if (button) button.disabled = false;
+    state.active.delete(mine);
+    if (overtaken()) {
+      if (button) state.held.add(button);
+    } else {
+      idle(root);
+      if (button) button.disabled = false;
+    }
   }
 }
 

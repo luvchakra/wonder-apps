@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { readPdf, wordsOf } from "./reader";
 import { compare, inspect, type Resume } from "./resume-check";
 import { countTool } from "@/lib/usage/client";
-import { el, onFiles, run, say, UserError } from "./ui";
+import { el, onFiles, run, say, UserError, working } from "./ui";
 import { linesOf, textOf } from "./words";
 
 async function fromPdf(file: File): Promise<Resume> {
@@ -49,7 +49,7 @@ export function mountResume(root: HTMLElement) {
 
   onFiles(root, ([file]) =>
     run(root, go, async () => {
-      say(root, "Reading your resume…");
+      await working(root, "Reading your resume…");
       el(root, "[data-result]").hidden = true;
       resume = null;
       if (!/\.(pdf|docx|txt)$/i.test(file.name) && file.type !== "application/pdf") throw new UserError(`${file.name} isn’t a PDF, DOCX or text file. Save your resume as PDF or DOCX and try again.`);

@@ -1,4 +1,4 @@
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, size, UserError, working } from "./ui";
 
 export function mountUnlock(root: HTMLElement) {
   const form = el<HTMLFormElement>(root, "[data-work]");
@@ -19,7 +19,7 @@ export function mountUnlock(root: HTMLElement) {
     e.preventDefault();
     run(root, go, async () => {
       if (!password.value) throw new UserError("Type the password you use to open this PDF.");
-      say(root, "Opening…");
+      await working(root, "Removing the password…");
       const { pdfBlob, unlock } = await import("./pdf");
       const doc = await unlock(file, password.value);
       if (!doc) return say(root, "This PDF already opens without a password, so there is nothing to remove.");

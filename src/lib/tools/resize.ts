@@ -1,6 +1,6 @@
 import { bestQuality, canvasOf, decode, finishJpeg, flat, toBlob, whiten } from "./image";
 import { PAPERS, layOut, type Paper } from "./sheet";
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, size, UserError, working } from "./ui";
 
 /** Share of the picture's height given to the name and date. */
 const STRIP = 0.2;
@@ -116,7 +116,7 @@ export function mountResize(root: HTMLElement) {
 
   onFiles(root, ([file]) =>
     run(root, null, async () => {
-      say(root, "Opening…");
+      await working(root, "Opening the picture…");
       const image = await decode(file);
       // 2,400 pixels is plenty for forms and keeps dragging smooth.
       original = flat(image, Math.min(1, 2400 / Math.max(image.width, image.height)));
@@ -179,6 +179,7 @@ export function mountResize(root: HTMLElement) {
   });
 
   async function saveSheet() {
+    await working(root, "Making your photo sheet…");
     const { w, h } = frame();
     const { canvas } = canvasOf(w, h);
     paint(canvas, w, h);
@@ -214,6 +215,7 @@ export function mountResize(root: HTMLElement) {
       const max = Number(field("max").value) || 0;
       if (max < 3) throw new UserError("Enter a maximum of 3 KB or more.");
       if (min >= max) throw new UserError("The minimum KB must be lower than the maximum.");
+      await working(root, "Making your JPG…");
       const { canvas } = canvasOf(w, h);
       paint(canvas, w, h);
       const best = await bestQuality(canvas, max * 1000, 0.2);

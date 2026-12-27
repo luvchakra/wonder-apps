@@ -1,5 +1,5 @@
 import { decode, flat, toBlob } from "./image";
-import { baseName, download, downloadZip, el, fileList, onFiles, run, say, size } from "./ui";
+import { baseName, download, downloadZip, el, fileList, onFiles, run, say, size, working } from "./ui";
 import type { Email } from "./email-read";
 import type { Color, Writer } from "./writer";
 
@@ -21,6 +21,9 @@ export function mountEmail(root: HTMLElement) {
 
   go.addEventListener("click", () =>
     run(root, go, async () => {
+      // Each email is a step to read and a step to write.
+      const steps = items.length * 2;
+      await working(root, "Reading your emails…", 0);
       const { readEmail } = await import("./email-read");
       const { Writer } = await import("./writer");
       const { pdfBlob } = await import("./pdf");
@@ -30,7 +33,7 @@ export function mountEmail(root: HTMLElement) {
 
       const mails: { name: string; mail: Email }[] = [];
       for (const { file } of items) {
-        say(root, `Reading ${mails.length + 1} of ${items.length}…`);
+        await working(root, `Reading ${mails.length + 1} of ${items.length}…`, mails.length / steps);
         mails.push({ name: baseName(file.name), mail: await readEmail(file) });
       }
       // An email with no date keeps to the end, whichever way the rest are sorted.
@@ -45,7 +48,7 @@ export function mountEmail(root: HTMLElement) {
       const done: { name: string; blob: Blob }[] = [];
       let out: Writer | null = null;
       for (const [i, { name, mail }] of mails.entries()) {
-        say(root, `Creating your PDF… ${i + 1} of ${mails.length}`);
+        await working(root, `Creating your PDF, email ${i + 1} of ${mails.length}…`, (mails.length + i) / steps);
         if (!out || !together) out = await Writer.create();
         missed.push(...(await write(out, mail, attach)));
         if (!together) done.push({ name: `${name}.pdf`, blob: await pdfBlob(out.doc) });

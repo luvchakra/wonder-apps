@@ -1,4 +1,4 @@
-import { baseName, download, el, fileList, onFiles, run, say, size } from "./ui";
+import { baseName, download, el, fileList, onFiles, run, say, size, working } from "./ui";
 
 export function mountImagesToPdf(root: HTMLElement) {
   const items: { file: File; thumb: string }[] = [];
@@ -16,11 +16,14 @@ export function mountImagesToPdf(root: HTMLElement) {
   });
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      say(root, "Creating your PDF…");
+      await working(root, "Creating your PDF…", 0);
       const { imagesToPdf, pdfBlob } = await import("./pdf");
       const paper = el<HTMLSelectElement>(root, "[data-paper]").value as "a4" | "letter" | "image";
       const files = items.map((i) => i.file);
-      const blob = await pdfBlob(await imagesToPdf(files, paper, Number(el<HTMLSelectElement>(root, "[data-margin]").value)));
+      const margin = Number(el<HTMLSelectElement>(root, "[data-margin]").value);
+      const doc = await imagesToPdf(files, paper, margin, (part) => working(root, "Creating your PDF…", part));
+      await working(root, "Saving your PDF…");
+      const blob = await pdfBlob(doc);
       download(blob, `${baseName(files[0].name)}.pdf`);
       say(root, `PDF saved: ${files.length} ${files.length === 1 ? "page" : "pages"}, ${size(blob.size)}.`);
     }),

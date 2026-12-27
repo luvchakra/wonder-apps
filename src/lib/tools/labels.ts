@@ -4,7 +4,7 @@ import { canvasOf } from "./image";
 import { courier, inkBox, invoiceTop, picking, products, sortOrders, type Order } from "./label-parse";
 import { pdfBlob } from "./pdf";
 import { readPdf, wordsOf } from "./reader";
-import { download, el, onFiles, run, say, UserError } from "./ui";
+import { download, el, onFiles, run, say, UserError, working } from "./ui";
 
 type Box = { left: number; right: number; top: number; bottom: number };
 type Label = Order & { file: number; page: number; box: Box; cut: boolean };
@@ -30,15 +30,15 @@ export function mountLabels(root: HTMLElement) {
 
   onFiles(root, (files) =>
     run(root, go, async () => {
-      say(root, "Reading the labels…");
+      await working(root, "Reading the labels…", 0);
       const next: typeof opened = [];
       const found: Label[] = [];
       let onlyInvoice = 0;
-      for (const file of files) {
+      for (const [i, file] of files.entries()) {
         const pdf = await readPdf(file);
         next.push({ file, pdf });
         for (let n = 1; n <= pdf.numPages; n++) {
-          if (n % 10 === 0) say(root, `Reading page ${n} of ${pdf.numPages} in ${file.name}…`);
+          await working(root, `Reading page ${n} of ${pdf.numPages}${files.length > 1 ? `, file ${i + 1} of ${files.length}` : ""}…`, (i + (n - 1) / pdf.numPages) / files.length);
           const page = await pdf.getPage(n);
           if (page.rotate % 360) throw new UserError(`Page ${n} of ${file.name} is turned sideways. Download the labels again as the marketplace gives them.`);
           const view = page.getViewport({ scale: 1 });
@@ -108,7 +108,7 @@ export function mountLabels(root: HTMLElement) {
 
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      say(root, "Preparing the PDF…");
+      await working(root, "Creating your PDF…");
       const sources = await Promise.all(opened.map(async ({ file }) => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false })));
       const out = await PDFDocument.create();
       const ordered = sortOrders(labels, sort.value as "file");

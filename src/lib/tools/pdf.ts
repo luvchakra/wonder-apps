@@ -88,9 +88,13 @@ function keepAnswers(doc: PDFDocument) {
   }
 }
 
-export async function merge(files: File[]) {
+/** Told how much is done, from 0 to 1, before each step. */
+type Step = (part: number) => Promise<void>;
+
+export async function merge(files: File[], step: Step) {
   const out = await PDFDocument.create();
-  for (const file of files) {
+  for (const [i, file] of files.entries()) {
+    await step(i / files.length);
     const doc = await openPdf(file);
     keepAnswers(doc);
     for (const page of await out.copyPages(doc, doc.getPageIndices())) out.addPage(page);
@@ -117,11 +121,12 @@ export function parsePages(text: string, total: number) {
   return pages;
 }
 
-export async function extract(file: File, groups: number[][]) {
+export async function extract(file: File, groups: number[][], step: Step) {
   const doc = await openPdf(file);
   keepAnswers(doc);
   const results: Blob[] = [];
-  for (const pages of groups) {
+  for (const [i, pages] of groups.entries()) {
+    await step(i / groups.length);
     const out = await PDFDocument.create();
     for (const page of await out.copyPages(doc, pages)) out.addPage(page);
     results.push(await pdfBlob(out));
@@ -131,9 +136,10 @@ export async function extract(file: File, groups: number[][]) {
 
 const PAPER = { a4: [595.28, 841.89], letter: [612, 792] } as const;
 
-export async function imagesToPdf(files: File[], paper: "a4" | "letter" | "image", margin: number) {
+export async function imagesToPdf(files: File[], paper: "a4" | "letter" | "image", margin: number, step: Step) {
   const doc = await PDFDocument.create();
-  for (const file of files) {
+  for (const [i, file] of files.entries()) {
+    await step(i / files.length);
     const image = await embed(doc, file);
     // 96 pixels per inch, the same size a browser would show it.
     const natural = image.scale(0.75);

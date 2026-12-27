@@ -1,6 +1,6 @@
 import { canvasOf, decode, flat, toBlob, trim, whiten } from "./image";
 import { openForView, PageViewer } from "./pdf-view";
-import { baseName, download, el, onFiles, run, say, size, UserError } from "./ui";
+import { baseName, download, el, onFiles, run, say, size, UserError, working } from "./ui";
 
 type Placed = { page: number; png: Blob; url: string; ratio: number; x: number; y: number; w: number };
 
@@ -156,7 +156,7 @@ export function mountSign(root: HTMLElement) {
 
   onFiles(root, ([picked]) =>
     run(root, null, async () => {
-      say(root, "Opening…");
+      await working(root, "Opening…");
       // Check first that the file can be saved again, so nobody signs a PDF we can't write.
       const { openPdf } = await import("./pdf");
       await openPdf(picked);
@@ -166,6 +166,8 @@ export function mountSign(root: HTMLElement) {
       el(root, "[data-work]").hidden = false;
       await viewer.open(opened);
       say(root, "");
+      // Nothing to save until a signature is placed.
+      go.disabled = !placed.length;
     }),
   );
 
@@ -183,7 +185,7 @@ export function mountSign(root: HTMLElement) {
 
   go.addEventListener("click", () =>
     run(root, go, async () => {
-      say(root, "Saving…");
+      await working(root, "Saving your PDF…");
       const { pdfBlob, stamp } = await import("./pdf");
       const stamps = [];
       for (const p of placed) {

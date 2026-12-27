@@ -98,6 +98,80 @@
   color: var(--bad) !important;
 }
 
+/* Stays in sight while the tool works, however long its page is. */
+.tool .busy {
+  position: sticky;
+  z-index: 5;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-block: 1.25rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+.tool .busy p {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.tool .busy b {
+  font-variant-numeric: tabular-nums;
+}
+.tool .bar {
+  grid-column: 1;
+  height: 0.9rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+.tool .bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tool-deep);
+  transform: translateX(calc((var(--part, 0) - 1) * 100%));
+  transition: transform 0.25s ease-out;
+}
+/* The length of the work isn't known: a piece moves along, and no share is claimed. */
+.tool .bar[data-unknown] i {
+  width: 35%;
+  transition: none;
+  animation: bar-along 1.3s ease-in-out infinite alternate;
+}
+@keyframes bar-along {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(186%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool .bar i {
+    transition: none;
+  }
+  .tool .bar[data-unknown] i {
+    width: 100%;
+    transform: none;
+    animation: none;
+    background: repeating-linear-gradient(135deg, var(--tool-deep) 0 0.6rem, transparent 0.6rem 1.2rem);
+  }
+}
+@media (max-width: 40rem) {
+  .tool .busy {
+    grid-template-columns: 1fr;
+  }
+}
+
 .tool label {
   font-weight: 600;
   font-size: 0.95rem;
@@ -195,6 +269,13 @@
 .tool .icon:hover,
 .tool .save:hover {
   background: var(--bg-soft);
+}
+.tool .save:disabled,
+.tool .save:disabled:hover {
+  background: var(--track);
+  border-color: transparent;
+  color: var(--fg-muted);
+  cursor: not-allowed;
 }
 .tool .icon:disabled {
   opacity: 0.35;

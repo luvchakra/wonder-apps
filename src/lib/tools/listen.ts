@@ -1,7 +1,7 @@
 import { FILES_HOST } from "@/content/files-host";
 import { asParagraphs, clock, level, pieces, RATE, withTimes, type Sentence } from "./listen-text";
 import { textButtons } from "./text-buttons";
-import { el, onFiles, run, say, UserError } from "./ui";
+import { el, onFiles, run, say, UserError, working } from "./ui";
 
 const MAX_MINUTES = 120;
 const MODEL = `${FILES_HOST}/speech-1`;
@@ -81,13 +81,13 @@ export function mountListen(root: HTMLElement) {
 
   const work = async (file: File, mine: number) => {
     const still = () => mine === job;
-    say(root, "Opening the recording…");
+    await working(root, "Opening the recording…");
     const sound = await soundOf(file);
     const queue = pieces(sound);
     if (!still()) return;
     if (!queue.length) throw new UserError("This recording is silent.");
-    loading = (part) => still() && say(root, `Loading the speech reader, once, about 80 MB… ${Math.round(part * 100)}%`);
-    say(root, "Getting the speech reader ready…");
+    loading = (part) => still() && void working(root, "Loading the speech reader, once, about 80 MB…", part);
+    await working(root, "Getting the speech reader ready…");
     const workers = await start();
     if (!still()) return;
     source = file.name;
@@ -103,7 +103,7 @@ export function mountListen(root: HTMLElement) {
     stop.hidden = false;
     const tell = () => {
       const left = ((performance.now() - began) / Math.max(1, done)) * (total - done);
-      say(root, `Listening… ${Math.round((done / total) * 100)}%${done > 1 && left > 20_000 ? `, about ${left > 90_000 ? `${Math.round(left / 60_000)} minutes` : "a minute"} left` : ""}`);
+      void working(root, `Listening${done > 1 && left > 20_000 ? `, about ${left > 90_000 ? `${Math.round(left / 60_000)} minutes` : "a minute"} left` : ""}…`, done / total);
     };
     tell();
     try {
