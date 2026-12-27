@@ -196,8 +196,8 @@ export const categories: { id: string; title: string; rows: ({ tools: string[] }
   },
   {
     id: "chats",
-    title: "Chats and emails",
-    rows: [{ tools: ["whatsapp-chat-to-pdf", "email-to-pdf"], app: "wonderhome", feature: "Family plans buried in the chat? Tell one assistant, by text or voice.",
+    title: "Chats, emails and audio",
+    rows: [{ tools: ["whatsapp-chat-to-pdf", "email-to-pdf", "audio-to-text"], app: "wonderhome", feature: "Family plans buried in the chat? Tell one assistant, by text or voice.",
       detail: "WonderHome keeps meals, bills, school dates and repairs in one place, and reminds the right person in time.",
       points: ["Type, or talk hands-free", "A view made for children", "Never pays or orders for you"],
       shot: "features-desktop" }],

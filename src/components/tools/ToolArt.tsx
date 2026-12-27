@@ -233,6 +233,15 @@ const art: Record<string, ReactNode> = {
       <path d="M88 4v8M84 8h8" className="art-line" />
     </>
   ),
+  "audio-to-text": (
+    <>
+      <rect x="16" y="9" width="14" height="27" rx="7" className="art-on" />
+      <path d="M10 28c0 8 5 14 13 14s13-6 13-14M23 42v10M15 52h16" className="art-line" />
+      <Arrow x={43} />
+      <rect x="60" y="8" width="32" height="48" rx="3" className="art-paper" />
+      <path d="M66 18h20M66 26h20M66 34h14M66 42h20" className="art-line" />
+    </>
+  ),
   "image-to-word-excel": (
     <>
       <Photo x={4} y={14} w={34} h={34} />

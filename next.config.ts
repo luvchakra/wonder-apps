@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { FILES_HOST } from "./src/content/files-host";
 
 // Pages only: /api routes set their own headers (the newsletter preview frames itself with its own CSP).
 // No 'unsafe-eval'; inline scripts stay allowed for Next's hydration payload. No global
@@ -37,6 +38,8 @@ const nextConfig: NextConfig = {
       { source: "/((?!api/).*)", headers: securityHeaders },
       { source: "/cutout/worker.mjs", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
       { source: "/sharpen/worker.mjs", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
+      // Its speech model is too large for this site, so this worker may also fetch from our file host.
+      { source: "/listen/worker.mjs", headers: [{ key: "Content-Security-Policy", value: `${workerCsp} ${FILES_HOST}` }] },
       { source: "/reader/worker.js", headers: [{ key: "Content-Security-Policy", value: workerCsp }] },
       // The applicant's status link carries a private token: never pass it on as a referrer.
       { source: "/careers/status", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
