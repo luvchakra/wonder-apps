@@ -52,7 +52,7 @@
           "title": "Inventory & Service"
         },
         {
-          "body": "One shared inbox, tied to the same customer record every module uses.",
+          "body": "Leads, deals and follow-ups, tied to the same customer record every module uses.",
           "title": "CRM"
         },
         {
@@ -1594,7 +1594,7 @@
       "ask": "Seeking design customers in field service and distribution, and investors who understand vertical SaaS in India's GST-native SMB market.",
       "url": "https://ark.wonderapps.biz/",
       "hero": {
-        "sub": "WonderArk replaces the pile of disconnected apps a growing business ends up with — customer discovery, inventory, field service, a shared inbox and accounting with GST — with one portal where every module already knows your customers, your items and your team.",
+        "sub": "WonderArk replaces the pile of disconnected apps a growing business ends up with — customer discovery, inventory, field service, customer follow-up and accounting with GST — with one portal where every module already knows your customers, your items and your team.",
         "headline": "One login. Every part of your business. Zero duplicate data."
       },
       "moat": [
@@ -1751,7 +1751,7 @@
         },
         {
           "items": [
-            "WhatsApp and social messages in the shared inbox",
+            "Simpler set-up for WhatsApp, then social messages",
             "E-invoices and e-way bills",
             "Publish payment plans and open online payment"
           ],
@@ -1767,10 +1767,10 @@
       ],
       "screens": [
         {
-          "alt": "WonderArk landing page on desktop with the new brand: one login, every part of your business, zero duplicate data",
+          "alt": "WonderArk landing page: 'Run your whole business in one place' beside its dashboard on a phone",
           "src": "/screenshots/wonderark/home-desktop.webp",
           "kind": "desktop",
-          "caption": "Business in one place — the new WonderArk identity"
+          "caption": "Run your whole business in one place"
         },
         {
           "alt": "WonderArk landing on a phone",
@@ -1779,22 +1779,22 @@
           "caption": "Responsive across devices"
         },
         {
-          "alt": "WonderArk Discovery module: scored prospects per offering",
+          "alt": "What WonderArk helps with: finding customers, following up, jobs, stock, money and an assistant",
           "src": "/screenshots/wonderark/discovery-desktop.webp",
           "kind": "desktop",
-          "caption": "Discovery finds customers and explains why each is worth a conversation"
+          "caption": "Use one part or all five, and add another when you need it"
         },
         {
-          "alt": "WonderArk how-it-works: create the business once, license modules independently, data connects automatically",
+          "alt": "One job from the customer's yes to the invoice, beside the job calendar",
           "src": "/screenshots/wonderark/how-it-works-desktop.webp",
           "kind": "desktop",
-          "caption": "License what you need; add modules in place"
+          "caption": "Enter it once, use it everywhere"
         }
       ],
       "tagline": "Business in one place.",
       "audience": "Growing businesses outgrowing spreadsheets and a pile of disconnected apps",
       "category": "B2B · SMB operating platform",
-      "oneLiner": "One login and one data model for a growing business: customer discovery, inventory, field service, a shared inbox and accounting with GST, licensed module by module, never duplicating a customer, an item or an invoice.",
+      "oneLiner": "One login and one data model for a growing business: customer discovery, inventory, field service, customer follow-up and accounting with GST, licensed module by module, never duplicating a customer, an item or an invoice.",
       "solution": {
         "lede": "A strictly bounded modular platform: a shared core schema owns every cross-module noun — parties, items, documents, payments, messages — and each module owns only what is genuinely its own.",
         "title": "One portal. One account. Five modules. One truth.",
@@ -1808,7 +1808,7 @@
             "title": "Inventory & Service"
           },
           {
-            "body": "A shared inbox, routing rules, lead lifecycle and a follow-up queue, tied to the same customer record every other module uses.",
+            "body": "Leads, deals and a follow-up queue in one place, tied to the same customer record every other module uses. A business can connect its own WhatsApp Business account and reply from there; this is new and needs setting up with Meta first.",
             "title": "CRM"
           },
           {
@@ -2092,10 +2092,10 @@
       ],
       "screens": [
         {
-          "alt": "WonderID product site on desktop, showing one directory of people, external users, machine identities and AI agents",
+          "alt": "WonderID home page on desktop: 'Govern every identity. Verify every access.'",
           "src": "/screenshots/wonderid/home-desktop.webp",
           "kind": "desktop",
-          "caption": "The product site: people, machines and AI agents in one directory"
+          "caption": "The product site: every identity, and who answers for it"
         },
         {
           "alt": "WonderID product site on a phone: 'Govern every identity. Verify every access.'",
@@ -2104,28 +2104,28 @@
           "caption": "The same, on a phone"
         },
         {
-          "alt": "WonderID risk list ordered by severity and the governed AI agent inventory",
+          "alt": "WonderID's screens: one directory of identities, people, roles and policies",
           "src": "/screenshots/wonderid/product-desktop.webp",
           "kind": "desktop",
-          "caption": "Risk ordered by what to do first; an agent inventory that is actually governed"
+          "caption": "Every identity in one directory, with roles and policies beside it"
         },
         {
-          "alt": "WonderID SHOULD, CAN and DID comparison raising an excessive-access finding for FinanceBot",
+          "alt": "WonderID comparing what an AI agent is meant to do, what its access allows and what it did",
           "src": "/screenshots/wonderid/model-desktop.webp",
           "kind": "desktop",
-          "caption": "SHOULD · CAN · DID — a critical finding, with the evidence attached"
+          "caption": "SHOULD · CAN · DID, side by side for each agent"
         },
         {
-          "alt": "WonderID platform capabilities: agent lifecycle, effective access, runtime assurance, risk, certification and IAM integration",
+          "alt": "What WonderID gives a security team: one list, approvals, reviews, early warnings, a password vault and audit evidence",
           "src": "/screenshots/wonderid/platform-desktop.webp",
           "kind": "desktop",
-          "caption": "A governance layer over the IAM you already run"
+          "caption": "The questions security teams and auditors ask, answered in one place"
         },
         {
-          "alt": "WonderID sign-in page with the new brand lockup",
+          "alt": "WonderID sign-in page",
           "src": "/screenshots/wonderid/signin-desktop.webp",
           "kind": "desktop",
-          "caption": "The WonderID brand, rolled out across every surface"
+          "caption": "Sign in with email or Google"
         }
       ],
       "tagline": "Secure every identity. Human and AI.",

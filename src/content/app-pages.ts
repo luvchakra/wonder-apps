@@ -38,15 +38,15 @@ export const appPages: Record<string, AppPage> = {
     goodToKnow: ["Works on your phone and your computer", "You choose who can find you and what they see", "Course certificates show that you finished; they aren’t an industry qualification"],
   },
   waysofwise: {
-    headline: "Cartoons that teach. Stories worth keeping.",
-    lede: "Short animated stories that make science, maths, English, computers and money easy to enjoy, and leave children with one small lesson to keep.",
+    headline: "Learning as fun as cartoons.",
+    lede: "Science, maths, English, computers and more, told as short animated stories. Something children enjoy watching and learn from, instead of endless scrolling.",
     benefits: [
-      { title: "School subjects, told as stories", body: "A talking zero teaches counting, a hungry goat eats the English words, and two friends tumble inside a computer." },
+      { title: "School subjects, told as stories", body: "From magnets and sums to grammar, saving money and how a computer follows steps, going from Basic to Advanced." },
       { title: "Kindness, patience and courage", body: "Whisker, a sleepy alley cat with good advice, leaves one small lesson in every story." },
       { title: "Children who ask “how do we know?”", body: "Kaalu the cat and Tara put superstitions to the test instead of just believing them." },
       { title: "Old wisdom, simply told", body: "Baby asks the big questions, and Baba answers with stories from the Vedas." },
-      { title: "An easier “one more”", body: "Episodes last about five minutes, at a gentle pace. A better choice than endless scrolling." },
-      { title: "A calm way to end the day", body: "Turn on audio only and let the story play with the screen off." },
+      { title: "An easier “one more”", body: "Most stories last about five minutes, so one fits in after homework or before bed." },
+      { title: "Good for trips and bedtime", body: "Turn the picture off and just listen, or keep a few stories in the app to watch without internet." },
     ],
     steps: [
       { title: "Join free", body: "Make an account with your email. No card needed." },
@@ -54,8 +54,8 @@ export const appPages: Record<string, AppPage> = {
       { title: "Watch, then talk", body: "One short story, one lesson, and something to chat about together." },
     ],
     shots: [
-      { shot: "/screenshots/waysofwise/friends-desktop.webp", alt: "The eight pairs of friends in The Ways of the Wise", caption: "Eight sets of friends, one for each series." },
-      { shot: "/screenshots/waysofwise/features-desktop.webp", alt: "What The Ways of the Wise offers: short episodes, resume anywhere and audio for bedtime", caption: "Stop on one device and carry on from the same place on another." },
+      { shot: "/screenshots/waysofwise/friends-desktop.webp", alt: "What a child can learn in The Ways of the Wise: science, maths, English, computers, money, kindness, old Indian wisdom and clear thinking", caption: "Eight series, each with its own friends to follow." },
+      { shot: "/screenshots/waysofwise/features-desktop.webp", alt: "How The Ways of the Wise fits family life, and its promises to parents", caption: "Every story shows an age, and your place is saved on every device." },
     ],
     goodToKnow: ["No ads, and no ad or analytics trackers", "No chat, no comments and no strangers", "In English, with some Hindi words"],
   },
@@ -104,15 +104,15 @@ export const appPages: Record<string, AppPage> = {
     goodToKnow: ["What you bring in stays private until you share it", "Works on your phone and your computer", "Keeps a record of who made what, and who may use it"],
   },
   wonderark: {
-    headline: "Run your whole business from one login.",
-    lede: "Customers, stock, field jobs, messages and accounts share the same records in WonderArk, so nothing is typed twice and nothing gets lost in between.",
+    headline: "Run your whole business in one place.",
+    lede: "Find customers, schedule jobs, track stock, send invoices and see how the money is doing. You spend less time copying things from one app to another.",
     benefits: [
-      { title: "Always know what’s in stock", body: "One count for every warehouse, order, return and job." },
-      { title: "Invoices that match the work", body: "Parts used on a job are already on the invoice and out of your stock." },
-      { title: "Keep the crew on track", body: "Plan jobs on a calendar. The team records time, notes and signatures on their phones." },
-      { title: "Books that keep up", body: "Sales and purchases post themselves, and GST return figures come from your real sales." },
-      { title: "Follow up every enquiry", body: "A shared inbox and a follow-up list, tied to each customer’s record." },
-      { title: "Find your next customer", body: "Get a list of likely customers, with the reason each one is worth a call." },
+      { title: "Always know what’s in stock", body: "See what you have, what is already promised and what is running low, so you can reorder in time." },
+      { title: "Invoices that match the work", body: "Start the invoice from the estimate your customer approved. Parts used on the job come off your stock." },
+      { title: "Keep the crew on track", body: "Pick who goes and when. Your team sees their day on their phones." },
+      { title: "See where your money stands", body: "Check who owes you, what you owe and whether you’re making a profit. GST figures are ready to download when it’s time to file." },
+      { title: "Follow up on time", body: "Keep leads, deals and follow-ups together, and see a customer’s history before you call." },
+      { title: "Find your next customer", body: "WonderArk suggests companies that fit and drafts a first email for you to check and send." },
     ],
     steps: [
       { title: "Create your business once", body: "One sign-up, one business record, one team." },
@@ -120,21 +120,21 @@ export const appPages: Record<string, AppPage> = {
       { title: "Carry on working", body: "Each new part already knows your customers and your items." },
     ],
     shots: [
-      { shot: "discovery-desktop", alt: "WonderArk’s list of possible customers with reasons", caption: "Possible customers, and why each is worth a conversation." },
-      { shot: "how-it-works-desktop", alt: "How the parts of WonderArk connect", caption: "Add a part later, and your records are already there." },
+      { shot: "discovery-desktop", alt: "What WonderArk helps with: finding customers, following up, jobs, stock and money", caption: "Use one part or all five." },
+      { shot: "how-it-works-desktop", alt: "One job in WonderArk from the customer’s yes to the invoice, beside the job calendar", caption: "One job, from the customer’s yes to the invoice." },
     ],
     goodToKnow: ["Each person sees only what their role allows", "Export your data to CSV or Excel", "Turning a part off never deletes its data"],
   },
   wonderid: {
     headline: "Govern every identity. Verify every access.",
-    lede: "People, service accounts, API keys and AI agents in one directory. Each has an owner, access it can justify and a record of how that access was used.",
+    lede: "See every person, partner, service account and AI agent that can reach your systems, who is responsible for each, and whether their access still makes sense.",
     benefits: [
-      { title: "Every account has an owner", body: "Orphaned and dormant accounts are flagged, so somebody always answers for each one." },
-      { title: "Access that ends when it should", body: "Joiners, movers and leavers run as tasks with approvals, for employees and outside partners." },
+      { title: "Every account has an owner", body: "One list of people and machines, each with someone responsible. Accounts left behind by leavers are flagged." },
+      { title: "Access that ends when it should", body: "New people get the right access, movers lose what they no longer need, and leavers are removed." },
       { title: "Requests with real approvals", body: "People ask for the access they need, for a limited time, and nobody approves their own." },
       { title: "Know what your AI agents do", body: "Compare what an agent is approved to do, what it can do and what it did." },
-      { title: "One review for everyone", body: "People and machines are checked in the same campaigns, with the same audit trail." },
-      { title: "Evidence behind every finding", body: "Risk is scored by clear rules, and each finding shows what led to it." },
+      { title: "One review for everyone", body: "Reviewers see exactly what to check, for people and machines alike. No spreadsheets." },
+      { title: "Evidence behind every finding", body: "Each risk comes with the reason and a suggested fix, and every decision is kept on record." },
     ],
     steps: [
       { title: "Connect", body: "Bring in identities and access from the systems you already use, read-only to start." },
@@ -142,10 +142,10 @@ export const appPages: Record<string, AppPage> = {
       { title: "Put it right", body: "A person confirms every recommended removal, and it is recorded." },
     ],
     shots: [
-      { shot: "product-desktop", alt: "WonderID’s list of risks and its agent inventory", caption: "Risks in the order to deal with them." },
-      { shot: "model-desktop", alt: "A finding in WonderID with its evidence", caption: "A finding, with its evidence attached." },
+      { shot: "product-desktop", alt: "WonderID’s screens: every identity in one directory, people, roles and policies", caption: "People, partners, service accounts and AI agents, side by side." },
+      { shot: "model-desktop", alt: "What an AI agent is meant to do, what its access allows and what it did, side by side", caption: "When the three answers disagree, a person decides what to do." },
     ],
-    goodToKnow: ["Your identity and HR systems stay the system of record", "Credentials are never stored or shown", "Decisions follow rules; AI only summarises"],
+    goodToKnow: ["Your identity and HR systems stay the system of record", "Passwords and keys are kept encrypted", "Decisions follow rules; AI only summarises"],
   },
 };
 
