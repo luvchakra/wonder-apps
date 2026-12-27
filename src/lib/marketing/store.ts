@@ -157,6 +157,9 @@ export async function apply(c: Exclude<Change, { action: "collect" }>, actor: st
         return await save("plan", c.plan, c.version, actor);
       case "shift":
         return await shift(c, actor);
+      case "mode":
+        if (c.mode === "on" && !shape(await readRaw()).accounts.some((a) => a.app === c.app && a.platform === c.platform && a.url)) return no(400, "Add the channel's link before turning it on.");
+        return await save(`account-${c.platform}-${c.app}`, { mode: c.mode }, c.version, actor);
       case "account":
         return await saveAccount(c, actor);
       case "key":

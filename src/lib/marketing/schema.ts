@@ -13,10 +13,14 @@ export const APPS = [
 export type AppId = (typeof APPS)[number]["id"];
 export const PLATFORMS = { youtube: "YouTube", instagram: "Instagram" } as const;
 export type Platform = keyof typeof PLATFORMS;
+/** Everywhere marketing work happens. Only the platforms have a channel with numbers, limits and a key. */
+export const PLACES = { ...PLATFORMS, email: "Email", website: "Websites" } as const;
+export type Place = keyof typeof PLACES;
 export const isApp = (v: unknown): v is AppId => APPS.some((a) => a.id === v);
 
 const appId = z.enum(APPS.map((a) => a.id) as [AppId, ...AppId[]]);
 const platform = z.enum(["youtube", "instagram"]);
+const place = z.enum(Object.keys(PLACES) as [Place, ...Place[]]);
 const text = (max: number) => z.string().trim().max(max);
 const https = z.url({ protocol: /^https$/, error: "Use a full address that starts with https://" }).max(500);
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time such as 18:30.");
@@ -56,22 +60,23 @@ export type Account = z.infer<typeof account>;
 /** WonderID starts paused: its marketing waits for the founder's word. */
 export const defaultAccount = (app: AppId): Account => ({ mode: app === "wonderid" ? "paused" : "off", url: "", handle: "", channelId: "", perDay: 2, perWeek: 6, goal: 0, note: "" });
 
-export const KINDS = { video: "Marketing video", short: "Short or reel", post: "Post", story: "Story", comment: "Comment", lesson: "Course video", channel: "Channel change", other: "Other" } as const;
+export const KINDS = { video: "Marketing video", short: "Short or reel", post: "Post", story: "Story", comment: "Comment", lesson: "Course video", channel: "Channel change", email: "Email", page: "Website change", other: "Other" } as const;
 export type Kind = keyof typeof KINDS;
 /** These don't go out to an audience as marketing, so hours and limits don't apply. */
-export const UNLIMITED = new Set<Kind>(["lesson", "channel"]);
-export const STATUSES = { idea: "Idea", planned: "Planned", approved: "Approved", done: "Done", skipped: "Skipped" } as const;
+export const UNLIMITED = new Set<Kind>(["lesson", "channel", "page"]);
+export const STATUSES = { idea: "Idea", planned: "Planned", approved: "Approved", running: "Under way", done: "Done", skipped: "Skipped" } as const;
 export type Status = keyof typeof STATUSES;
 
 export const activity = z.object({
   app: appId,
-  platform,
+  platform: place,
   kind: z.enum(Object.keys(KINDS) as [Kind, ...Kind[]]),
   title: text(200).min(1, "Give it a name."),
   /** The exact words, or what will be shown. */
   text: text(8000),
   /** Where it goes: the video being answered, the page. */
   where: https.or(z.literal("")),
+  /** When it goes out; for work under way, when it began. */
   day: ymd.or(z.literal("")),
   time: clock.or(z.literal("")),
   status: z.enum(Object.keys(STATUSES) as [Status, ...Status[]]),
@@ -90,6 +95,7 @@ export const change = z.discriminatedUnion("action", [
   z.object({ action: z.literal("controls"), controls, version }),
   z.object({ action: z.literal("pause"), paused: z.boolean(), version }),
   z.object({ action: z.literal("account"), app: appId, platform, account: account.omit({ handle: true, channelId: true, url: true }).extend({ link: text(300) }), version }),
+  z.object({ action: z.literal("mode"), app: appId, platform, mode: z.enum(["on", "paused"]), version: version.min(1) }),
   z.object({ action: z.literal("activity"), id: id.nullable(), activity, version }),
   z.object({ action: z.literal("approve"), id, version }),
   z.object({ action: z.literal("key"), app: appId, platform, key: z.string().trim().min(10, "That key is too short.").max(1000).regex(/^[\w.|~-]+$/, "That doesn't look like a key.") }),

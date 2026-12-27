@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { TimeChart } from "@/components/dashboard/charts";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
-import { best, byKind, byWeekday, growth, kept, overdue, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
+import { best, byKind, byWeekday, growth, kept, needsYou, overdue, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
 import { fromActivity } from "@/lib/marketing/members";
 import { heldBy } from "@/lib/marketing/rules";
-import { APPS, KINDS, MODES, PLATFORMS, STATUSES, type AppId, type Platform } from "@/lib/marketing/schema";
+import { APPS, KINDS, MODES, PLACES, PLATFORMS, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
 import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost } from "@/lib/marketing/store";
 import { addDays } from "@/lib/dashboard/window";
-import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PlanEditor, ReadNow } from "./client";
+import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PauseChannel, PlanEditor, ReadNow } from "./client";
 
 const ink2 = { color: "var(--d-ink-2)" };
 const soft = { color: "var(--d-ink-3)" };
@@ -62,40 +63,50 @@ function ReadingNote({ r, a }: { r?: LastReading; a: StoredAccount }) {
   return <p className="text-sm" style={soft}>{a.platform === "instagram" && !a.keyed ? "Instagram gives no numbers without a key. Add it below." : "Not read yet."}</p>;
 }
 
-export function ActivityList({ list, m, today, empty }: { list: StoredActivity[]; m: Marketing; today: string; empty: string }) {
+/** One line each; the wording, numbers and buttons unfold. `short` leaves out the app when the page is about one. */
+export function ActivityList({ list, m, today, empty, short }: { list: StoredActivity[]; m: Marketing; today: string; empty: string; short?: boolean }) {
   if (!list.length) return <Empty>{empty}</Empty>;
   return (
     <ul>
       {list.map((a) => {
-        const held = heldBy(a, m.controls, m.accounts.find((x) => x.app === a.app && x.platform === a.platform)!, m.activities);
+        const held = heldBy(a, m.controls, m.accounts.find((x) => x.app === a.app && x.platform === a.platform) ?? null, m.activities);
         const waiting = a.status === "planned" || a.status === "approved";
         const late = waiting && a.day && a.day < today;
         const post = postOf(a, m.posts);
         const joined = a.status === "done" ? fromActivity(m.members, a) : null;
         return (
-          <li key={a.id} className="border-t py-4 first:border-t-0 first:pt-0" style={{ borderColor: "var(--d-line)" }}>
-            <p className="text-sm font-medium" style={{ color: "#fff" }}>{a.title}</p>
-            <p className="mt-1 text-xs" style={soft}>
-              {[STATUSES[a.status], a.day ? `${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", appOf(a.app).name, PLATFORMS[a.platform], KINDS[a.kind]].join(" · ")}
-            </p>
-            {late ? <p className="mt-1.5 text-sm" style={{ color: "#ffd479" }}>The date has passed and it isn&apos;t marked done.</p> : null}
-            {waiting ? <p className="mt-1.5 text-sm" style={ink2}>{held.length ? `On hold: ${held.join(". ")}.` : "Ready to go out."}</p> : null}
-            {post ? <p className="mt-1.5 text-sm" style={ink2}>Views {count(post.views)} · Likes {count(post.likes)} · Comments {count(post.comments)}</p> : null}
-            {joined ? <p className="mt-1.5 text-sm" style={ink2}>New members through its link: {count(joined)}</p> : null}
-            {a.result ? <p className="mt-1.5 whitespace-pre-line text-sm" style={ink2}>{a.result}</p> : null}
-            {a.link || a.where ? (
-              <p className="mt-1.5 flex flex-wrap gap-x-4 text-sm" style={ink2}>
-                {a.link ? <Out href={a.link}>See it live</Out> : null}
-                {a.where ? <Out href={a.where}>Page it goes on</Out> : null}
-              </p>
-            ) : null}
-            {a.text ? (
-              <details className="mt-1.5 text-sm" style={ink2} open={a.status === "planned" || undefined}>
-                <summary className="cursor-pointer text-xs" style={soft}>Wording</summary>
-                <p className="mt-1.5 max-w-3xl whitespace-pre-line break-words">{a.text}</p>
-              </details>
-            ) : null}
-            <ActivityActions stored={a} today={today} />
+          <li key={a.id} className="border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+            <details className="group py-3">
+              <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <span className="flex items-start gap-2 text-sm font-medium" style={{ color: "#fff" }}>
+                  <ChevronRight className="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" style={soft} aria-hidden />
+                  {a.title}
+                </span>
+                <span className="mt-1 block pl-6 text-xs" style={soft}>
+                  {[STATUSES[a.status], a.day ? `${a.status === "running" ? "since " : ""}${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", ...(short ? [] : [appOf(a.app).name]), PLACES[a.platform], ...((KINDS[a.kind] as string) === PLACES[a.platform] ? [] : [KINDS[a.kind]])].join(" · ")}
+                </span>
+                {late ? <span className="mt-1 block pl-6 text-sm" style={{ color: "#ffd479" }}>The date has passed and it isn&apos;t marked done.</span> : null}
+              </summary>
+              <div className="pl-6">
+                {waiting ? <p className="mt-1.5 text-sm" style={ink2}>{held.length ? `On hold: ${held.join(". ")}.` : "Ready to go out."}</p> : null}
+                {post ? <p className="mt-1.5 text-sm" style={ink2}>Views {count(post.views)} · Likes {count(post.likes)} · Comments {count(post.comments)}</p> : null}
+                {joined ? <p className="mt-1.5 text-sm" style={ink2}>New members through its link: {count(joined)}</p> : null}
+                {a.result ? <p className="mt-1.5 whitespace-pre-line text-sm" style={ink2}>{a.result}</p> : null}
+                {a.link || a.where ? (
+                  <p className="mt-1.5 flex flex-wrap gap-x-4 text-sm" style={ink2}>
+                    {a.link ? <Out href={a.link}>See it live</Out> : null}
+                    {a.where ? <Out href={a.where}>Page it goes on</Out> : null}
+                  </p>
+                ) : null}
+                {a.text ? (
+                  <details className="mt-1.5 text-sm" style={ink2} open={a.status === "planned" || undefined}>
+                    <summary className="cursor-pointer text-xs" style={soft}>Wording</summary>
+                    <p className="mt-1.5 max-w-3xl whitespace-pre-line break-words">{a.text}</p>
+                  </details>
+                ) : null}
+                <ActivityActions stored={a} today={today} />
+              </div>
+            </details>
           </li>
         );
       })}
@@ -103,7 +114,7 @@ export function ActivityList({ list, m, today, empty }: { list: StoredActivity[]
   );
 }
 
-const soonest = (a: StoredActivity, b: StoredActivity) => `${a.day || "9999"}${a.time || "99"}`.localeCompare(`${b.day || "9999"}${b.time || "99"}`);
+const soonest = (a: StoredActivity, b: StoredActivity) => `${a.day || "9999"}${a.time || "99"}`.localeCompare(`${b.day || "9999"}${b.time || "99"}`) || a.title.localeCompare(b.title, "en", { numeric: true });
 const latest = (a: StoredActivity, b: StoredActivity) => soonest(b, a);
 const waitingOnes = (l: StoredActivity[]) => l.filter((a) => a.status === "planned" || a.status === "approved").sort(soonest);
 
@@ -112,6 +123,7 @@ export function Overview({ m, today }: Omit<Props, "app">) {
   const month = m.activities.filter((a) => a.status === "done" && a.day > addDays(today, -30));
   const toApprove = m.activities.filter((a) => a.status === "planned").length;
   const late = overdue(m.activities, today).length;
+  const running = m.activities.filter((a) => a.status === "running").sort(latest);
   const failed = m.readings.filter((r) => r.problem && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
   return (
     <>
@@ -122,7 +134,7 @@ export function Overview({ m, today }: Omit<Props, "app">) {
         <Tile label="Overdue" value={count(late)} sub="date passed, not marked done" />
       </div>
       {failed.length ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>Couldn&apos;t read {failed.map((r) => `${appOf(r.app).name} on ${PLATFORMS[r.platform]}`).join(", ")}. The reason is on its page.</p> : null}
-      <Card title="Channels" hint="Public counts from the latest reading. A dash means not known.">
+      <Card title="Channels" hint="Open an app to see everything done for it. Public counts from the latest reading; a dash means not known.">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead><tr className="text-xs" style={soft}>{["App", "Channel", "Marketing", "Followers", "Views", "Done", "Planned"].map((h, i) => <th key={h} scope="col" className={`pb-2 pr-4 font-medium ${i > 2 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
@@ -132,7 +144,7 @@ export function Overview({ m, today }: Omit<Props, "app">) {
                 const mine = m.activities.filter((x) => x.app === a.app && x.platform === a.platform);
                 return (
                   <tr key={`${a.app}-${a.platform}`} className="border-t" style={{ borderColor: "var(--d-line)" }}>
-                    <th scope="row" className="py-2.5 pr-4 font-medium"><span className="mr-2 inline-block size-2.5 rounded-full" style={{ background: appOf(a.app).color }} aria-hidden />{appOf(a.app).name}</th>
+                    <th scope="row" className="py-2.5 pr-4 font-medium"><span className="mr-2 inline-block size-2.5 rounded-full" style={{ background: appOf(a.app).color }} aria-hidden /><Link href={`/dashboard/marketing/activities?app=${a.app}`} className="underline underline-offset-2">{appOf(a.app).name}</Link></th>
                     <td className="py-2.5 pr-4"><Link href={`/dashboard/marketing/${a.platform}?app=${a.app}`} className="underline underline-offset-2">{PLATFORMS[a.platform]}</Link></td>
                     <td className="py-2.5 pr-4"><Mode a={a} /></td>
                     {[t?.followers, t?.views, mine.filter((x) => x.status === "done").length, waitingOnes(mine).length].map((v, i) => <td key={i} className="py-2.5 pr-4 text-right tabular-nums" style={ink2}>{count(v)}</td>)}
@@ -143,6 +155,7 @@ export function Overview({ m, today }: Omit<Props, "app">) {
           </table>
         </div>
       </Card>
+      {running.length ? <Card title={`Under way (${running.length})`} hint="Work that goes on for a while. Open a line to see more."><ActivityList list={running} m={m} today={today} empty="" /></Card> : null}
       <Card title="Coming up" hint="The next 14 days, and anything whose date has passed."><ActivityList list={soon} m={m} today={today} empty="Nothing is planned for the next 14 days." /></Card>
     </>
   );
@@ -257,18 +270,67 @@ export function Channel({ m, app, today, platform }: Props & { platform: Platfor
   );
 }
 
+const ORDER = ["running", "planned", "approved", "idea", "done", "skipped"] as const;
+/** Under way first, then what is still to go out by date, ideas, and the finished ones newest first. */
+function inOrder(l: StoredActivity[]) {
+  const pick = (s: StoredActivity["status"]) => l.filter((a) => a.status === s);
+  return [...pick("running").sort(latest), ...waitingOnes(l), ...pick("idea").sort(soonest), ...pick("done").sort(latest), ...pick("skipped").sort(latest)];
+}
+const WORD = { running: "under way", planned: "to approve", approved: "approved", idea: "ideas", done: "done", skipped: "skipped" } as const;
+const tally = (l: StoredActivity[]) => ORDER.flatMap((s) => { const n = l.filter((a) => a.status === s).length; return n ? [`${n} ${n === 1 && s === "idea" ? "idea" : WORD[s]}`] : []; }).join(", ");
+
+/** One channel at a glance inside the app's page: its state, numbers, limits and the ways to manage it. */
+function ChannelStrip({ m, a, waiting }: { m: Marketing; a: StoredAccount; waiting: number }) {
+  const t = totals(m.days, a.app, a.platform)?.data;
+  return (
+    <div className="mb-4 grid gap-3 border-b pb-4" style={{ borderColor: "var(--d-line)" }}>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" style={ink2}>
+        <Mode a={a} />
+        <span>{followersWord(a.platform)} {count(t?.followers)}</span>
+        <span>Views {count(t?.views)}</span>
+        <span>At most {a.perDay} a day, {a.perWeek} a week</span>
+        {a.url ? <Out href={a.url}>Open it</Out> : null}
+        <Link href={`/dashboard/marketing/${a.platform}?app=${a.app}`} className="underline underline-offset-2">Numbers and settings</Link>
+      </p>
+      <PauseChannel key={a.version} stored={a} />
+      {waiting ? <MoveDates app={a.app} platform={a.platform} count={waiting} /> : null}
+    </div>
+  );
+}
+
+const NEXT = 5;
+/** One page to run an app's marketing from: what needs the founder, what goes out next, then everything folded by place. */
 export function Activities({ m, app, today }: Omit<Props, "app"> & { app: AppId | null }) {
   const l = m.activities.filter((a) => !app || a.app === app);
-  const ideas = l.filter((a) => a.status === "idea").sort(soonest);
-  const done = l.filter((a) => a.status === "done").sort(latest);
-  const skipped = l.filter((a) => a.status === "skipped").sort(latest);
+  const needs = needsYou(l, today, m.controls.approval);
+  const next = waitingOnes(l).filter((a) => !needs.includes(a));
+  const places = (Object.keys(PLACES) as Place[]).map((p) => ({ p, list: inOrder(l.filter((a) => a.platform === p)), account: app ? m.accounts.find((a) => a.app === app && a.platform === p) : undefined })).filter((x) => x.list.length || x.account?.url);
   return (
     <>
+      <Card title={`Needs you (${needs.length})`} hint="Wording to approve for the next two days, and anything whose date has passed.">
+        <ActivityList list={needs} m={m} today={today} empty="Nothing needs you now." short={!!app} />
+      </Card>
+      <Card title="Next" hint={next.length > NEXT ? `The first ${NEXT} of ${next.length}. The rest are below, by place.` : undefined}>
+        <ActivityList list={next.slice(0, NEXT)} m={m} today={today} empty="Nothing else is planned." short={!!app} />
+      </Card>
+      <Card title="Everything, by place" hint="Nothing is posted from this page: it holds the plan, your approval and the record.">
+        {places.length ? places.map(({ p, list, account }) => (
+          <details key={p} className="group/place border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="size-4 shrink-0 transition-transform group-open/place:rotate-90 motion-reduce:transition-none" style={soft} aria-hidden />
+              <span>
+                <span className="block font-medium">{PLACES[p]}</span>
+                <span className="mt-0.5 block text-xs" style={soft}>{tally(list) || "nothing yet"}</span>
+              </span>
+            </summary>
+            <div className="pb-3 pl-3 sm:pl-7">
+              {account ? <ChannelStrip m={m} a={account} waiting={waitingOnes(list).filter((a) => a.day).length} /> : null}
+              <ActivityList list={list} m={m} today={today} empty="Nothing yet." short={!!app} />
+            </div>
+          </details>
+        )) : <Empty>Nothing has been done or planned yet.</Empty>}
+      </Card>
       <NewActivity key={app} app={app ?? "wonderworks"} platform="youtube" today={today} />
-      <Card title={`Planned (${waitingOnes(l).length})`} hint="Nothing is posted from this page. It holds the plan, your approval and the record."><ActivityList list={waitingOnes(l)} m={m} today={today} empty="Nothing is planned." /></Card>
-      {ideas.length ? <Card title={`Ideas (${ideas.length})`}><ActivityList list={ideas} m={m} today={today} empty="" /></Card> : null}
-      <Card title={`Done (${done.length})`}><ActivityList list={done} m={m} today={today} empty="Nothing has been done yet." /></Card>
-      {skipped.length ? <Card title={`Skipped (${skipped.length})`}><ActivityList list={skipped} m={m} today={today} empty="" /></Card> : null}
     </>
   );
 }
