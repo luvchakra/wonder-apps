@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handOver, promote, switchTo, type Hosting } from "../../src/lib/releases/hosting";
+import { handOver, liveVersion, promote, switchTo, type Hosting } from "../../src/lib/releases/hosting";
 
 const h: Hosting = { app: "home", key: "SECRET", project: "prj_1", team: "team_1" };
 /** A hosting service with two versions, where only `ready` can be switched to directly. */
@@ -96,4 +96,12 @@ test("an app's own key is kept only when it opens that app's project and nothing
   assert.equal(saved.length, 0);
   answers(limited, undefined, true);
   assert.match(JSON.stringify(await handOver("home", "team_1", key)), /saving it failed/);
+});
+
+test("each app is asked for its version at its own address", async () => {
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => (asked.push(url), Response.json({ version: "7815795997f2" }))) as typeof fetch;
+  assert.equal(await liveVersion("id"), "7815795997f2");
+  await liveVersion("home");
+  assert.deepEqual(asked, ["https://id.wonderapps.biz/.well-known/version.json", "https://home.wonderapps.biz/api/version"]);
 });

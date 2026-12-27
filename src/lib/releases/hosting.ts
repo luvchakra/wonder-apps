@@ -10,6 +10,8 @@ import { readKeys, saveKey } from "./store";
  */
 const API = "https://api.vercel.com";
 const HOSTS: Record<AppId, string> = { home: "home.wonderapps.biz", ark: "ark.wonderapps.biz", works: "works.wonderapps.biz", wise: "waysofwise.com", id: "id.wonderapps.biz", creator: "creator.wonderapps.biz", hub: "wonderapps.biz" };
+/** Where an app says which version is live, when it isn't /api/version. */
+const VERSION_PATHS: Partial<Record<AppId, string>> = { id: "/.well-known/version.json" };
 
 export type Hosting = { app: AppId; key: string; project: string; team: string | null };
 const ref = (app: AppId) => `release-key:${app}`;
@@ -162,7 +164,7 @@ export async function switchTo(h: Hosting, sha: string): Promise<{ ok: true; ins
 
 /** The version an app's live address says it is, or nothing. */
 export async function liveVersion(app: AppId): Promise<string | undefined> {
-  const res = await fetch(`https://${HOSTS[app]}/api/version`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(`https://${HOSTS[app]}${VERSION_PATHS[app] ?? "/api/version"}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
   const { version } = (await res.json()) as { version?: unknown };
   return typeof version === "string" && version.length >= 7 ? version : undefined;
 }
