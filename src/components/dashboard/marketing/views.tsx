@@ -5,11 +5,13 @@ import { TimeChart } from "@/components/dashboard/charts";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
 import { best, byKind, byWeekday, growth, kept, needsYou, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
+import { progressOf } from "@/lib/marketing/calendar";
 import { fromActivity } from "@/lib/marketing/members";
 import { heldBy } from "@/lib/marketing/rules";
 import { APPS, KINDS, MODES, PLACES, PLATFORMS, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
 import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost } from "@/lib/marketing/store";
 import { addDays } from "@/lib/dashboard/window";
+import { Calendar, type CalendarChoice } from "./calendar";
 import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PauseChannel, PlanEditor, ReadNow } from "./client";
 
 const ink2 = { color: "var(--d-ink-2)" };
@@ -49,6 +51,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub: string
   );
 }
 
+const AppDot = ({ app }: { app: AppId }) => <span className="mr-2 inline-block size-2.5 shrink-0 rounded-full" style={{ background: appOf(app).color }} aria-hidden />;
 const DOT = { on: "#0ca30c", paused: "#fab219", off: "#8c8b84" } as const;
 const Mode = ({ a }: { a: StoredAccount }) => (
   <span className="inline-flex items-center gap-1.5 text-xs" style={ink2}>
@@ -87,7 +90,7 @@ export function ActivityList({ list, m, today, empty, short }: { list: StoredAct
                   {[STATUSES[a.status], a.day ? `${a.status === "running" ? "since " : ""}${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date", ...(short ? [] : [appOf(a.app).name]), PLACES[a.platform], ...((KINDS[a.kind] as string) === PLACES[a.platform] ? [] : [KINDS[a.kind]])].join(" · ")}
                 </span>
                 {a.ask && a.status !== "done" && a.status !== "skipped" ? <span className="mt-1 block pl-6 text-sm" style={{ color: "#ffd479" }}>{a.ask}</span> : null}
-                {a.status === "running" && a.progress?.total ? <span className="mt-1 block pl-6 text-sm" style={ink2}>{count(a.progress.done)} of {count(a.progress.total)}</span> : null}
+                {a.status === "running" && progressOf(a) ? <span className="mt-1 block pl-6 text-sm" style={ink2}>{count(progressOf(a)!.done)} of {count(progressOf(a)!.total)}</span> : null}
                 {late ? <span className="mt-1 block pl-6 text-sm" style={{ color: "#ffd479" }}>The date has passed and it isn&apos;t marked done.</span> : null}
               </summary>
               <div className="pl-6">
@@ -121,11 +124,9 @@ const soonest = (a: StoredActivity, b: StoredActivity) => `${a.day || "9999"}${a
 const latest = (a: StoredActivity, b: StoredActivity) => soonest(b, a);
 const waitingOnes = (l: StoredActivity[]) => l.filter((a) => a.status === "planned" || a.status === "approved").sort(soonest);
 
-const when = (a: StoredActivity) => (a.day ? `${dayText(a.day)}${a.time ? `, ${a.time}` : ""}` : "No date");
-
 /** One line of an app's card. With children it unfolds. */
 function Row({ label, children, more }: { label: string; children: ReactNode; more?: ReactNode }) {
-  const line = "grid grid-cols-[5.5rem_minmax(0,1fr)_1rem] items-start gap-x-3 py-2.5 text-sm";
+  const line = "grid grid-cols-[7.5rem_minmax(0,1fr)_1rem] items-start gap-x-3 py-2.5 text-sm";
   const body = <><span className="text-xs leading-5" style={soft}>{label}</span><span className="min-w-0">{children}</span></>;
   return (
     <div className="border-t" style={{ borderColor: "var(--d-line)" }}>
@@ -140,7 +141,7 @@ function Row({ label, children, more }: { label: string; children: ReactNode; mo
 }
 
 function Progress({ a }: { a: StoredActivity }) {
-  const { done, total } = a.progress!;
+  const { done, total } = progressOf(a)!;
   return (
     <span className="mb-2.5 block last:mb-0">
       <span className="flex justify-between gap-3"><span className="truncate">{a.title}</span><span className="shrink-0 tabular-nums" style={ink2}>{count(done)} of {count(total)}</span></span>
@@ -149,27 +150,18 @@ function Progress({ a }: { a: StoredActivity }) {
   );
 }
 
-/** One app in a few lines: what needs the founder, what goes out next, how far the long jobs are, and its channels. */
+/** One app in a few lines: how far its long jobs are, and its channels. */
 function AppCard({ m, app, today }: Props) {
   const l = m.activities.filter((a) => a.app === app);
-  const needs = needsYou(l, today, m.controls.approval);
-  const next = waitingOnes(l).filter((a) => a.day >= today);
-  const jobs = l.filter((a) => a.status === "running" && a.progress?.total);
+  const jobs = l.filter((a) => a.status === "running" && progressOf(a));
   const channels = m.accounts.filter((a) => a.app === app && a.url);
-  const list = (x: StoredActivity[]) => <ActivityList list={x} m={m} today={today} empty="" short />;
   return (
     <section className="dash-card p-5" aria-label={appOf(app).name}>
       <header className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}><span className="mr-2 inline-block size-2.5 rounded-full" style={{ background: appOf(app).color }} aria-hidden />{appOf(app).name}</h2>
+        <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}><AppDot app={app} />{appOf(app).name}</h2>
         <Link href={`/dashboard/marketing/activities?app=${app}`} className="text-xs underline underline-offset-2" style={ink2}>Everything</Link>
       </header>
-      <Row label="Needs you" more={needs.length ? list(needs) : undefined}>
-        {needs.length ? <><span className="font-medium" style={{ color: "#ffd479" }}>{needs.length}</span><span className="block truncate" style={ink2}>{needs[0].ask || needs[0].title}</span></> : <span style={ink2}>Nothing</span>}
-      </Row>
-      <Row label="Next" more={next.length ? list(next.slice(0, NEXT)) : undefined}>
-        {next.length ? <>{when(next[0])}<span className="block truncate" style={ink2}>{next[0].title}</span></> : <span style={ink2}>Nothing dated</span>}
-      </Row>
-      {jobs.length ? <Row label="Under way" more={list(jobs)}>{jobs.map((a) => <Progress key={a.id} a={a} />)}</Row> : null}
+      {jobs.length ? <Row label="Under way" more={<ActivityList list={jobs} m={m} today={today} empty="" short />}>{jobs.map((a) => <Progress key={a.id} a={a} />)}</Row> : null}
       {channels.map((a) => {
         const t = totals(m.days, a.app, a.platform)?.data;
         const mine = l.filter((x) => x.platform === a.platform);
@@ -185,15 +177,26 @@ function AppCard({ m, app, today }: Props) {
   );
 }
 
-/** Only what matters now, for the apps with marketing going on. The rest is folded or on the app's own page. */
-export function Overview({ m, today }: Omit<Props, "app">) {
+/** Only what matters now: what needs the founder, the calendar, then how far each app is. */
+export function Overview({ m, today, calendar }: Omit<Props, "app"> & { calendar: CalendarChoice }) {
   const failed = m.readings.filter((r) => r.problem && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
   const active = APPS.filter((x) => m.activities.some((a) => a.app === x.id) || m.accounts.some((a) => a.app === x.id && a.url));
   const others = APPS.filter((x) => !active.includes(x));
+  const needs = active.map((a) => ({ a, list: needsYou(m.activities.filter((x) => x.app === a.id), today, m.controls.approval) })).filter((x) => x.list.length);
   return (
     <>
       {failed.length ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>Couldn&apos;t read {failed.map((r) => `${appOf(r.app).name} on ${PLATFORMS[r.platform]}`).join(", ")}. The reason is on its page.</p> : null}
-      {active.length ? <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">{active.map((a) => <AppCard key={a.id} m={m} app={a.id} today={today} />)}</div> : <Empty>Nothing has been done or planned yet.</Empty>}
+      <section className="dash-card px-5 py-4" aria-label="Needs you">
+        <h2 className="mb-2 text-[15px] font-semibold" style={{ color: "#fff" }}>Needs you</h2>
+        {needs.map(({ a, list }) => (
+          <Row key={a.id} label={a.name} more={<ActivityList list={list} m={m} today={today} empty="" short />}>
+            <span className="flex gap-2"><span className="font-medium tabular-nums" style={{ color: "#ffd479" }}>{list.length}</span><span className="truncate" style={ink2}>{list[0].ask || list[0].title}</span></span>
+          </Row>
+        ))}
+        {needs.length ? null : <p className="text-sm" style={ink2}>Nothing right now.</p>}
+      </section>
+      <Calendar m={m} today={today} choice={calendar} apps={active.map((a) => a.id)} />
+      {active.length ? <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">{active.map((a) => <AppCard key={a.id} m={m} app={a.id} today={today} />)}</div> : null}
       {others.length ? (
         <p className="text-sm" style={soft}>Nothing yet for {others.map((a, i) => <span key={a.id}>{i ? ", " : ""}<Link href={`/dashboard/marketing/activities?app=${a.id}`} className="underline underline-offset-2">{a.name}</Link></span>)}.</p>
       ) : null}

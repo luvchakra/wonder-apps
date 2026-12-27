@@ -87,6 +87,11 @@ export const activity = z.object({
   ask: text(300).optional(),
   /** How far a job of many parts is, such as 3 of 26. A total of 0 shows nothing. */
   progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0).max(100_000) }).refine((p) => p.done <= p.total, "More is done than there is in total.").optional(),
+  /** For work under way with a fixed rhythm: the times of a day, and each part in order. A part with a link is out. */
+  series: z.object({
+    times: z.array(clock).min(1).max(12),
+    parts: z.array(z.object({ title: text(120).min(1), link: https.or(z.literal("")), day: ymd.optional(), time: clock.or(z.literal("")).optional() })).min(1).max(400),
+  }).optional(),
 }).refine((a) => a.day || a.status === "idea" || a.status === "skipped", { error: "Pick a date. Only an idea can go without one.", path: ["day"] });
 export type Activity = z.infer<typeof activity>;
 

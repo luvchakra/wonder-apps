@@ -296,7 +296,7 @@ sees the app: its sender name, logo and colour. Only the address is shared.
 
 ## Marketing
 
-`/dashboard/marketing` holds YouTube and Instagram for each app: an overview (one short card per app: needs you, next, progress, channels; keep it that short), the overall plan, a page per
+`/dashboard/marketing` holds YouTube and Instagram for each app: an overview (what needs you, the calendar, then one short card per app; keep it that short), the overall plan, a page per
 platform, Activities, Analysis and Controls. **It never posts anything.** Whoever posts (a person or Claude) does it on YouTube or
 Instagram, after checking the controls, and records it here.
 
@@ -312,6 +312,10 @@ Instagram, after checking the controls, and records it here.
 - Activities also cover email and websites (`PLACES`), which have no channel page, numbers or limits; the pause, approval,
   hours and days still hold an email. "Under way" is for work that goes on for a while; its date is the day it began,
   and `progress` (parts done of all) shows how far it is: use one activity with progress for a long series, not one per part.
+- Calendar (`calendar.ts`): every dated post of every app, as seven days from today or a month, in India time. One topic posted on several
+  channels the same day is one line. A long job with a rhythm carries `series`: the times of a day and its parts in order, which
+  fall on their days by themselves from the day it began (a part can carry its own `day` and `time`). A part counts as done
+  once it has a `link`; parts use up the channel's limits. Give every post its own time, at least 15 minutes from the next.
   Activities is the page to run one app from: what needs the founder (`needsYou()`: overdue, to approve within two
   days, or with an open question in `ask`), what goes out next, then every place folded, with pause and "Move dates" for its channel. Say how many people were emailed, never who.
 - Approval is given with the Approve button, for the exact wording. Changing the wording, the type or where it goes

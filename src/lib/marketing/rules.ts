@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/dashboard/window";
+import { partsWithin } from "./calendar";
 import { PLACES, UNLIMITED, type Account, type Activity, type Controls } from "./schema";
 
 type Item = Activity & { id: string };
@@ -11,7 +12,7 @@ export const weekStart = (ymd: string) => addDays(ymd, -((weekday(ymd) + 6) % 7)
 
 /**
  * Why an activity may not go out under today's rules; empty when it may. Whoever posts (a person or
- * Claude) checks this first. Items earlier in the day or week use up the limit first; done ones always count. Email and websites have no channel, so `acc` is null there: the pause,
+ * Claude) checks this first. Items earlier in the day or week use up the limit first; done ones and the parts of a running series always count. Email and websites have no channel, so `acc` is null there: the pause,
  * approval, hours and days still hold them.
  */
 export function heldBy(a: Item, c: Controls, acc: Account | null, all: Item[]): string[] {
@@ -26,8 +27,8 @@ export function heldBy(a: Item, c: Controls, acc: Account | null, all: Item[]): 
   if (a.time && (a.time < c.from || a.time > c.to)) why.push(`Outside ${c.from} to ${c.to}`);
   if (!acc) return why;
   const rivals = all.filter((x) => x.id !== a.id && x.app === a.app && x.platform === a.platform && !UNLIMITED.has(x.kind) && x.day && (x.status === "done" || ((x.status === "planned" || x.status === "approved") && order(x, a) < 0)));
-  if (rivals.filter((x) => x.day === a.day).length >= acc.perDay) why.push(`Over the limit of ${acc.perDay} a day`);
+  if (rivals.filter((x) => x.day === a.day).length + partsWithin(all, a.app, a.platform, (d) => d === a.day) >= acc.perDay) why.push(`Over the limit of ${acc.perDay} a day`);
   const week = weekStart(a.day);
-  if (rivals.filter((x) => weekStart(x.day) === week).length >= acc.perWeek) why.push(`Over the limit of ${acc.perWeek} a week`);
+  if (rivals.filter((x) => weekStart(x.day) === week).length + partsWithin(all, a.app, a.platform, (d) => weekStart(d) === week) >= acc.perWeek) why.push(`Over the limit of ${acc.perWeek} a week`);
   return why;
 }

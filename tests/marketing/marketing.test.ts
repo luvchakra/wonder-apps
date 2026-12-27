@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { best, byWeekday, growth, kept, needsYou, overdue, postOf, trend, weekly } from "@/lib/marketing/analysis";
+import { addDays } from "@/lib/dashboard/window";
+import { monthDays, partsOf, progressOf, slots, topics } from "@/lib/marketing/calendar";
 import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
@@ -183,4 +185,31 @@ test("what needs the founder is what is overdue or must be approved within two d
   assert.equal(activity.safeParse(act({ progress: { done: 27, total: 26 } })).success, false);
   assert.equal(change.safeParse({ action: "mode", app: "wonderworks", platform: "instagram", mode: "paused", version: 0 }).success, false);
   assert.equal(change.safeParse({ action: "mode", app: "wonderworks", platform: "email", mode: "paused", version: 1 }).success, false);
+});
+
+test("a series fills its days in order, and a part with its own day keeps it", () => {
+  const part = (title: string, o = {}) => ({ title, link: "", ...o });
+  const s = act({ id: "s", platform: "instagram", kind: "short", status: "running", day: "2026-12-27", series: { times: ["10:00", "13:00"], parts: [part("A", { link: "https://example.com/a", day: "2026-12-27", time: "16:20" }), part("B", { day: "2026-12-27", time: "" }), part("C"), part("D"), part("E")] } });
+  assert.deepEqual(partsOf(s).map((p) => `${p.day} ${p.time}`), ["2026-12-27 16:20", "2026-12-27 ", "2026-12-28 10:00", "2026-12-28 13:00", "2026-12-29 10:00"]);
+  assert.deepEqual(progressOf(s), { done: 1, total: 5 });
+  assert.deepEqual(slots([s], "2026-12-28", true).map((x) => x.state), ["done", "late", "planned", "planned", "planned"]);
+  // Two parts on the 28th use up a limit of two.
+  const more = act({ id: "m", platform: "instagram", kind: "short" });
+  assert.deepEqual(heldBy(more, defaultControls, { ...acc, perWeek: 20 }, [s, more]), ["Over the limit of 2 a day"]);
+  assert.deepEqual(heldBy(more, defaultControls, { ...acc, perDay: 3, perWeek: 20 }, [s, more]), []);
+});
+
+test("the calendar shows dated work with its state and puts one topic on several channels together", () => {
+  const l = [act({ id: "r", platform: "instagram", title: "Photos (reel)", time: "11:00" }), act({ id: "v", title: "Photos (full video)", time: "11:30" }), act({ id: "w", status: "planned", time: "09:00" }), act({ id: "o", day: "2026-12-26" }), act({ id: "i", status: "idea", day: "" }), act({ id: "x", status: "skipped" }), act({ id: "j", status: "running" })];
+  const all = slots(l, "2026-12-27", true);
+  assert.deepEqual(all.map((s) => [s.id, s.state]), [["o", "late"], ["w", "waiting"], ["r", "planned"], ["v", "planned"]]);
+  assert.deepEqual(topics(all.filter((s) => s.day === "2026-12-28")).map((t) => [t.title, t.slots.length]), [["T", 1], ["Photos", 2]]);
+});
+
+test("a month shows whole weeks from Monday and every one of its days", () => {
+  for (const [day, first, n] of [["2026-12-27", "2026-11-30", 35], ["2027-02-10", "2027-02-01", 28], ["2027-01-05", "2026-12-28", 35], ["2026-08-15", "2026-07-27", 42]] as const) {
+    const d = monthDays(day);
+    assert.deepEqual([d[0], d.length], [first, n], day);
+    assert.ok(d.at(-1)! >= addDays(`${addDays(`${day.slice(0, 7)}-01`, 31).slice(0, 7)}-01`, -1));
+  }
 });
