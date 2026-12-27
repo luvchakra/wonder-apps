@@ -32,7 +32,7 @@ export function mountCompress(root: HTMLElement) {
       try {
         const result = await compressTo(file, kb * 1000);
         if (mine !== turn) return;
-        const name = `${baseName(file.name)}-${kb}kb.jpg`;
+        const name = result.unchanged ? file.name : `${baseName(file.name)}-${kb}kb.jpg`;
         const img = document.createElement("img");
         img.src = URL.createObjectURL(result.blob);
         img.alt = "";

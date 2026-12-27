@@ -4,13 +4,37 @@ import { UserError } from "./ui";
 
 export const pdfBlob = async (doc: PDFDocument) => new Blob([(await doc.save()) as BlobPart], { type: "application/pdf" });
 
+/** Half a download can still open, with pages missing and nobody told. A whole PDF ends with these marks. */
+async function checkWhole(file: File) {
+  const end = new TextDecoder("latin1").decode(await file.slice(-4096).arrayBuffer());
+  if (!/%%EOF|startxref/.test(end) && (await file.slice(0, 1024).text()).includes("%PDF"))
+    throw new UserError(`${file.name} is cut short, as if its download stopped early. Download it again and add the new copy.`);
+}
+
+/** True when a locked PDF asks nobody for a password: its lock only forbids changes, and we respect that. */
+async function opensFreely(file: File) {
+  try {
+    await PDFDocument.load(await file.arrayBuffer(), { password: "", updateMetadata: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function openPdf(file: File) {
+  await checkWhole(file);
   let doc: PDFDocument;
   try {
     doc = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+    // A file that was cut short can load and still have no pages to count.
+    doc.getPageCount();
   } catch (error) {
     if (error instanceof EncryptedPDFError || /encrypt|password/i.test(String(error)))
-      throw new UserError(`${file.name} is password-protected. Save a copy without the password, then add that copy.`);
+      throw new UserError(
+        (await opensFreely(file))
+          ? `${file.name} opens without a password, but its maker locked it against changes. Ask them for a copy without that lock.`
+          : `${file.name} is password-protected. Save a copy without the password, then add that copy.`,
+      );
     throw new UserError(`${file.name} could not be opened as a PDF.`);
   }
   return doc;
@@ -18,6 +42,7 @@ export async function openPdf(file: File) {
 
 /** A copy that opens without a password. Null when the PDF never asked for one. */
 export async function unlock(file: File, password: string) {
+  await checkWhole(file);
   const bytes = await file.arrayBuffer();
   const open = (given?: string) => PDFDocument.load(bytes, { password: given, updateMetadata: false });
   try {
@@ -38,6 +63,8 @@ export async function unlock(file: File, password: string) {
     }
     return doc;
   } catch (error) {
+    if (/password/i.test(String(error)) && (await opensFreely(file)))
+      throw new UserError(`${file.name} opens without a password, but its maker locked it against changes. Only the password they set for that lock removes it.`);
     if (/password/i.test(String(error))) throw new UserError(`That password doesn’t open ${file.name}. Check capital letters and spaces, then try again.`);
     throw error;
   }

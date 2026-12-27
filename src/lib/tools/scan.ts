@@ -9,6 +9,8 @@ import { el, onFiles, run, say, UserError } from "./ui";
 // Letters about 30 pixels tall read best: an A4 page at this many pixels across, and never a huge canvas.
 const PAGE_WIDTH = 2000;
 const MAX_PIXELS = 9_000_000;
+/** Below this confidence, out of 100, a page may not be the right way up. */
+const SIDEWAYS = 60;
 const HINDI = /[\u0900-\u097f]/;
 const FAILED = "The text reader could not load. Check your connection and try again. Very old browsers can’t run it.";
 
@@ -91,6 +93,19 @@ async function readPicture(picture: HTMLCanvasElement, langs: string): Promise<{
   return { lines, sure: data.confidence };
 }
 
+/** Reads a page; if hardly anything makes sense, it may lie sideways or upside down, so the other ways are tried too. */
+async function readEitherWay(picture: HTMLCanvasElement, langs: string) {
+  let best = await readPicture(picture, langs);
+  if (best.sure >= SIDEWAYS) return best;
+  for (const turn of [90, 270, 180]) {
+    const other = await readPicture(prepare(picture, turn), langs);
+    // Only a clear win counts, so a poor photo isn't turned by chance.
+    if (other.sure > best.sure + 15) best = other;
+    if (best.sure >= 80) break;
+  }
+  return best;
+}
+
 /** The picture the right way up, at a size the reader is good at. */
 function prepare(image: ImageBitmap | HTMLCanvasElement, turn: number) {
   const across = turn % 180 ? image.height : image.width;
@@ -141,7 +156,7 @@ export function mountScan(root: HTMLElement) {
       const take = async (picture: HTMLCanvasElement, name: string) => {
         progress = (part) => step(`Reading ${name}… ${Math.round(part * 100)}%`);
         step(kept.has(langs.value) ? `Reading ${name}…` : "Getting the text reader ready… The first time takes longer, because it loads about 4 to 6 MB.");
-        const { lines, sure } = await readPicture(picture, langs.value);
+        const { lines, sure } = await readEitherWay(picture, langs.value);
         found.push(lines);
         doubts.push(sure);
       };
@@ -163,8 +178,10 @@ export function mountScan(root: HTMLElement) {
           }
         } else {
           const image = await decode(file);
+          const small = Math.min(image.width, image.height) < 10;
           const picture = prepare(image, Number(turn.value));
           image.close();
+          if (small) throw new UserError(`${file.name} is too small to hold any text.`);
           await take(picture, file.name);
         }
         if (mine !== job) return;
@@ -174,6 +191,10 @@ export function mountScan(root: HTMLElement) {
       el(root, "[data-work]").hidden = false;
       if (!box.value) throw new UserError("No text was found. If the picture is sideways, choose which way to turn it, then select Read again. A sharp, straight photo in good light works best.");
       const words = box.value.split(/\s+/).length;
+      if (doubts.some((sure) => sure < 45)) {
+        const which = doubts.length > 1 ? "At least one page has" : "This picture has";
+        return say(root, `${which} no text that is clear enough to read, so what is below may be wrong. Try a sharper, straighter photo or the right language.`);
+      }
       const unsure = doubts.some((sure) => sure < 70);
       say(root, `Found ${words} word${words === 1 ? "" : "s"}. ${unsure ? "Some of it was hard to read, so check it closely. A sharper, straighter photo or the right language may help." : "Check names and numbers against the page before you save."}`);
     });
@@ -181,6 +202,9 @@ export function mountScan(root: HTMLElement) {
 
   onFiles(root, (picked) => {
     files = picked;
+    pages = [];
+    show();
+    el(root, "[data-work]").hidden = true;
     void read();
   });
   again.addEventListener("click", () => files.length && void read());
