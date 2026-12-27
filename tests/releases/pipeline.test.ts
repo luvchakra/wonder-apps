@@ -60,6 +60,13 @@ test("SQL that a migration runs through a function of its own, or writes as text
   assert.equal(dataChange(`${f}do $x$ begin execute 'select private.tidy(3)'; end $x$;`).length, 1);
   const rights = "do $x$ declare f text; begin foreach f in array array['private.tidy(int)'] loop execute format('revoke all on function %s from public', f); execute 'grant execute on function private.tidy(int) to someone'; end loop; end $x$;";
   assert.deepEqual(dataChange(f + rights), [], "a quoted name isn't a call");
+  for (const run of [
+    "insert into b select private.tidy(1);",
+    "create table n (x int); update n set x = private.tidy(1);",
+    "create table n as select private.tidy(1);",
+    "do $x$ declare f text; begin foreach f in array array['private.tidy(1)'] loop execute 'select ' || f; end loop; end $x$;",
+    "do $x$ declare f text; begin foreach f in array array['private.tidy(1)'] loop execute format('select %s', f); end loop; end $x$;",
+  ]) assert.deepEqual(dataChange(f + run), ["removes stored data or its structure"], run);
   assert.equal(dataChange("do $$ begin execute 'drop table a'; end $$;").length, 1);
   assert.equal(dataChange("do $$ declare r record; begin for r in select 1 loop execute format('alter table %I drop a', r.x); end loop; end $$;").length, 1);
   assert.deepEqual(dataChange("do $$ begin raise notice 'drop table a'; execute 'create index i on t (a)'; end $$;"), ["removes stored data or its structure"], "in doubt it asks");
