@@ -39,7 +39,7 @@ async function run(command: string, { statuses = [], goesLiveAfter = Infinity, p
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const result = await new Promise<{ code: number; out: string }>((done) =>
-    execFile(process.execPath, ["scripts/release.mjs", ...command.split(" ")], { env: { PATH: process.env.PATH, NODE_ENV: "test", POLL_SECONDS: "0.05", RELEASE_PORTAL: `${at}/portal`, LIVE_URL: `${at}/live`, GITHUB_API_URL: at, GITHUB_REPOSITORY: "o/r", GITHUB_TOKEN: "t", ACTIONS_ID_TOKEN_REQUEST_URL: `${at}/id?a=1`, ACTIONS_ID_TOKEN_REQUEST_TOKEN: "t", RELEASE_SHA: sha, CHANGE_ID: "7", ...env } }, (e, stdout, stderr) => done({ code: e ? 1 : 0, out: stdout + stderr })),
+    execFile(process.execPath, ["scripts/release.mjs", ...command.split(" ")], { env: { PATH: process.env.PATH, NODE_ENV: "test", POLL_SECONDS: "0.05", VERCEL_CONFIG: "none.json", /* not what this repository changed last */ RELEASE_PORTAL: `${at}/portal`, LIVE_URL: `${at}/live`, GITHUB_API_URL: at, GITHUB_REPOSITORY: "o/r", GITHUB_TOKEN: "t", ACTIONS_ID_TOKEN_REQUEST_URL: `${at}/id?a=1`, ACTIONS_ID_TOKEN_REQUEST_TOKEN: "t", RELEASE_SHA: sha, CHANGE_ID: "7", ...env } }, (e, stdout, stderr) => done({ code: e ? 1 : 0, out: stdout + stderr })),
   );
   server.close();
   return { ...result, seen };
