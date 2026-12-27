@@ -73,8 +73,8 @@
           "step": "Capture"
         },
         {
-          "body": "CreativeMind notices how the pieces relate.",
-          "step": "Connect"
+          "body": "CreativeMind suggests a direction when you ask.",
+          "step": "Discover"
         },
         {
           "body": "Shape writing, carousels, images, audio, slides or video plans.",
@@ -95,12 +95,12 @@
           "title": "Governed AI, not autopilot"
         },
         {
-          "body": "A deliberate position: no likes, no trending, no ranking.",
+          "body": "A deliberate position: no likes and no ranking.",
           "title": "Against vanity metrics"
         }
       ],
       "problem": [
-        "Raw material is scattered across a dozen apps, so connections go unseen.",
+        "Raw material is scattered across a dozen apps and hard to bring together.",
         "AI drafts carry no record of the sources, versions or rights behind them.",
         "Who owns what is tracked in memory, if at all.",
         "Feeds rank by vanity; makers want honest, specific feedback."
@@ -111,7 +111,7 @@
           "title": "Capture anything"
         },
         {
-          "body": "CreativeMind connects your material and offers directions; you decide.",
+          "body": "CreativeMind suggests directions when asked; you decide.",
           "title": "AI that suggests"
         },
         {
@@ -1262,7 +1262,7 @@
       "ask": "Seeking early-stage investors and creator-economy partners who believe makers deserve a studio that remembers where their work came from.",
       "url": "https://creator.wonderapps.biz/",
       "hero": {
-        "sub": "Bring a thought, a photograph, a voice note or a link. CreativeMind sees how the pieces connect and suggests what they could become; you shape it in CreativeStudio, publish it to your own Creator Page, and keep every version, source and right.",
+        "sub": "Keep your notes, photos and voice memos in one place. When you're ready, turn them into a story, a carousel, a podcast or something else you're proud to share, and publish it on a page of your own.",
         "headline": "Everything begins with a little wonder."
       },
       "logo": {
@@ -1280,7 +1280,7 @@
           "title": "Governed AI, not autopilot"
         },
         {
-          "body": "No likes, no trending, no ranking: a deliberate position against engagement-driven networks, expressed in Pulse, Communities and Huddles.",
+          "body": "No likes and no ranking: a deliberate position against engagement-driven networks, expressed in Pulse, Communities and Huddles.",
           "title": "Designed against vanity metrics"
         }
       ],
@@ -1307,7 +1307,7 @@
         "title": "Everyone who makes things is a creator now.",
         "whyNow": [
           "Generative AI makes drafting cheap, which makes provenance, version history and rights records more valuable, not less.",
-          "Creators are looking for an alternative to engagement-ranked feeds: a calm place for feedback with no likes, trending or ranking.",
+          "Creators are looking for an alternative to engagement-ranked feeds: a calm place for feedback with no likes or ranking.",
           "Provider-neutral AI lets the product follow the best models while the creator's material and rights stay put."
         ],
         "figures": [
@@ -1394,10 +1394,10 @@
       "helpUrl": "https://creator.wonderapps.biz/help",
       "problem": {
         "lede": "Raw material arrives as voice memos, photos, screenshots and half-sentences scattered across a dozen apps. Generic AI tools generate without remembering where anything came from, and social platforms reward engagement over craft.",
-        "title": "Creators have more ideas than a place to keep, connect and finish them.",
+        "title": "Creators have more ideas than a place to keep and finish them.",
         "points": [
           {
-            "body": "Notes, photos, memos and links live in separate apps, so the connections between them are never seen.",
+            "body": "Notes, photos, memos and links live in separate apps, so they are hard to find again and bring together.",
             "title": "Scattered raw material"
           },
           {
@@ -1443,7 +1443,7 @@
           "alt": "Wonder Creator landing page: 'Everything begins with a little wonder' above a photo, a note, a voice memo and a carousel",
           "src": "/screenshots/wondercreator/home-desktop.webp",
           "kind": "desktop",
-          "caption": "A personal creative universe"
+          "caption": "A home for ideas, and what they become"
         },
         {
           "alt": "Wonder Creator landing page on a phone",
@@ -1452,31 +1452,25 @@
           "caption": "Made for the phone in your pocket"
         },
         {
-          "alt": "CreativeStudio with four sources on the canvas and a CreativeMind suggestion to use two photos together",
+          "alt": "What you can make in Wonder Creator: writing, carousels, images, video plans, audio and presentations, beside a carousel being made from four sources",
           "src": "/screenshots/wondercreator/studio-desktop.webp",
           "kind": "desktop",
-          "caption": "CreativeStudio, with CreativeMind beside you"
+          "caption": "What you can make, with CreativeMind beside you"
         },
         {
-          "alt": "Ideas, Materials, Moments, DejaVu and personal sources shown as small product scenes",
-          "src": "/screenshots/wondercreator/world-desktop.webp",
-          "kind": "desktop",
-          "caption": "Your world: ideas, materials, moments and sources"
-        },
-        {
-          "alt": "The journey from Capture to Discover, Explore, Create, Refine and Share",
+          "alt": "Three steps from a small idea to something finished: keep it, make it, share it",
           "src": "/screenshots/wondercreator/journey-desktop.webp",
           "kind": "desktop",
-          "caption": "From inspiration to Creation"
+          "caption": "From a small idea to something finished"
         },
         {
-          "alt": "Pulse, Communities and live Huddles",
+          "alt": "Pulse, Creative Rooms and live Huddles",
           "src": "/screenshots/wondercreator/together-desktop.webp",
           "kind": "desktop",
-          "caption": "Feedback, not applause — no likes, no trending, no ranking"
+          "caption": "Feedback, not applause — no likes and no ranking"
         },
         {
-          "alt": "A public Creator Page with a poem, a video, audio and a carousel each shown in its own form",
+          "alt": "An example public page with a name, a line about the maker and three pictures",
           "src": "/screenshots/wondercreator/publish-desktop.webp",
           "kind": "desktop",
           "caption": "A beautiful home for finished work"
@@ -1485,9 +1479,9 @@
       "tagline": "Everything begins with a little wonder.",
       "audience": "Independent writers, photographers, filmmakers, musicians and designers, from hobbyists to working professionals",
       "category": "Consumer · Creator tools",
-      "oneLiner": "An AI-native creative studio where artists and creators keep their thoughts, photos and voice notes, see how they connect, and shape them into writing, carousels, images, audio, presentations and video plans, with every version, source and right kept on record.",
+      "oneLiner": "An AI-native creative studio where artists and creators keep their thoughts, photos and voice notes and shape them into writing, carousels, images, audio, presentations and video plans, with every version, source and right kept on record.",
       "solution": {
-        "lede": "Wonder Creator keeps everything a creator brings in, connects it, and helps shape it — with the creator in control of every consequential step.",
+        "lede": "Wonder Creator keeps everything a creator brings in and helps shape it — with the creator in control of every consequential step.",
         "title": "A personal creative universe, with a studio inside.",
         "pillars": [
           {
@@ -1495,7 +1489,7 @@
             "title": "Capture anything"
           },
           {
-            "body": "It finds connections across your material, offers directions with a reason, and only works on what you bring in. Anything touching rights, money or deletion waits for you.",
+            "body": "It suggests a direction or tidies a draft when asked, and only works on what you bring in. Nothing changes until you say so. Anything touching rights, money or deletion waits for you.",
             "title": "CreativeMind suggests, never decides"
           },
           {
@@ -1507,7 +1501,7 @@
             "title": "Rights on the record"
           },
           {
-            "body": "A public Creator Page in a template that suits the work; Creative Rooms with crews, tasks and an attribution ledger; and Pulse, Communities and live Huddles — with no likes, no trending and no ranking.",
+            "body": "A public Creator Page in a template that suits the work; Creative Rooms with crews, tasks and an attribution ledger; and Pulse, Communities and live Huddles — with no likes and no ranking.",
             "title": "Publish, collaborate, gather feedback"
           }
         ]
@@ -1543,7 +1537,7 @@
           "step": "Capture"
         },
         {
-          "body": "CreativeMind notices how your pieces connect. Suggestions only.",
+          "body": "CreativeMind, the AI helper, suggests a direction when you ask. Suggestions only.",
           "step": "Discover"
         },
         {
@@ -1569,7 +1563,7 @@
           {
             "name": "Creators",
             "bullets": [
-              "Capture, connect, create and publish",
+              "Capture, create and publish",
               "A public Creator Page",
               "Pulse, Communities and live Huddles",
               "Bring your own AI key, or use the platform's"

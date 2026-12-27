@@ -23,7 +23,7 @@ export const ads: Record<AdId, { headline: string; body: string; points: string[
     shot: "home-desktop",
   },
   wondercreator: {
-    headline: "One picture is a start. See what it belongs to.",
+    headline: "One picture is a start. Turn it into a story.",
     body: "Wonder Creator keeps your photos, thoughts and voice notes together, and helps you shape them into writing, carousels, images and video plans.",
     points: ["Photos, voice notes, PDFs and links in one library", "Every version kept, to compare or restore", "AI that suggests and leaves the choice to you", "Your own public page, with no likes and no ranking"],
     cta: "Open Wonder Creator",
@@ -83,7 +83,7 @@ export const cards: Record<string, { mark: string; body: string; points: string[
   },
   wondercreator: {
     mark: "/brands/wondercreator/wondercreator-mark.webp",
-    body: "Bring in your photos, notes and voice memos, see how they connect, and shape them into finished work.",
+    body: "Keep your notes, photos and voice memos in one place, and turn them into something you’re proud to share.",
     points: [
       "AI suggests a direction and leaves the choice to you",
       "Every version kept, to compare or restore",
