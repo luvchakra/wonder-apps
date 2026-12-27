@@ -28,20 +28,20 @@ export function progressOf(a: Activity): { done: number; total: number } | null 
 /** The day this video's channel began a bank, or "". Until the bank is big enough only today's videos have times. */
 export const bankSince = (a: Activity, channels: Channel[]) => (BANKED.has(a.kind) && channels.find((c) => c.app === a.app && c.platform === a.platform)?.bank) || "";
 
-export type Bank = { app: AppId; since: string; done: number; total: number };
+export type Bank = { app: AppId; on: Place[]; since: string; done: number; total: number };
 /** How many videos of each app's bank are up, over the channels that are building one. */
 export function banks(list: Item[], channels: Channel[]): Bank[] {
   const out = new Map<AppId, Bank>();
   for (const c of channels) {
     if (!c.bank) continue;
-    const b = out.get(c.app) ?? { app: c.app, since: c.bank, done: 0, total: 0 };
+    const b = out.get(c.app) ?? { app: c.app, on: [], since: c.bank, done: 0, total: 0 };
     for (const a of list) {
       if (a.app !== c.app || a.platform !== c.platform || !BANKED.has(a.kind)) continue;
       const p = a.status === "running" ? progressOf(a) : a.status === "done" && a.day >= c.bank ? { done: 1, total: 1 } : a.status === "planned" || a.status === "approved" ? { done: 0, total: 1 } : null;
       b.done += p?.done ?? 0;
       b.total += p?.total ?? 0;
     }
-    out.set(c.app, { ...b, since: c.bank < b.since ? c.bank : b.since });
+    out.set(c.app, { ...b, on: [...b.on, c.platform], since: c.bank < b.since ? c.bank : b.since });
   }
   return [...out.values()];
 }
@@ -58,6 +58,15 @@ export function slots(list: Item[], today: string, approval: boolean, channels: 
     const state = a.status === "done" ? "done" : a.day < today ? "late" : approval && a.status === "planned" ? "waiting" : "planned";
     return [{ ...base, key: a.id, title: a.title, day: a.day, time: a.time, link: a.link, state }];
   }).filter((s) => s.state === "done" || s.state === "waiting" || s.day === today || !banked.has(s.id)).sort(byTime);
+}
+
+/** Channels that are paused although posts wait on them, with how many. */
+export function onHold(list: Item[], channels: (Channel & Pick<Account, "mode">)[]) {
+  return channels.filter((c) => c.mode === "paused").map((c) => ({
+    app: c.app,
+    platform: c.platform,
+    waiting: list.filter((a) => a.app === c.app && a.platform === c.platform).reduce((n, a) => n + (a.status === "running" && a.series ? a.series.parts.filter((p) => !p.link).length : a.status === "planned" || a.status === "approved" ? 1 : 0), 0),
+  })).filter((x) => x.waiting);
 }
 
 export type Topic = { title: string; app: AppId; slots: Slot[] };

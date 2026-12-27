@@ -8,7 +8,7 @@ import { best, byKind, byWeekday, growth, kept, needsYou, postOf, totals, trend,
 import { bankSince, progressOf } from "@/lib/marketing/calendar";
 import { fromActivity } from "@/lib/marketing/members";
 import { heldBy } from "@/lib/marketing/rules";
-import { APPS, KINDS, MODES, PLACES, PLATFORMS, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
+import { APPS, KINDS, MODES, PLACES, PLATFORMS, READY_LEAST, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
 import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost } from "@/lib/marketing/store";
 import { addDays } from "@/lib/dashboard/window";
 import { Calendar, type CalendarChoice } from "./calendar";
@@ -172,7 +172,7 @@ function AppCard({ m, app, today }: Props) {
         const parts = [...(done ? [`${done} done`] : []), ...(planned ? [`${planned} planned`] : []), ...(t?.followers == null ? [] : [`${count(t.followers)} ${followersWord(a.platform).toLowerCase()}`]), ...(t?.views == null ? [] : [`${count(t.views)} views`])];
         return (
           <Row key={a.platform} label={PLATFORMS[a.platform]}>
-            <Link href={`/dashboard/marketing/${a.platform}?app=${app}`} className="underline underline-offset-2" style={ink2}>{parts.join(" · ") || "Nothing yet"}</Link>{a.mode === "on" ? null : <span className="ml-3 whitespace-nowrap"><Mode a={a} /></span>}
+            <Link href={`/dashboard/marketing/${a.platform}?app=${app}`} className="underline underline-offset-2" style={ink2}>{parts.join(" · ") || "Nothing yet"}</Link>{a.ready == null ? null : <span className="ml-3 whitespace-nowrap tabular-nums" style={a.ready < READY_LEAST ? { color: "#ffd479" } : ink2}>{a.ready} {a.ready === 1 ? "video" : "videos"} ready{a.ready < READY_LEAST ? `, fewer than ${READY_LEAST}` : ""}</span>}{a.mode === "on" ? null : <span className="ml-3 whitespace-nowrap"><Mode a={a} /></span>}
           </Row>
         );
       })}
