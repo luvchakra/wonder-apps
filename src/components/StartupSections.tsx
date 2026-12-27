@@ -4,16 +4,18 @@ import Link from "next/link";
 import { ArrowRight, Check, Download, ExternalLink, Lock, Presentation } from "lucide-react";
 import type { Deck } from "@/content/decks";
 import type { Startup } from "@/content/types";
+import type { SocialAccount } from "@/lib/content/schema";
 import { DeckViewer } from "./DeckViewer";
 import { Device } from "./Device";
 import { DevicePair } from "./DevicePair";
 import { EmailCTA } from "./EmailCTA";
 import { Reveal } from "./Reveal";
+import { SocialLinks } from "./SocialLinks";
 import { Stat } from "./Stats";
 import { Eyebrow, SectionHeading } from "./ui";
 
 /* --- Hero ---------------------------------------------------------------- */
-export function StartupHero({ s }: { s: Startup }) {
+export function StartupHero({ s, accounts }: { s: Startup; accounts: SocialAccount[] }) {
   const desktop = s.screens.find((x) => x.kind === "desktop")!;
   const mobile = s.screens.find((x) => x.kind === "mobile");
   return (
@@ -48,6 +50,7 @@ export function StartupHero({ s }: { s: Startup }) {
               Talk to the founder <ArrowRight className="size-4" />
             </Link>
           </div>
+          <SocialLinks name={s.name} accounts={accounts} className="mt-5 justify-center" />
         </Reveal>
         <div className="relative mx-auto mt-16 max-w-5xl">
           <DevicePair desktop={desktop} mobile={mobile} priority sizes="(min-width: 1024px) 800px, 80vw" />

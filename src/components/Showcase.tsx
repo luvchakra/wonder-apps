@@ -4,15 +4,17 @@ import { accentInk } from "@/lib/accent";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Presentation } from "lucide-react";
 import type { PortfolioApp } from "@/content/ways-of-wise";
+import type { SocialAccount } from "@/lib/content/schema";
 import { DevicePair } from "./DevicePair";
 import { EmailCTA } from "./EmailCTA";
 import { Reveal } from "./Reveal";
+import { SocialLinks } from "./SocialLinks";
 
 /**
  * One landing-page chapter per product: sticky narrative on one side, a
  * parallax composition of desktop + phone captures on the other. Alternates.
  */
-export function Showcase({ s, index }: { s: PortfolioApp; index: number }) {
+export function Showcase({ s, accounts, index }: { s: PortfolioApp; accounts: SocialAccount[]; index: number }) {
   const flip = index % 2 === 1;
   const desktop = s.screens.filter((x) => x.kind === "desktop");
   const mobile = s.screens.filter((x) => x.kind === "mobile");
@@ -75,6 +77,7 @@ export function Showcase({ s, index }: { s: PortfolioApp; index: number }) {
               )}
               <EmailCTA name={s.name} tone="outline" />
             </div>
+            <SocialLinks name={s.name} accounts={accounts} className="mt-4" />
           </Reveal>
         </div>
 

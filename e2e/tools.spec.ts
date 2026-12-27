@@ -693,8 +693,8 @@ test("the home page has every tool but the fixed sizes, and a card for each app"
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const path of listed) expect(xml).toContain(`${path}</loc>`);
   expect(await hosts(page.locator(".app-cards > li > a"))).toEqual([...["home", "works", "creator", "ark", "id"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  expect(await hosts(page.locator(".feature-strip a"))).toEqual([...["creator", "creator", "ark", "home", "works", "works", "home", "ark", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
-  const lines = await page.locator(".feature-strip a").allInnerTexts();
+  expect(await hosts(page.locator(".feature-strip-link"))).toEqual([...["creator", "creator", "ark", "home", "works", "works", "home", "ark", "works"].map((h) => `${h}.wonderapps.biz`), "waysofwise.com"]);
+  const lines = await page.locator(".feature-strip-link").allInnerTexts();
   expect(new Set(lines).size, "no advert twice").toBe(lines.length);
 });
 
@@ -731,13 +731,32 @@ test("the categories are pills with a scroll bar on a phone, and our own adverts
   }
 });
 
-test("an app's social handles show in the footer and on its card, only for channels that are switched on", async ({ page }) => {
-  for (const [path, places] of [["/", 2], ["/tools/merge-pdf", 1]] as const) {
+test("an app's social handles show wherever the app does, only for channels that aren't off", async ({ page }) => {
+  const works = ["https://www.youtube.com/sample-wonderworks", "https://www.instagram.com/sample-wonderworks"];
+  const ark = ["https://www.youtube.com/sample-wonderark"];
+  const channels = "a[href*='youtube.com'], a[href*='instagram.com']";
+  const hrefs = (within: string) => page.locator(within).locator(channels).evaluateAll((all) => (all as HTMLAnchorElement[]).map((a) => a.href));
+  const appOf = "[aria-label='WonderWorks, an app by WonderApps']";
+
+  await page.goto("/");
+  expect(await hrefs(".app-cards")).toEqual([...works, ...ark]);
+  const strips = page.locator(`.feature-strip${appOf}`);
+  expect(await strips.count()).toBeGreaterThan(0);
+  for (const strip of await strips.all()) await expect(strip.locator(channels)).toHaveCount(2);
+  await expect(strips.first().locator(channels).first()).toHaveAccessibleName("WonderWorks on YouTube: @sample-wonderworks");
+
+  await page.goto("/tools/photo-resizer");
+  expect(await hrefs(`.app-poster${appOf}`)).toEqual(works);
+  await page.goto("/portfolio");
+  expect(await hrefs("#wonderworks")).toEqual(works);
+  expect(await hrefs("#wonderark")).toEqual(ark);
+  await page.goto("/startups/wonderworks");
+  expect(await hrefs("article")).toEqual(works);
+
+  for (const path of ["/", "/tools/merge-pdf", "/portfolio"]) {
     await page.goto(path);
-    const links = page.locator("a[href*='youtube.com'], a[href*='instagram.com']");
-    const seen = await links.evaluateAll((all) => (all as HTMLAnchorElement[]).map((a) => a.href));
-    expect(seen).toEqual(Array(places).fill(["https://www.youtube.com/sample-wonderworks", "https://www.instagram.com/sample-wonderworks"]).flat());
-    await expect(links.first()).toHaveAccessibleName("WonderWorks on YouTube: @sample-wonderworks");
+    expect((await hrefs("footer")).sort()).toEqual([...works, ...ark].sort());
+    await expect(page.locator("a[href*='sample-wonderid'], a[href*='sample-wondercreator']")).toHaveCount(0);
   }
 });
 

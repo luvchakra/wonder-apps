@@ -731,26 +731,107 @@
   font-size: 10px;
   font-weight: 700;
 }
-.feature-strip a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem 1rem;
-  border-radius: 0.8rem;
-  color: #fff;
-  background: color-mix(in oklab, var(--ad) 72%, #000);
-  font-weight: 550;
-  line-height: 1.35;
+.feature-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--ad) 20%, var(--bg));
+  border-radius: 1rem;
+  color: var(--fg);
+  background: color-mix(in oklab, var(--ad) 7%, var(--bg));
 }
-.feature-strip a:hover {
+.feature-strip-mark {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+.feature-strip-link {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+/* The whole card opens the app; the channel links sit above it. */
+.feature-strip-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.feature-strip:hover .feature-strip-link {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.feature-strip small {
-  display: block;
-  font-size: 0.8125rem;
-  font-weight: 400;
+.feature-strip-points {
+  display: none;
+}
+.feature-strip-points li,
+.app-poster-points li {
+  display: flex;
+  gap: 0.45rem;
+  line-height: 1.35;
+}
+.feature-strip-points svg,
+.app-poster-points svg {
+  margin-top: 0.1rem;
+  color: var(--ad-ink);
+}
+.feature-strip-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 0.5rem;
+  min-height: 2.75rem;
+}
+.feature-strip-foot ul {
+  position: relative;
+  z-index: 1;
+}
+.feature-strip-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ad-ink);
+}
+.feature-strip-shot {
+  display: none;
+}
+@media (min-width: 768px) {
+  .feature-strip {
+    grid-template-columns: 3.25rem 1fr 17rem;
+    gap: 1.25rem;
+    padding: 1.25rem 1.25rem 0.75rem;
+  }
+  .feature-strip-mark {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+  .feature-strip-link {
+    font-size: 1.25rem;
+  }
+  .feature-strip-points {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.25rem;
+    margin-top: 0.7rem;
+    font-size: 0.9375rem;
+  }
+  .feature-strip-foot {
+    justify-content: flex-start;
+    margin-top: 0.25rem;
+  }
+  .feature-strip-shot {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+  }
 }
 .app-cards {
   display: grid;
@@ -866,8 +947,14 @@
   overflow: hidden;
   padding: clamp(1.5rem, 3.5vw, 2.75rem) clamp(1.5rem, 3.5vw, 2.75rem) 0;
   border-radius: var(--radius-lg);
-  color: #fff;
-  background: color-mix(in oklab, var(--ad) 72%, #000);
+  border: 1px solid color-mix(in oklab, var(--ad) 20%, var(--bg));
+  color: var(--fg);
+  background: color-mix(in oklab, var(--ad) 7%, var(--bg));
+}
+.app-poster-points {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
 }
 .app-poster-cta {
   display: inline-flex;
@@ -876,16 +963,13 @@
   min-height: 2.75rem;
   padding: 0.5rem 1.25rem;
   border-radius: 0.6rem;
-  background: #fff;
-  color: #16181d;
+  background: color-mix(in oklab, var(--ad) 80%, #000);
+  color: #fff;
   font-weight: 600;
   transition: opacity 0.2s;
 }
 .app-poster-cta:hover {
   opacity: 0.88;
-}
-.app-poster :focus-visible {
-  outline-color: #fff;
 }
 .app-poster .app-poster-shot {
   width: 100%;

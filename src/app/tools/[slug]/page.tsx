@@ -10,7 +10,7 @@ import { askedSizes } from "@/content/asked-sizes";
 import { site } from "@/content/site";
 import { isFixedSize, toolPath, tools } from "@/content/tools";
 import { waysOfWise } from "@/content/ways-of-wise";
-import { getStartup } from "@/lib/content/load";
+import { getSocialAccounts, getStartup } from "@/lib/content/load";
 import { pageMeta, TOOLS_IMAGE } from "@/lib/page-meta";
 
 type Params = { slug: string };
@@ -59,7 +59,7 @@ export default async function Tool({ params }: { params: Promise<Params> }) {
           <p className="font-medium">This tool needs JavaScript, because your files are processed in your browser.</p>
         </noscript>
 
-        {app ? <AppAd app={app} className="app-poster-wide mt-12" /> : null}
+        {app ? <AppAd app={app} accounts={(await getSocialAccounts()).filter((a) => a.app === app.slug)} className="app-poster-wide mt-12" /> : null}
 
         <div className="mt-14 grid gap-12 md:grid-cols-5">
           <section className="md:col-span-2" aria-labelledby="how-title">

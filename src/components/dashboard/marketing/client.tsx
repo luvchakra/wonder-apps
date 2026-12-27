@@ -179,7 +179,7 @@ function AccountFields({ stored, action: a }: { stored: StoredAccount; action: A
       <Field name={platform === "youtube" ? "Channel link" : "Profile link"} hint={platform === "youtube" ? "The link, or the name starting with @." : "The link, or the name."}>
         {(id) => <input id={id} value={link} spellCheck={false} onChange={(e) => setLink(e.target.value)} className={field} style={fieldStyle} />}
       </Field>
-      <Pick name="Marketing here is" value={mode} options={MODES} onChange={setMode} hint="Paused and Off both hold every post. Numbers are still read." />
+      <Pick name="Marketing here is" value={mode} options={MODES} onChange={setMode} hint="Paused and Off both hold every post. Numbers are still read. The channel shows on wonderapps.biz unless it is Off." />
       <div className="grid gap-4 sm:grid-cols-3">
         {number("Most per day", "perDay", 1, 20)}
         {number("Most per week", "perWeek", 1, 100)}
