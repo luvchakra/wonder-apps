@@ -80,7 +80,7 @@ built, as before, because the tests need its address.
 
 Only when a rollback can't undo it (founder's decision, 2026-12-27; `asksFirst()` in `model.ts`): a database
 change that can lose or break stored data (drop, truncate, delete, rename, change of type, `not null`, an `update`
-of a column the same file didn't add) waits
+of a column the same file didn't add, or an insert that overwrites rows already there) waits
 (`held`). Everything else goes live by itself. Bringing back something that was rolled back is noted in the
 history. A version that was on its way when the site was rolled back is kept off, because it would undo the
 rollback: nobody is asked, and it goes out with the next release or when `release.yml` is started again for it. 
@@ -134,14 +134,14 @@ somewhere else.** Each wait has a second way to go on, a time limit and an alert
 
 | What waits | Normally started by | Second way | If that fails too |
 |---|---|---|---|
-| A release after a merge | The merge itself → `release.yml` (the `merge` job starts it, or the push) | Vercel's "ready" signal → `release-start.yml` starts it if nothing has within 3 minutes | The founder is told 25 minutes after the merge |
-| A release whose tests come first | Vercel's "ready" signal → `release-start.yml` → `release.yml` | The merge → `release-start.yml` starts it after 12 minutes | The founder is told 25 minutes after the merge |
+| A release after a merge | The merge itself → `release.yml` (the `merge` job starts it, or the push) | Vercel's "ready" signal → `release-start.yml` starts it if nothing has within 3 minutes; then the clock of `release-approved.yml` | The founder is told 25 minutes after the merge is known |
+| A release whose tests come first | Vercel's "ready" signal → `release-start.yml` → `release.yml` | `release.yml` starts `release-start.yml` at the merge, which waits 12 minutes and then starts it | The founder is told 25 minutes after the merge |
 | The switch to a new version | Vercel, once it is built and the gate is open | `release.mjs await-live` opens the gate again and asks the portal to switch, 15 seconds after the build and then every minute | The run fails after 25 minutes and the founder is told |
 | A merge hosting builds nothing for | Nothing: `release.mjs merged` runs the app's own `ignoreCommand` from `vercel.json` and tells the portal | It goes out with the next release | Any doubt counts as a build |
 | An approved version | The portal, with the hosting key | `release-approved.yml`; the portal's clock tries again and looks at the live site | The founder is told once, 10 to 30 minutes after the approval |
 | A rollback | The portal, with the hosting key | The portal's clock looks at the live site | Marked as stopped, and the founder is told, after 90 minutes |
 | The live check | After a release `release.yml`; after a rollback or an approval the portal itself | The portal's clock does the check itself after 10 minutes | A failed check alerts |
-| Tests beside a release | `release.yml`; after an approval Vercel's "promoted" signal | None | Counted as failed after 10 to 30 minutes, with an alert |
+| Tests beside a release | `release.yml`; after an approval the clock of `release-approved.yml` | The clock of `release-approved.yml` | Counted as failed after 10 to 30 minutes (6 hours after an approval, because GitHub's clock is late), with an alert |
 
 `release-start.yml` finds the build in GitHub's deployments, or else in Vercel's status on the commit. A held
 version has only the status ("Waiting for checks to complete") until its gate opens, and so does a project with

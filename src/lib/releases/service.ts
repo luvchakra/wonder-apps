@@ -6,7 +6,7 @@ import { subjectStamp, zonedDate } from "@/lib/dashboard/window";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
-import { APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, waits, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
+import { APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, LATE_MS, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, waits, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -160,11 +160,13 @@ async function watchApp(app: AppId, all: ChangeRow[], now: Date) {
   }
 
   // Beside the live version: waiting too long to start, or started and never finished.
-  const quiet = (s: Stage | undefined) => (s?.status === "waiting" && age(s.at) > START_MS ? "It didn't start." : s?.status === "running" && age(s.at) > STALE_MS ? "It stopped without a result." : "");
+  const quiet = (s: Stage | undefined, limit = START_MS) => (s?.status === "waiting" && age(s.at) > limit ? "It didn't start." : s?.status === "running" && age(s.at) > STALE_MS ? "It stopped without a result." : "");
   for (const c of mine.filter((x) => x.state === "live")) {
     if (quiet(c.stages.live)) await checkLive(c);
-    const why = quiet(c.late);
-    const saved = why && (await updateChange(c.id, (x) => (quiet(x.late) ? logged(withLate(x, { ...x.late, status: "failed", note: why }, now), now, `Automatic tests: ${why}`) : null)));
+    // After an approval the portal put it live, and the next look of the app's own pipeline starts its tests.
+    const limit = c.decision?.answer === "approved" ? LATE_MS : START_MS;
+    const why = quiet(c.late, limit);
+    const saved = why && (await updateChange(c.id, (x) => (quiet(x.late, limit) ? logged(withLate(x, { ...x.late, status: "failed", note: why }, now), now, `Automatic tests: ${why}`) : null)));
     if (saved) await besideBroke(saved, "The automatic tests");
   }
 }
@@ -230,7 +232,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       const numbers = r.prs.map((p) => p.n);
       const at = now.toISOString();
       for (const c of mine.filter((x) => x.state === "proposed" && !x.mergedAt && x.prs.some((p) => numbers.includes(p.n)))) await updateChange(c.id, (x) => (x.state === "proposed" ? logged({ ...x, mergedAt: at, unbuilt: r.unbuilt }, now, r.unbuilt ? "Merged. It changes nothing on the site, so it has no release of its own and goes out with the next one." : "Merged. Its release should start in a few minutes.") : null));
-      return ok({ started: mine.some((c) => c.sha === r.sha && c.state !== "proposed" && c.state !== "approved"), approved: mine.some((c) => c.sha === r.sha && c.state === "approved"), holds: (await settingsNow(app, mine)).holds });
+      return ok({ started: mine.some((c) => c.sha === r.sha && c.state !== "proposed" && c.state !== "approved"), approved: mine.some((c) => c.sha === r.sha && c.state === "approved"), holds: (await settingsNow(app, mine)).holds, unbuilt: r.unbuilt || mine.some((c) => c.unbuilt && c.prs.some((p) => numbers.includes(p.n))) });
     }
 
     case "open": {
@@ -356,7 +358,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     case "next": {
       await watchApp(app, changes, now);
       // An approval may still need the pipeline to let it through.
-      return ok({ approved: mine.filter((c) => c.state === "approved" && c.kind === "change").map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)), recheck: mine.filter((c) => c.state === "proposed" && c.recheck).flatMap((c) => c.prs.map((p) => p.n)) });
+      return ok({ approved: mine.filter((c) => c.state === "approved" && c.kind === "change").map((c) => ({ id: c.id, sha: c.sha })), busy: mine.some((c) => c.kind === "rollback" && c.state === "running" && !isStale(c, now)), beside: mine.filter((c) => c.state === "live" && c.late?.status === "waiting" && now.getTime() - Date.parse(c.late.at) > 2 * 60_000).map((c) => c.sha), recheck: mine.filter((c) => c.state === "proposed" && c.recheck).flatMap((c) => c.prs.map((p) => p.n)) });
     }
   }
 }

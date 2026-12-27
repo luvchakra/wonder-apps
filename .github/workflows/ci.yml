@@ -40,7 +40,7 @@ jobs:
           lint() {
             changed=$(git diff --name-only --diff-filter=ACMR "$PR_BASE...HEAD")
             files=$(echo "$changed" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' | tr '\n' ' ' || true)
-            if echo "$changed" | grep -Eq '^(package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|postcss\.config\.mjs|playwright\.config\.ts|vercel\.json|\.github/)'; then
+            if grep -Eq '^(package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|postcss\.config\.mjs|playwright\.config\.ts|vercel\.json|\.github/)' <<<"$changed"; then
               npm run lint
             elif [ -n "${files// /}" ]; then
               # shellcheck disable=SC2086
