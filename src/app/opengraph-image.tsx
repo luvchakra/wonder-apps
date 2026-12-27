@@ -5,5 +5,5 @@ export const size = ogSize;
 export const contentType = "image/png";
 
 export default function OG() {
-  return ogCard({ headline: "Five startups. Five markets.", line: "WonderHome · WonderWorks · Wonder Creator · WonderArk · WonderID" });
+  return ogCard({ headline: "Real products. Real markets.", line: "WonderHome · WonderWorks · Wonder Creator · WonderArk · WonderID · The Ways of the Wise" });
 }
