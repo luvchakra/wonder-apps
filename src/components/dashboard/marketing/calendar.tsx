@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Camera, Check, Globe, Mail, SquarePlay, type LucideIcon } from "lucide-react";
 import { addDays } from "@/lib/dashboard/window";
-import { banks, monthDays, slots, topics, type Slot, type SlotState } from "@/lib/marketing/calendar";
+import { banks, monthDays, onHold, slots, topics, type Slot, type SlotState } from "@/lib/marketing/calendar";
 import { weekStart } from "@/lib/marketing/rules";
 import { APPS, isApp, KINDS, PLACES, type AppId, type Place } from "@/lib/marketing/schema";
 import type { Marketing } from "@/lib/marketing/store";
@@ -104,8 +104,13 @@ export function Calendar({ m, today, choice, apps }: { m: Marketing; today: stri
       </header>
       {building.map((b) => (
         <p key={b.app} className="mb-4 rounded-md border-l-[3px] px-3 py-2 text-sm" style={{ borderColor: appOf(b.app).color, background: "rgb(255 255 255 / 0.04)", color: "#fff" }}>
-          {appOf(b.app).name}: building a bank of videos, from {text(b.since, { day: "numeric", month: "long" })}
+          {appOf(b.app).name}: building a bank of videos on {b.on.map((p) => PLACES[p]).join(" and ")}, from {text(b.since, { day: "numeric", month: "long" })}
           <span className="tabular-nums" style={ink2}> · {b.done} of {b.total} up · one after another, as soon as each is ready; today&apos;s times are estimates</span>
+        </p>
+      ))}
+      {onHold(m.activities, m.accounts).filter((h) => !choice.app || h.app === choice.app).map((h) => (
+        <p key={`${h.app} ${h.platform}`} className="mb-4 rounded-md border-l-[3px] px-3 py-2 text-sm" style={{ borderColor: AMBER, background: "rgb(255 255 255 / 0.04)", color: "#fff" }}>
+          {appOf(h.app).name} on {PLACES[h.platform]} is paused<span className="tabular-nums" style={ink2}> · {h.waiting} waiting · </span><Link href={`/dashboard/marketing/${h.platform}?app=${h.app}`} className="underline underline-offset-2" style={ink2}>Why</Link>
         </p>
       ))}
       {month ? (

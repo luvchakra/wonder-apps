@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { best, byWeekday, growth, kept, needsYou, overdue, postOf, trend, weekly } from "@/lib/marketing/analysis";
 import { addDays } from "@/lib/dashboard/window";
-import { banks, monthDays, partsOf, progressOf, slots, topics } from "@/lib/marketing/calendar";
+import { banks, monthDays, onHold, partsOf, progressOf, slots, topics } from "@/lib/marketing/calendar";
 import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
@@ -66,6 +66,7 @@ test("a plan needs a date, links are https only, and the account form can't set 
   assert.equal(activity.safeParse(act({ link: "javascript:alert(1)" })).success, false);
   const r = change.parse({ action: "account", app: "wonderworks", platform: "youtube", version: 0, account: { link: "", mode: "off", perDay: 1, perWeek: 1, goal: 0, note: "", channelId: UC } });
   assert.equal("channelId" in (r as { account: object }).account, false);
+  assert.equal("ready" in change.parse({ action: "account", app: "wonderworks", platform: "youtube", version: 0, account: { link: "", mode: "off", perDay: 1, perWeek: 1, goal: 0, note: "", ready: 9 } } as const), false);
 });
 
 test("unreadable rules pause everything instead of allowing it", () => {
@@ -216,10 +217,18 @@ test("a channel that builds a bank has no fixed times, limits or hours, but a pa
   assert.match(heldBy(v, { ...defaultControls, paused: true }, { ...on, mode: "paused" }, l).join(), /All marketing is paused.*YouTube is paused/);
   assert.match(heldBy({ ...v, status: "planned" }, defaultControls, on, l).join(), /approval/);
   assert.deepEqual(heldBy(act({ id: "c2", kind: "comment", time: "23:00" }), defaultControls, on, l), ["Outside 09:00 to 21:00"]);
-  assert.deepEqual(banks(l, [on]), [{ app: "wonderworks", since: "2026-12-27", done: 2, total: 4 }]);
+  assert.deepEqual(banks(l, [on]), [{ app: "wonderworks", on: ["youtube"], since: "2026-12-27", done: 2, total: 4 }]);
   assert.deepEqual(banks(l, [{ ...on, bank: "" }]), []);
   assert.deepEqual(slots(l, "2026-12-27", true, [on]).map((x) => x.key), ["old", "out", "s-0", "c", "ig"]);
   assert.ok(slots(l, "2026-12-28", true, [on]).some((x) => x.key === "v"));
+});
+
+test("a paused channel says how many posts wait on it", () => {
+  const ch = { app: "wonderworks" as const, platform: "youtube" as const, mode: "paused" as const, bank: "" };
+  const l = [act({ id: "a" }), act({ id: "b", status: "planned" }), act({ id: "d", status: "done" }), act({ id: "s", status: "running", series: { times: ["10:00"], parts: [{ title: "A", link: "" }, { title: "B", link: "https://example.com/b" }] } }), act({ id: "ig", platform: "instagram" })];
+  assert.deepEqual(onHold(l, [ch]), [{ app: "wonderworks", platform: "youtube", waiting: 3 }]);
+  assert.deepEqual(onHold(l, [{ ...ch, mode: "on" }]), []);
+  assert.deepEqual(onHold([l[2]], [ch]), []);
 });
 
 test("a month shows whole weeks from Monday and every one of its days", () => {

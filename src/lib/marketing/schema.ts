@@ -42,6 +42,7 @@ export const controls = z.object({
 export type Controls = z.infer<typeof controls>;
 export const defaultControls: Controls = { paused: false, approval: true, from: "09:00", to: "21:00", days: [0, 1, 2, 3, 4, 5, 6], collect: true };
 
+export const READY_LEAST = 5;
 export const MODES = { on: "On", paused: "Paused", off: "Off" } as const;
 export const account = z.object({
   mode: z.enum(["on", "paused", "off"]),
@@ -57,6 +58,8 @@ export const account = z.object({
   note: text(1000),
   /** The day a bank of videos was begun, or "". While it is set, videos go out as soon as they are ready: dates, hours and limits don't hold them. */
   bank: ymd.or(z.literal("")).optional(),
+  /** Finished videos waiting to go out. The founder wants 5 or 6 per channel, no more, so that they stay recent. Absent is not known. */
+  ready: z.number().int().min(0).max(1000).optional(),
 });
 export type Account = z.infer<typeof account>;
 /** WonderID starts paused: its marketing waits for the founder's word. */
@@ -107,7 +110,7 @@ const id = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const change = z.discriminatedUnion("action", [
   z.object({ action: z.literal("controls"), controls, version }),
   z.object({ action: z.literal("pause"), paused: z.boolean(), version }),
-  z.object({ action: z.literal("account"), app: appId, platform, account: account.omit({ handle: true, channelId: true, url: true }).extend({ link: text(300) }), version }),
+  z.object({ action: z.literal("account"), app: appId, platform, account: account.omit({ handle: true, channelId: true, url: true, ready: true }).extend({ link: text(300) }), version }),
   z.object({ action: z.literal("mode"), app: appId, platform, mode: z.enum(["on", "paused"]), version: version.min(1) }),
   z.object({ action: z.literal("activity"), id: id.nullable(), activity, version }),
   z.object({ action: z.literal("approve"), id, version }),
