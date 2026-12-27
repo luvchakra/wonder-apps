@@ -5,18 +5,19 @@ import { ContactForm } from "@/components/ContactForm";
 import { EmailCTA } from "@/components/EmailCTA";
 import { Reveal } from "@/components/Reveal";
 import { site } from "@/content/site";
+import { waysOfWise } from "@/content/ways-of-wise";
 import { getStartups } from "@/lib/content/load";
 
 export const metadata: Metadata = pageMeta({
   title: "Contact the founder",
-  description: "Investors, partners and design customers: start a conversation about WonderHome, WonderWorks, Wonder Creator, WonderArk or WonderID.",
+  description: "Investors, partners and design customers: start a conversation about WonderHome, WonderWorks, Wonder Creator, WonderArk, WonderID or The Ways of the Wise.",
   path: "/contact",
 });
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ interest?: string }> }) {
   const { interest: raw } = await searchParams;
   const interest = raw === "wonderagent" ? "wonderid" : raw === "wonderjobs" ? "wonderworks" : raw;
-  const startups = await getStartups();
+  const startups = [...(await getStartups()), waysOfWise];
   const valid = startups.some((s) => s.slug === interest) ? interest : undefined;
   return (
     <section className="theme-light bg-bg-soft text-fg">
@@ -30,7 +31,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           <dl className="mt-10 grid gap-5 text-sm">
             <div>
               <dt className="font-semibold">Investors</dt>
-              <dd className="mt-1 text-fg-muted">Early-stage conversations across all five startups, together or individually.</dd>
+              <dd className="mt-1 text-fg-muted">Early-stage conversations across the whole portfolio, or about one startup.</dd>
             </div>
             <div>
               <dt className="font-semibold">Design partners &amp; customers</dt>

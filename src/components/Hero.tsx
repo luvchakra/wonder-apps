@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import type { Startup } from "@/content/types";
+import type { PortfolioApp } from "@/content/ways-of-wise";
+import { AppLink } from "./AppLink";
 import { DevicePair } from "./DevicePair";
 import { Button } from "./ui";
 import { Logo } from "./Logo";
@@ -19,10 +19,11 @@ const ROTATING: Record<string, string> = {
   wondercreator: "creator.",
   wonderark: "business.",
   wonderid: "enterprise.",
+  waysofwise: "young mind.",
 };
 const DWELL = 4800;
 
-export type HeroProduct = Pick<Startup, "slug" | "name" | "category" | "accent" | "screens">;
+export type HeroProduct = Pick<PortfolioApp, "slug" | "name" | "url" | "category" | "accent" | "screens" | "deepDive">;
 
 export function Hero({ products: startups }: { products: HeroProduct[] }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -73,7 +74,7 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
             Ideas for a brighter tomorrow
           </motion.p>
           <h1 id="hero-title" className="display mt-6 text-[clamp(2.75rem,8.5vw,6.75rem)]">
-            {["Five startups.", "Five markets.", "Built for the"].map((line, i) => (
+            {["Real products.", "Real markets.", "Built for the"].map((line, i) => (
               <span key={line} className="block overflow-hidden">
                 <motion.span
                   className="block"
@@ -100,8 +101,8 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
             transition={{ duration: 0.9, ease, delay: 0.6 }}
             className="lede mx-auto mt-7 max-w-2xl text-[clamp(1.0625rem,1.7vw,1.375rem)] text-fg-muted"
           >
-            An investor portfolio of five AI-native startups, each in a different market and each live today. Read the case for
-            the one that fits your thesis: problem, market with cited sources, model, traction and a downloadable deck.
+            An investor portfolio of startups, each in a different market and each live today. Find the one that fits your
+            thesis, then read its case: problem, market with cited sources, model, traction and a downloadable deck.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -140,9 +141,9 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
           </AnimatePresence>
           <p className="mt-10 text-center text-sm text-fg-muted" aria-live="off">
             <span className="font-semibold text-fg">{cur.name}</span> · {cur.category} ·{" "}
-            <Link href={`/startups/${cur.slug}`} className="underline underline-offset-4 hover:text-fg">
-              Read the case
-            </Link>
+            <AppLink app={cur} className="underline underline-offset-4 hover:text-fg">
+              {cur.deepDive ? "Read the case" : "Open the live product"}
+            </AppLink>
           </p>
         </motion.div>
 
@@ -151,17 +152,17 @@ export function Hero({ products: startups }: { products: HeroProduct[] }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 1, delay: 1.2 }}
-          className="mt-24 grid grid-cols-2 gap-3 sm:mt-32 lg:grid-cols-5"
+          className="mt-24 grid grid-cols-2 gap-3 sm:mt-32 lg:grid-cols-3"
         >
           {startups.map((s, n) => (
-            <li key={s.slug} className="last:col-span-2 lg:last:col-span-1">
-              <Link href={`/startups/${s.slug}`} className={`group block h-full rounded-2xl border p-4 transition-colors hover:bg-white/[0.08] ${n === active ? "border-white/30 bg-white/[0.08]" : "border-white/10 bg-white/[0.04]"}`}>
+            <li key={s.slug}>
+              <AppLink app={s} className={`group block h-full rounded-2xl border p-4 transition-colors hover:bg-white/[0.08] ${n === active ? "border-white/30 bg-white/[0.08]" : "border-white/10 bg-white/[0.04]"}`}>
                 <span className="flex items-center gap-2">
                   <span className="size-2 rounded-full" style={{ background: s.accent }} />
                   <span className="text-[15px] font-semibold">{s.name}</span>
                 </span>
                 <span className="mt-1.5 block text-xs leading-relaxed text-fg-muted">{s.category}</span>
-              </Link>
+              </AppLink>
             </li>
           ))}
         </motion.ul>

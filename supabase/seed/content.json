@@ -1142,8 +1142,8 @@
       ],
       "tagline": "Find. Grow. Belong.",
       "audience": "Job seekers, students, teachers, career switchers and senior professionals",
-      "category": "Consumer · Jobs and opportunities",
-      "oneLiner": "One place to look for work, learning and opportunities. It searches real sources, explains how each job fits, prepares every application and leaves the decisions to the candidate.",
+      "category": "Consumer · Jobs, learning and people",
+      "oneLiner": "One account for whatever comes next: jobs, internships, scholarships, free courses with certificates, and people to learn and build with. It names the source of every listing, explains how each job fits, prepares every application and leaves the decisions to the candidate.",
       "solution": {
         "lede": "The whole product is organised around outcomes, not screens: a plain-language search that shows what it read before running, cards that explain why a job surfaced and what to weigh, an Application Pack built only from materials that actually exist, and a progress view built from real applications — never a staged step.",
         "title": "Find, decide, apply, progress — with the candidate in control.",
@@ -1169,7 +1169,7 @@
             "title": "Your AI, your keys"
           },
           {
-            "body": "The same search and tracking also cover internships, teaching jobs, scholarships and student projects, events, co-founders, local services and handmade or second-hand items. Skill Up adds free courses.",
+            "body": "The same search and tracking also cover internships, teaching jobs, scholarships and student projects, events, co-founders, local services and handmade or second-hand items. Skill Up adds free courses with certificates, and there are communities and people to learn and build with.",
             "title": "More than jobs"
           }
         ]
@@ -1520,9 +1520,9 @@
           "value": "{done} / {total}"
         },
         {
-          "note": "Two are partly done: browsing very large libraries, and one gap in sending material in",
+          "note": "The last one, sending material in, is partly done",
           "label": "P0 capabilities",
-          "value": "22 of 24 done"
+          "value": "23 of 24 done"
         },
         {
           "note": "Authorisation and data-isolation tests against a real database, plus browser flows at desktop and 360px",
@@ -2136,8 +2136,8 @@
       ],
       "tagline": "Secure every identity. Human and AI.",
       "audience": "CISOs, IAM and GRC teams governing people, machines and AI agents",
-      "category": "Enterprise · Identity governance & security",
-      "oneLiner": "Vendor-neutral identity governance for everything that holds access — people, service accounts, applications and AI agents — starting with the identity nobody governs yet: the AI agent.",
+      "category": "Enterprise · Identity governance & administration",
+      "oneLiner": "Vendor-neutral identity governance for human and non-human identities. Employees, contractors, partners, service accounts, workloads, API keys and AI agents share one governed directory, each with an owner, access it can justify and a record of how that access was used.",
       "solution": {
         "lede": "Agent governance stays at its core; the same deterministic engine now covers a unified identity directory, application onboarding, self-service access, roles and certification, working alongside the identity and HR systems a customer already runs.",
         "title": "SHOULD. CAN. DID. — then every identity around it.",

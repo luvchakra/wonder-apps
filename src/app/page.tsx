@@ -20,7 +20,7 @@ const title = "Free online tools for photos, PDFs and forms";
 export const metadata: Metadata = {
   ...pageMeta({
     title,
-    description: "Resize a photo for a form, compress an image to an exact size, merge, split or sign a PDF. Free, no sign-up, nothing uploaded. From the makers of six live apps.",
+    description: "Resize a photo for a form, compress an image to an exact size, merge, split or sign a PDF. Free, no sign-up, nothing uploaded. From the makers of WonderHome, WonderWorks and more.",
     path: "/",
     image: TOOLS_IMAGE,
   }),

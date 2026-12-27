@@ -2,8 +2,8 @@
 
 import { accentInk } from "@/lib/accent";
 import Link from "next/link";
-import { ArrowRight, Presentation } from "lucide-react";
-import type { Startup } from "@/content/types";
+import { ArrowRight, ArrowUpRight, Presentation } from "lucide-react";
+import type { PortfolioApp } from "@/content/ways-of-wise";
 import { DevicePair } from "./DevicePair";
 import { EmailCTA } from "./EmailCTA";
 import { Reveal } from "./Reveal";
@@ -12,7 +12,7 @@ import { Reveal } from "./Reveal";
  * One landing-page chapter per product: sticky narrative on one side, a
  * parallax composition of desktop + phone captures on the other. Alternates.
  */
-export function Showcase({ s, index }: { s: Startup; index: number }) {
+export function Showcase({ s, index }: { s: PortfolioApp; index: number }) {
   const flip = index % 2 === 1;
   const desktop = s.screens.filter((x) => x.kind === "desktop");
   const mobile = s.screens.filter((x) => x.kind === "mobile");
@@ -29,7 +29,7 @@ export function Showcase({ s, index }: { s: Startup; index: number }) {
         <div className="lg:col-span-5 lg:sticky lg:top-28">
           <Reveal>
             <p className="eyebrow" style={{ color: accentInk(s.accent) }}>
-              {String(index + 1).padStart(2, "0")} · {s.category}
+              {s.category}
             </p>
             <h2 id={`${s.slug}-title`} className="headline mt-4 text-[clamp(2.25rem,5.5vw,4rem)]">
               {s.name}
@@ -59,12 +59,20 @@ export function Showcase({ s, index }: { s: Startup; index: number }) {
           </Reveal>
           <Reveal delay={0.15}>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-[15px] font-medium">
-              <Link href={`/startups/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-5 py-2.5 text-bg transition-opacity hover:opacity-85">
-                Investor deep dive <ArrowRight className="size-4" />
-              </Link>
-              <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg hover:underline underline-offset-4">
-                <Presentation className="size-4" /> Deck
-              </Link>
+              {s.deepDive ? (
+                <>
+                  <Link href={`/startups/${s.slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg px-5 py-2.5 text-bg transition-opacity hover:opacity-85">
+                    Investor deep dive <ArrowRight className="size-4" />
+                  </Link>
+                  <Link href={`/startups/${s.slug}#deck`} className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg hover:underline underline-offset-4">
+                    <Presentation className="size-4" /> Deck
+                  </Link>
+                </>
+              ) : (
+                <a href={s.url} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-full bg-fg px-5 py-2.5 text-bg transition-opacity hover:opacity-85">
+                  Open the live product <ArrowUpRight className="size-4" />
+                </a>
+              )}
               <EmailCTA name={s.name} tone="outline" />
             </div>
           </Reveal>

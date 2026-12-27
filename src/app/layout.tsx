@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
       url: site.url,
       siteName: site.name,
       type: "website",
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${site.name} — five AI-native startups` }],
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${site.name} — Real products. Real markets.` }],
     },
     twitter: { card: "summary_large_image", title: site.name, description: copy.description },
     robots: { index: true, follow: true },

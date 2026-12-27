@@ -59,6 +59,17 @@ test("each deep dive links to its live product and carries its deck", async ({ p
   }
 });
 
+test("the portfolio page shows The Ways of the Wise and never counts the startups", async ({ page }) => {
+  await page.goto("/portfolio");
+  const chapter = page.locator("#waysofwise");
+  await expect(chapter.getByRole("heading", { name: "The Ways of the Wise" })).toBeVisible();
+  await expect(chapter.getByRole("link", { name: "Open the live product" })).toHaveAttribute("href", "https://waysofwise.com/");
+  await expect(page.locator('a[href*="/startups/waysofwise"]')).toHaveCount(0);
+  const counted = /\b(five|six|seven|\d+)\s+(AI-native\s+|live\s+|software\s+)?(startups|apps|markets|products|companies)\b/i;
+  expect(await page.locator("main").innerText()).not.toMatch(counted);
+  expect(await page.locator("head").innerHTML()).not.toMatch(counted);
+});
+
 test("the footer, and nothing higher up, says the apps are free and where to send feedback", async ({ page }) => {
   const paths = ["/", ...(await sitemapPaths(page)).filter((p) => p.startsWith("/startups/"))];
   for (const path of paths) {

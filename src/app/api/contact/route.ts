@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { waysOfWise } from "@/content/ways-of-wise";
 import { getStartups } from "@/lib/content/load";
 import { contactEmail } from "@/lib/contact-email";
 import { mailConfigured, sendMail } from "@/lib/mailer";
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const products = await getStartups().catch((e: unknown) => {
+  const products = await getStartups().then((s) => [...s, waysOfWise]).catch((e: unknown) => {
     console.error("[contact] product list unavailable; sending slugs as given:", e instanceof Error ? e.message : e);
     return null;
   });
