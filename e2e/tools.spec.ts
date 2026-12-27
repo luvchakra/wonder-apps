@@ -796,6 +796,9 @@ test("an app's social handles show wherever the app does, only for channels that
     await page.goto(path);
     expect((await hrefs("footer")).sort()).toEqual([...works, ...ark].sort());
     await expect(page.locator("a[href*='sample-wonderid'], a[href*='sample-wondercreator']")).toHaveCount(0);
+    // WonderApps' own account, never inside an app's advert.
+    await expect(page.locator("footer").getByRole("link", { name: "WonderApps on Reddit: u/WonderAppsBiz" })).toHaveAttribute("href", "https://www.reddit.com/user/WonderAppsBiz/");
+    await expect(page.locator(".feature-strip, .app-poster, .app-cards").locator("a[href*='reddit.com']")).toHaveCount(0);
   }
 });
 

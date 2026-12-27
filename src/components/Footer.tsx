@@ -10,8 +10,9 @@ import { Logo, Wordmark } from "./Logo";
 import { SocialLinks } from "./SocialLinks";
 
 export function Footer({ products: startups, copy, progressAsOf, social }: { products: Pick<Startup, "slug" | "name">[]; copy: SiteCopy; progressAsOf: string; social: SocialAccount[] }) {
-  const channels = [...startups, { slug: "wonderapps", name: site.name }]
-    .map((app) => ({ ...app, accounts: social.filter((a) => a.app === app.slug) }))
+  const all = [...site.accounts, ...social];
+  const channels = [{ slug: "wonderapps", name: site.name }, ...startups]
+    .map((app) => ({ ...app, accounts: all.filter((a) => a.app === app.slug) }))
     .filter((app) => app.accounts.length);
   return (
     <footer className="theme-dark border-t border-line bg-bg text-fg">
@@ -35,7 +36,7 @@ export function Footer({ products: startups, copy, progressAsOf, social }: { pro
             </div>
             {channels.length ? (
               <div className="mt-8">
-                <p className="eyebrow text-fg-subtle">Follow our apps</p>
+                <p className="eyebrow text-fg-subtle">Follow us</p>
                 {channels.map((app) => (
                   <div key={app.slug} className="mt-3">
                     <p className="text-sm">{app.name}</p>
