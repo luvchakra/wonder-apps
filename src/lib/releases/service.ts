@@ -198,7 +198,8 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
 
   switch (r.action) {
     case "base":
-      return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null, holds: (await settingsNow(app, mine)).holds });
+      // `built` is the newest version that hosting built, also when it was rolled back since: hosting compares with that one.
+      return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null, built: mine.filter((c) => c.kind === "change" && ["live", "past", "rolledback"].includes(c.state)).sort((a, b) => b.id - a.id)[0]?.sha ?? null, holds: (await settingsNow(app, mine)).holds });
 
     // From a pull request: how its checks went, or whether it may be merged.
     case "checks":

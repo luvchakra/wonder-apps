@@ -151,8 +151,8 @@ somewhere else.** Each wait has a second way to go on, a time limit and an alert
 |---|---|---|---|
 | A release after a merge | The merge itself → `release.yml` (the `merge` job starts it, or the push) | Vercel's "ready" signal → `release-start.yml` starts it if nothing has within 3 minutes; then the clock of `release-approved.yml` | The founder is told 25 minutes after the merge is known |
 | A release whose tests come first | Vercel's "ready" signal → `release-start.yml` → `release.yml` | `release.yml` starts `release-start.yml` at the merge, which waits 12 minutes and then starts it | The founder is told 25 minutes after the merge |
-| The switch to a new version | Vercel, once it is built and the gate is open | `release.mjs await-live` opens the gate again and asks the portal to switch, 15 seconds after the build and then every minute | The run fails after 25 minutes and the founder is told |
-| A merge hosting builds nothing for | Nothing: `release.mjs merged` runs the app's own `ignoreCommand` from `vercel.json` and tells the portal | It goes out with the next release | Any doubt counts as a build |
+| The switch to a new version | Vercel, once it is built and the gate is open | `release.mjs await-live` opens the gate again and asks the portal to switch, 15 seconds after the build and then every minute | The run fails 10 minutes after the build, or 25 minutes after it started, and the founder is told |
+| A merge hosting builds nothing for (Keeping hosting use low, below) | Nothing: `release.mjs merged` runs the app's own `ignoreCommand` from `vercel.json` and tells the portal | It goes out with the next release | Any doubt counts as a build |
 | An approved version | The portal, with the hosting key | `release-approved.yml`; the portal's clock tries again and looks at the live site | The founder is told once, 10 to 30 minutes after the approval |
 | A rollback | The portal, with the hosting key | The portal's clock looks at the live site | Marked as stopped, and the founder is told, after 90 minutes |
 | The live check | After a release `release.yml`; after a rollback or an approval the portal itself | The portal's clock does the check itself after 10 minutes | A failed check alerts |
@@ -169,6 +169,25 @@ drops its result, and the newer version has its own check.
 The clock is `/api/cron/releases` (Vercel Schedules, every 20 minutes, the free plan allows 15). The four-hourly
 dashboard collection, each app's own `release-approved.yml` and opening the CI/CD page do the same work, so one
 silent clock isn't enough to miss something. The page says "Waiting to start" until something really runs.
+
+## Keeping hosting use low
+
+The free hosting plan pauses every project of an account that uses up its month (founder's request, 2026-12-27, HUB-65).
+A release may cost as little as this:
+
+- **A merge that changes nothing on the site isn't built** and gets no release and no live check. The rule is
+  `scripts/site-changed.mjs`, run by hosting as `ignoreCommand` and by `release.mjs`. It lists what never reaches
+  the site (docs, tests, workflows, Markdown files in the root) and builds for everything else, for a migration and
+  on any doubt. It compares with the version built last, not the commit before, so a site change whose build was
+  dropped isn't lost. A build that no merge asked for (a deploy hook, a redeploy, a changed setting) is always made.
+  A skipped build still counts towards the daily number of deployments.
+- **`/api/version` is a file made with the build**, so asking for it runs nothing. `release.mjs` watches the build on
+  GitHub and asks the live address only once it is done, every 10 seconds.
+- **The live check opens each page once**, on a phone, without pictures, video, fonts or pages fetched ahead.
+- **`release-approved.yml` looks once an hour.** The portal carries out approvals itself with the hosting key; this
+  is only the second way, and for running an approved "Stored data" check again.
+
+How much is used, and what else keeps it low: `docs/operations.md`, Usage.
 
 ## When something is stuck
 
@@ -200,7 +219,8 @@ silent clock isn't enough to miss something. The page says "Waiting to start" un
    `apps/web/vercel.json`) in `release.yml` and `release-start.yml`. If several Vercel projects build the
    repository, set `VERCEL_STATUS` to the name of the live project's commit status in `release.yml`,
    `release-start.yml` and `release-approved.yml`.
-2. Add `/api/version`, answering `{ "version": <first 12 characters of the commit> }` without a sign-in (another address
+2. Add `scripts/site-changed.mjs` as `ignoreCommand`, with any folder of yours that never reaches the site after it. Check that
+   nothing in its list is read by a page. Add a static `/api/version` (`dynamic = "force-static"`), answering `{ "version": <first 12 characters of the commit> }` without a sign-in (another address
    goes in `VERSION_PATHS` in `src/lib/releases/hosting.ts` and in the workflows' `VERSION_PATH`), and read-only
    checks like `smoke/` that are safe on the live site.
 3. If the test site or new versions are behind the hosting login, add a Trusted Sources rule to the app's

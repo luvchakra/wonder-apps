@@ -11,6 +11,7 @@ type World = { statuses?: [string, string][]; goesLiveAfter?: number; portal?: R
 async function run(command: string, { statuses = [], goesLiveAfter = Infinity, portal = {}, env = {}, mergedAt = "2026-01-01T00:00:00Z" }: World) {
   const seen: string[] = [];
   let asked = 0;
+  let looked = 0;
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => (body += d));
@@ -21,9 +22,10 @@ async function run(command: string, { statuses = [], goesLiveAfter = Infinity, p
         seen.push([json.action, json.stage, json.status].filter(Boolean).join(" "));
         return reply(portal[json.action] ?? {});
       }
+      if (req.url === "/live/api/version") seen.push("live address");
       if (req.url === "/live/api/version") return reply({ version: (asked++ >= goesLiveAfter ? "b" : "a").repeat(12) });
       if (req.url!.endsWith("/status")) {
-        const [state, description] = statuses[Math.min(asked - 1, statuses.length - 1)];
+        const [state, description] = statuses[Math.min(looked++, statuses.length - 1)];
         return reply({ statuses: [{ context: "Vercel", state, description }] });
       }
       const started = /workflows\/([\w-]+)\.yml\/dispatches/.exec(req.url!)?.[1];
@@ -37,7 +39,7 @@ async function run(command: string, { statuses = [], goesLiveAfter = Infinity, p
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const result = await new Promise<{ code: number; out: string }>((done) =>
-    execFile(process.execPath, ["scripts/release.mjs", ...command.split(" ")], { env: { PATH: process.env.PATH, NODE_ENV: "test", RELEASE_PORTAL: `${at}/portal`, LIVE_URL: `${at}/live`, GITHUB_API_URL: at, GITHUB_REPOSITORY: "o/r", GITHUB_TOKEN: "t", ACTIONS_ID_TOKEN_REQUEST_URL: `${at}/id?a=1`, ACTIONS_ID_TOKEN_REQUEST_TOKEN: "t", RELEASE_SHA: sha, CHANGE_ID: "7", ...env } }, (e, stdout, stderr) => done({ code: e ? 1 : 0, out: stdout + stderr })),
+    execFile(process.execPath, ["scripts/release.mjs", ...command.split(" ")], { env: { PATH: process.env.PATH, NODE_ENV: "test", POLL_SECONDS: "0.05", RELEASE_PORTAL: `${at}/portal`, LIVE_URL: `${at}/live`, GITHUB_API_URL: at, GITHUB_REPOSITORY: "o/r", GITHUB_TOKEN: "t", ACTIONS_ID_TOKEN_REQUEST_URL: `${at}/id?a=1`, ACTIONS_ID_TOKEN_REQUEST_TOKEN: "t", RELEASE_SHA: sha, CHANGE_ID: "7", ...env } }, (e, stdout, stderr) => done({ code: e ? 1 : 0, out: stdout + stderr })),
   );
   server.close();
   return { ...result, seen };
@@ -46,8 +48,13 @@ async function run(command: string, { statuses = [], goesLiveAfter = Infinity, p
 const building: [string, string] = ["pending", "Vercel is deploying your app"];
 
 test("the gate is open before the build is done: the release waits for it and nothing else is asked", async () => {
-  const r = await run("await-live", { statuses: [building], goesLiveAfter: 1 });
-  assert.deepEqual([r.code, r.seen], [0, []], r.out);
+  const r = await run("await-live", { statuses: [building, building, building, ["success", "Deployment has completed"]], goesLiveAfter: 1 });
+  assert.deepEqual([r.code, r.seen], [0, ["live address", "live address"]], r.out); // not asked once while it was being built
+});
+
+test("a build that shows no status still ends when the live address switches", async () => {
+  const r = await run("await-live", { statuses: [building], goesLiveAfter: 0 });
+  assert.deepEqual([r.code, r.seen], [0, ["live address"]], r.out);
 });
 
 test("a build that fails stops the release", async () => {
