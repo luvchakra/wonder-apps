@@ -214,7 +214,7 @@ function SendView({ brand, emails, mailbox, history, me, goTo }: { brand: Stored
               )}
             </Field>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" disabled={test.busy || running || !mailbox || !brand.version} className={btn} style={outline} onClick={() => test.run({ action: "test", id: email.id }, `Test sent to ${me}.`)}>Send me a test</button>
+              <button type="button" disabled={test.busy || running || !mailbox || !brand.version} className={btn} style={outline} onClick={() => test.run({ action: "test", id: email.id }, `Test sent to ${me}${mailbox?.copyTo && mailbox.copyTo.toLowerCase() !== me.toLowerCase() ? ` and ${mailbox.copyTo}` : ""}.`)}>Send me a test</button>
               {test.note}
             </div>
           </div>

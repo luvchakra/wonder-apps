@@ -107,3 +107,11 @@ test("a copy for review is a separate email, and a copy that fails doesn't chang
   const failed = await run([json(200, withCopy()), claimed, json(200, null)], () => sendOne(ask, "a@example.invalid"), { code: "ESOCKET" });
   assert.deepEqual([failed.result, failed.mails.length], [{ outcome: "unknown" }, 1]);
 });
+
+test("a test also goes to the address that gets the copies, once when it's the same person", async () => {
+  const withCopy = () => rows().map((x) => (x.id === "mailbox" ? { ...x, data: { ...(x.data as object), copyTo: "review@example.invalid" } } : x));
+  const both = await run([json(200, withCopy())], () => sendTest("one", "me@example.invalid"));
+  assert.deepEqual(both.mails.map((m) => m.to), [["me@example.invalid", "review@example.invalid"]]);
+  const same = await run([json(200, withCopy())], () => sendTest("one", "Review@example.invalid"));
+  assert.deepEqual(same.mails.map((m) => m.to), [["Review@example.invalid"]]);
+});

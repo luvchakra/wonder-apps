@@ -290,7 +290,7 @@ sees the app: its sender name, logo and colour. Only the address is shared.
   separate email. The subject names the recipient; copies don't count towards the limit.
 - A pasted line is `address, organisation`, with `| email id` at the end to give that person another email than the
   chosen one, so one list can hold several kinds of reader. `?app=<id>` opens the page on that app.
-- "Send me a test" goes to the signed-in person, is marked `[Test]`, isn't counted and works while an app is on hold.
+- "Send me a test" goes to the signed-in person and to the address set for copies, is marked `[Test]`, isn't counted and works while an app is on hold.
 - Replies, including "no thanks", arrive in the shared mailbox. Add each no under Mailbox, Don't write again.
 - Local trial without Google: `PROMO_SMTP_HOST` and `PROMO_SMTP_PORT` point at another mail server.
 

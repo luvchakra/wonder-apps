@@ -37,13 +37,15 @@ const NO_MAILBOX = "The mailbox isn't connected yet. Add its app password under 
 const NO_BRAND = "This app's branding hasn't been saved yet. Check it under Branding and save it first.";
 const GONE = "That email isn't here any more. Reload the page.";
 
-/** One copy to the signed-in person. Allowed while an app is on hold, and not counted. */
+/** One copy to the signed-in person, and to the address that gets the copies. Allowed while an app is on hold, and not counted. */
 export async function sendTest(id: string, to: string): Promise<SendResult> {
   const s = await readForSending(id);
   if (!s) return { outcome: "stopped", error: GONE };
   if (!s.brand.version) return { outcome: "stopped", error: NO_BRAND };
   if (!s.mailbox) return { outcome: "stopped", error: NO_MAILBOX };
-  const r = await sendMail({ ...message(s.wording, s.brand, s.mailbox.address, to, "Your organisation", "Test"), via: via(s.mailbox.address, s.mailbox.password) });
+  const { copyTo } = s.mailbox;
+  const tos = copyTo && copyTo.toLowerCase() !== to.toLowerCase() ? [to, copyTo] : [to];
+  const r = await sendMail({ ...message(s.wording, s.brand, s.mailbox.address, to, "Your organisation", "Test"), to: tos, via: via(s.mailbox.address, s.mailbox.password) });
   return r.ok ? { outcome: "sent" } : { outcome: "failed", error: r.refused ? "Google refused the mailbox's password. Make a new app password and save it under Mailbox." : "The email wasn't accepted. Try again in a minute." };
 }
 
