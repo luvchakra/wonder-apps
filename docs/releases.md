@@ -180,6 +180,8 @@ A release may cost as little as this:
   the site (docs, tests, workflows, Markdown files in the root) and builds for everything else, for a migration and
   on any doubt. It compares with the version built last, not the commit before, so a site change whose build was
   dropped isn't lost. A build that no merge asked for (a deploy hook, a redeploy, a changed setting) is always made.
+  The one gap: a hook called within 15 minutes after a merge that was skipped. An app that uses a hook puts its own
+  check before this one.
   A skipped build still counts towards the daily number of deployments.
 - **`/api/version` is a file made with the build**, so asking for it runs nothing. `release.mjs` watches the build on
   GitHub and asks the live address only once it is done, every 10 seconds.
