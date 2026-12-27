@@ -109,6 +109,7 @@ test("a merge is skipped only when the app's own build rule says so", () => {
   const rule = (c: string) => JSON.stringify({ ignoreCommand: c });
   assert.equal(skipsBuild("{}", repo), false);
   assert.equal(skipsBuild(rule('[ "$VERCEL_ENV" = production ] && [ ${#VERCEL_GIT_PREVIOUS_SHA} = 40 ] && [ ${#VERCEL_GIT_COMMIT_SHA} = 40 ]'), repo), true);
+  assert.equal(skipsBuild(rule('[ "$VERCEL_GIT_PREVIOUS_SHA" = built ]'), repo, "built"), true);
   assert.equal(skipsBuild(rule("exit 1"), repo), false);
   assert.equal(skipsBuild(rule("no-such-command"), repo), false);
 });

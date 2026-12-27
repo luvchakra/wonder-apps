@@ -23,8 +23,8 @@ function calls in a **moving window of 30 days**. Over it, every site in the acc
 - Which pages or callers: `npx vercel metrics vercel.cdn_request.count --group-by requestPath --since 12h` (also
   `clientUserAgent`, `asnName`); server time per route, last 30 minutes only on the free plan:
   `npx vercel metrics vercel.function_invocation.function_cpu_time_ms --aggregation sum --group-by route --since 29m`.
-- What costs here, measured 2026-12-27: our own releases (71 in a day; each empties the page cache and is followed by a
-  check that opens 11 pages twice), pages rebuilt every five minutes, and links that fetched dozens of pages ahead.
+- What costs here, measured 2026-12-27: our own releases (71 in a day; each empties the page cache and was followed by
+  a check that opened 11 pages twice, 346 requests; 124 since HUB-65), pages rebuilt every five minutes, and links that fetched dozens of pages ahead.
 - Keep it low: pages are built once and rebuilt at most hourly (`CONTENT_REVALIDATE`); public links are `QuietLink`;
   a page that needs only something from its address reads that in the browser (`/contact`); `/api/version` is static;
   open dashboard tabs stop refreshing after 15 minutes; batch small
