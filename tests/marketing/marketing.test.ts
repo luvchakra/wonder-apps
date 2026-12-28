@@ -7,7 +7,7 @@ import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
 import { moved, shape, withKnown, type Day, type StoredActivity, type StoredPost } from "@/lib/marketing/store";
-import { channelRows } from "@/lib/marketing/channels";
+import { answerRows, channelRows } from "@/lib/marketing/channels";
 import { videoRows, videoTally } from "@/lib/marketing/videos";
 
 const UC = "UCaaaaaaaaaaaaaaaaaaaaaa";
@@ -312,4 +312,19 @@ test("a month shows whole weeks from Monday and every one of its days", () => {
     assert.deepEqual([d[0], d.length], [first, n], day);
     assert.ok(d.at(-1)! >= addDays(`${addDays(`${day.slice(0, 7)}-01`, 31).slice(0, 7)}-01`, -1));
   }
+});
+
+test("every answer to an email is listed, newest first, and automatic ones aren't replies", () => {
+  const base = { total: 96, sent: 14, portalFrom: "", next: "", time: "", perDay: 10, until: "", replies: 0, bounces: 0, checked: "2026-12-29" };
+  const said = (who: string, on: string, kind: "yes" | "no" | "auto") => ({ who, on, kind, said: "In a few words.", next: "" });
+  const l = [
+    act({ id: "1", platform: "email", kind: "email", emails: { ...base, answers: [said("A college", "2026-12-28", "no"), said("A charity", "2026-12-29", "yes"), said("An office", "2026-12-29", "auto")] } }),
+    act({ id: "2", app: "waysofwise", platform: "email", kind: "email", emails: { ...base, answers: [said("A school", "2026-12-30", "yes")] } }),
+  ];
+  assert.deepEqual(answerRows(l).map((r) => r.who), ["A school", "An office", "A charity", "A college"]);
+  assert.deepEqual(answerRows(l, "waysofwise").map((r) => r.who), ["A school"]);
+  assert.equal(channelRows(l, [], [], "2026-12-30", "10:00").find((r) => r.app === l[0].app)?.mail?.replies, 2);
+  const withWho = (who: string) => activity.safeParse({ ...l[0], emails: { ...base, answers: [said(who, "2026-12-28", "no")] } }).success;
+  assert.equal(withWho("A college"), true);
+  assert.equal(withWho("someone@example.com"), false);
 });

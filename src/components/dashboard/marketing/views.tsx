@@ -6,7 +6,7 @@ import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, Fold, StatTile } from "@/components/dashboard/parts";
 import { best, byKind, byWeekday, growth, kept, needsYou, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
 import { bankSince, progressOf } from "@/lib/marketing/calendar";
-import { channelRows, type PortalSends } from "@/lib/marketing/channels";
+import { answerRows, channelRows, type PortalSends } from "@/lib/marketing/channels";
 import { fromActivity } from "@/lib/marketing/members";
 import { heldBy } from "@/lib/marketing/rules";
 import { APPS, KINDS, MODES, PLACES, PLATFORMS, READY_LEAST, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
@@ -17,6 +17,7 @@ import { Calendar, type CalendarChoice } from "./calendar";
 import { ChannelTable } from "./channels";
 import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PauseChannel, PlanEditor, ReadNow } from "./client";
 import { PeriodTabs } from "./members";
+import { Replies } from "./replies";
 import { VideoTable } from "./videos";
 
 const ink2 = { color: "var(--d-ink-2)" };
@@ -197,6 +198,7 @@ export function Overview({ m, today, calendar, sends, only }: Omit<Props, "app">
         {needs.length ? null : <p className="text-sm" style={ink2}>Nothing right now.</p>}
       </section>
       <ChannelTable rows={channelRows(m.activities, m.accounts, sends, today, clock).filter((r) => !only || r.app === only)} today={today} clock={clock} />
+      <Replies rows={answerRows(m.activities, only)} />
       <Calendar m={m} today={today} choice={calendar} apps={only ? [] : active.map((a) => a.id)} />
       {only ? <AppCard m={m} app={only} today={today} /> : null}
       {only ? <Everything m={m} app={only} today={today} /> : null}
