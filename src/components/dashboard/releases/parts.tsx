@@ -135,6 +135,7 @@ export function RollbackPanel({ app, changes, last4, timeZone }: { app: AppId; c
     title: t.title,
     when: zoned(t.liveAt ?? t.updatedAt, timeZone),
     risky: undoneBy(changes, t).filter((c) => c.data === "breaking").map(versionName).filter(Boolean),
+    first: undoneBy(changes, t).filter((c) => c.warning).map((c) => `${versionName(c)}: ${c.warning}`),
   }));
   const newer = forwardTarget(changes, app);
   if (!last4 || (!targets.length && !newer)) return null;
