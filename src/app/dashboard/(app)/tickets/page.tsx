@@ -3,21 +3,24 @@ import { Card } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { NewTicketForm, TicketList } from "@/components/dashboard/tickets/client";
 import { TicketSummary } from "@/components/dashboard/tickets/summary";
+import { appTab } from "@/lib/dashboard/menu";
 import { byOrder } from "@/lib/plans/items";
+import { forList } from "@/lib/plans/tickets";
 
 export const metadata: Metadata = { title: "Tickets" };
 export const dynamic = "force-dynamic";
 
-export default function TicketsPage() {
+export default async function TicketsPage({ searchParams }: { searchParams: Promise<{ app?: string | string[] }> }) {
+  const tab = appTab((await searchParams).app);
   return (
     <PlansPage title="Tickets">
       {(plans) => {
-        const apps = byOrder(plans.businesses).map((b) => ({ id: b.id, name: b.id === "hub" ? "Shared" : b.name }));
+        const apps = byOrder(plans.businesses).map((b) => ({ id: b.id, name: b.id === "hub" ? "Shared" : b.name })).filter((a) => !tab || a.id === tab.plan);
         return (
           <>
-            <TicketSummary tickets={plans.issues} apps={apps} />
-            <NewTicketForm apps={apps} />
-            <div id="list" className="min-w-0 scroll-mt-6"><Card title="All tickets"><TicketList tickets={plans.issues} apps={apps} /></Card></div>
+            {tab ? null : <TicketSummary tickets={plans.issues} apps={apps} />}
+            <NewTicketForm key={`new-${tab?.key}`} apps={apps} />
+            <div id="list" className="min-w-0 scroll-mt-6"><Card title={tab ? tab.name : "All tickets"}><TicketList key={tab?.key} tickets={forList(plans.issues)} apps={apps} only={tab?.plan} /></Card></div>
           </>
         );
       }}

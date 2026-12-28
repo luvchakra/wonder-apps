@@ -5,7 +5,7 @@ import { APPS, PLACES } from "@/lib/marketing/schema";
 const ink2 = { color: "var(--d-ink-2)" };
 const soft = { color: "var(--d-ink-3)" };
 const short = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const PAGE = { youtube: "youtube", instagram: "instagram", email: "activities" } as const;
+const PAGE = { youtube: "youtube", instagram: "instagram", email: "" } as const;
 const sub = "block whitespace-nowrap text-xs leading-5";
 
 function Comments({ r }: { r: ChannelRow }) {
@@ -37,7 +37,7 @@ export function ChannelTable({ rows, today, clock }: { rows: ChannelRow[]; today
             <tbody key={`${r.app} ${r.place}`} className="border-t align-top tabular-nums leading-5" style={{ borderColor: "var(--d-line)" }}>
               <tr>
                 <th scope="row" className="py-2 pr-2 font-normal">
-                  <Link href={`/dashboard/marketing/${r.place ? PAGE[r.place] : "activities"}?app=${r.app}`} style={{ color: "#fff" }}>{app.name}<span className={sub} style={ink2}>{r.place ? PLACES[r.place] : "No accounts yet"}</span></Link>
+                  <Link href={`/dashboard/marketing${r.place && PAGE[r.place] ? `/${PAGE[r.place]}` : ""}?app=${r.app}`} style={{ color: "#fff" }}>{app.name}<span className={sub} style={ink2}>{r.place ? PLACES[r.place] : "No accounts yet"}</span></Link>
                 </th>
                 <td className="py-2 pr-3 text-right sm:pr-6">{r.out}</td>
                 <td className="py-2 pr-3 sm:pr-6">

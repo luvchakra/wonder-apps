@@ -1,23 +1,24 @@
+import { redirect } from "next/navigation";
 import { Card } from "@/components/dashboard/parts";
 import { PageHead } from "@/components/dashboard/PageHead";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { zonedDate } from "@/lib/dashboard/window";
 import { APPS, isApp } from "@/lib/marketing/schema";
-import { readMarketing, type Marketing } from "@/lib/marketing/store";
+import { readMarketingOnce, type Marketing } from "@/lib/marketing/store";
 import { readSends } from "@/lib/promotions/store";
 import { calendarChoice } from "./calendar";
-import { Members } from "./members";
-import { Activities, Analysis, analysisDays, AppPills, Channel, ControlsView, Overview, PlanView } from "./views";
+import { AllMembers, Members } from "./members";
+import { Analysis, analysisDays, Channel, ControlsView, Overview, PlanView } from "./views";
 
 export const VIEWS = {
   overview: { title: "Marketing" },
-  plan: { title: "Plan" },
+  plan: { title: "Plan and rules" },
   youtube: { title: "YouTube" },
   instagram: { title: "Instagram" },
-  activities: { title: "Activities" },
-  analysis: { title: "Reach" },
+  activities: { title: "Marketing" },
+  analysis: { title: "Results" },
   members: { title: "New members" },
-  controls: { title: "Rules" },
+  controls: { title: "Plan and rules" },
 } as const;
 export type View = keyof typeof VIEWS;
 
@@ -29,15 +30,15 @@ const PROBLEM: Record<Exclude<Marketing["state"], "ok">, { title: string; hint: 
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-/** One frame for the Marketing pages: heading, app choice and what is wrong, if anything. */
+/** One frame for the Marketing pages: heading and what is wrong, if anything. With an app in the address they show that app alone, inside its tab. */
 export async function MarketingPage({ view, searchParams }: { view: View; searchParams: Search }) {
   const q = await searchParams;
-  const [m, sends] = await Promise.all([readMarketing(), view === "overview" ? readSends() : null]);
+  const app = isApp(q.app) ? q.app : undefined;
+  const now = view === "overview" || view === "activities";
+  const [m, sends] = await Promise.all([readMarketingOnce(), now ? readSends() : null]);
+  // A channel belongs to an app. Without one, start where there is an account.
+  if (!app && (view === "youtube" || view === "instagram") && m.state === "ok") redirect(`/dashboard/marketing/${view}?app=${m.accounts.find((a) => a.url && a.platform === view)?.app ?? APPS[0].id}`);
   const today = zonedDate(new Date(), dashboardConfig.timeZone());
-  const chosen = isApp(q.app) ? q.app : null;
-  // Without a choice, start where there is something to see.
-  const app = chosen ?? (view === "members" ? m.members.find((x) => x.rows.length)?.app : undefined) ?? m.accounts.find((a) => a.url && (view === "analysis" || a.platform === view))?.app ?? APPS[0].id;
-  const base = `/dashboard/marketing/${view}`;
   const days = analysisDays(typeof q.days === "string" ? q.days : undefined);
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -45,15 +46,12 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
       {m.unreadable ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>{m.unreadable} saved {m.unreadable === 1 ? "record" : "records"} couldn&apos;t be shown because the stored data has an unexpected shape.</p> : null}
       {m.state !== "ok" ? <Card title={PROBLEM[m.state].title} hint={PROBLEM[m.state].hint}>{null}</Card> : (
         <>
-          {m.controls.paused && view !== "controls" ? <p role="status" className="text-sm" style={{ color: "#ffd479" }}>All marketing is paused. Resume it under Plan and rules.</p> : null}
-          {view === "overview" || view === "plan" || view === "controls" ? null : <AppPills base={base} current={view === "activities" ? chosen : app} all={view === "activities"} extra={view === "analysis" || view === "members" ? `&days=${days}` : ""} />}
-          {view === "overview" ? <Overview m={m} today={today} sends={sends} calendar={calendarChoice(q, today)} />
-            : view === "plan" ? <PlanView m={m} />
-            : view === "controls" ? <ControlsView m={m} />
-            : view === "activities" ? <Activities m={m} app={chosen} today={today} />
-            : view === "analysis" ? <Analysis m={m} app={app} today={today} days={days} />
-            : view === "members" ? <Members m={m} app={app} today={today} days={days} />
-            : <Channel m={m} app={app} today={today} platform={view} />}
+          {m.controls.paused && view !== "controls" ? <p role="status" className="text-sm" style={{ color: "#ffd479" }}>All marketing is paused. Resume it under Shared, Marketing, Plan and rules.</p> : null}
+          {now ? <Overview m={m} today={today} sends={sends} calendar={calendarChoice(q, today)} only={app} />
+            : view === "plan" || view === "controls" ? <><ControlsView m={m} /><PlanView m={m} /></>
+            : !app ? <AllMembers m={m} today={today} days={days} />
+            : view === "youtube" || view === "instagram" ? <Channel m={m} app={app} today={today} platform={view} />
+            : <><Analysis m={m} app={app} today={today} days={days} /><Members m={m} app={app} today={today} days={days} /></>}
         </>
       )}
     </div>

@@ -105,3 +105,6 @@ export function ticketText(t: Ticket, appName: string): string {
     .filter(Boolean)
     .join("\n\n");
 }
+
+/** The tickets for a page that lists them: how many comments each has, without the comments and the history, which are most of the data. */
+export const forList = (l: Ticket[]): Ticket[] => l.map((t) => ({ ...t, activity: (t.activity ?? []).filter((a) => a.kind === "comment").map((a) => ({ at: a.at, by: "", kind: a.kind, text: "" })) }));

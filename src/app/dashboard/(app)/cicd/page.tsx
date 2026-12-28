@@ -8,6 +8,7 @@ import { Fold } from "@/components/dashboard/parts";
 import { PageHead } from "@/components/dashboard/PageHead";
 import { zoned } from "@/components/dashboard/releases/time";
 import { dashboardConfig } from "@/lib/dashboard/config";
+import { appTab } from "@/lib/dashboard/menu";
 import { requireSession } from "@/lib/dashboard/session";
 import { day } from "@/lib/plans/items";
 import { readPlansOnce } from "@/lib/plans/store";
@@ -53,8 +54,9 @@ function Active({ c, settings, timeZone, now }: { c: ChangeRow; settings: Settin
   );
 }
 
-export default async function CicdPage() {
+export default async function CicdPage({ searchParams }: { searchParams: Promise<{ app?: string | string[] }> }) {
   await requireSession();
+  const only = appTab((await searchParams).app)?.plan;
   // Opening this page also carries on anything that waits for a signal that never came.
   after(() => watchAll().catch(() => undefined));
   const timeZone = dashboardConfig.timeZone();
@@ -69,20 +71,20 @@ export default async function CicdPage() {
       <PageHead title="Releases" />
       <WhenRead read={read}>
         <section aria-label="Apps" className="tree grid grid-cols-1 gap-3">
-          {(Object.keys(APPS) as AppId[]).map((app) => {
+          {(Object.keys(APPS) as AppId[]).filter((a) => !only || a === only).map((app) => {
             const v = appView(all, app);
             const mode = settingsOf(settings ?? [], app);
             const moving = v.active.filter((c) => c.state !== "proposed" || waits(c));
             const coming = v.active.filter((c) => c.state === "proposed" && !waits(c));
             const asks = moving.some(waits);
-            const earlier = groups(all.filter((c) => c.app === app)).slice(0, 5);
+            const earlier = groups(all.filter((c) => c.app === app)).slice(0, only ? 30 : 5);
             const plan = plans.businesses.find((b) => b.id === app)?.golive;
             const dates = [["Safe for real users", plan?.safe], ["Starts charging", plan?.charge]].filter((d): d is [string, string] => !!d[1] && d[1] >= today);
             const working = sortTickets(plans.issues.filter((t) => t.app === app && t.status === "doing" && !t.parked && !v.active.some((c) => c.tickets.includes(t.id))));
             const current = beforeSwitches(all, app) ? undefined : mode;
             const state = [v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", ...moving.map((c) => `${nameOf(c) || "A change"}: ${STATES[waits(c) ? "held" : c.state].toLowerCase()}`)].join(" · ");
             return (
-              <details key={app} id={app} open={asks} className="fold tree-app scroll-mt-20">
+              <details key={app} id={app} open={asks || !!only} className="fold tree-app scroll-mt-20">
                 <summary className="text-sm">
                   {asks ? <Hand className="size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden /> : null}
                   <span className="min-w-0 flex-1">

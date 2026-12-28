@@ -44,10 +44,11 @@ type Pick = { app: string; platform: string };
  * through every app at once. Passwords and keys are fetched one at a time, only when asked for.
  * On a phone the list and the platform take turns.
  */
-export function ConnectionList({ connections }: { connections: Connection[] }) {
+export function ConnectionList({ connections: all, only }: { connections: Connection[]; only?: string }) {
+  const connections = only ? all.filter((c) => c.app === only) : all;
   const apps = [...new Set(connections.map((c) => c.app))].sort(byApp);
   const platforms = [...new Set(connections.map((c) => c.platform))].sort((a, b) => a.localeCompare(b));
-  const [chosenApp, setApp] = useState("");
+  const [chosenApp, setApp] = useState(only ?? "");
   const [picked, setPicked] = useState<Pick | null>(null);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -72,16 +73,16 @@ export function ConnectionList({ connections }: { connections: Connection[] }) {
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <div role="group" aria-label="App" className={`${onPhone ? "hidden lg:flex" : "flex"} gap-1.5 overflow-x-auto pb-1`}>
+      {only ? null : <div role="group" aria-label="App" className={`${onPhone ? "hidden lg:flex" : "flex"} gap-1.5 overflow-x-auto pb-1`}>
         {apps.map((a) => (
           <button key={a} type="button" aria-pressed={!needle && app === a} onClick={() => { setApp(a); setQ(""); choose(null); }} className="min-h-10 shrink-0 rounded-full px-4 text-sm" style={!needle && app === a ? solid : { background: "var(--d-card-2)", ...ink2 }}>
             {a}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className={`${onPhone ? "hidden lg:grid" : "grid"} grid-cols-1 gap-3 lg:sticky lg:top-6`}>
-          <input type="search" aria-label="Search connections" placeholder="Search every app" value={q} onChange={(e) => { setQ(e.target.value); choose(null); }} className={field} style={fieldStyle} />
+          <input type="search" aria-label="Search connections" placeholder={only ? "Search" : "Search every app"} value={q} onChange={(e) => { setQ(e.target.value); choose(null); }} className={field} style={fieldStyle} />
           <nav aria-label="Platforms" className="lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
             <ul className="grid grid-cols-1 gap-0.5">
               {[...groups.values()].map((g) => {
@@ -107,7 +108,7 @@ export function ConnectionList({ connections }: { connections: Connection[] }) {
         <section aria-label="Details" className={`${onPhone ? "grid" : "hidden lg:grid"} min-w-0 grid-cols-1 gap-4`}>
           <div className="lg:hidden"><button type="button" className={btn} style={outline} onClick={() => choose(null)}><ChevronLeft className="size-4" aria-hidden /> All platforms</button></div>
           {adding ? (
-            <Card title="New connection"><Editor apps={apps} platforms={platforms} startApp={app} close={() => setAdding(false)} /></Card>
+            <Card title="New connection"><Editor apps={apps} platforms={platforms} startApp={only ?? app} close={() => setAdding(false)} /></Card>
           ) : shown ? (
             <>
               <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none" style={ink}>

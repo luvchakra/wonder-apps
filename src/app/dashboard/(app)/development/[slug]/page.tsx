@@ -3,12 +3,12 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { TimeChart } from "@/components/dashboard/charts";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
-import { Card, Empty } from "@/components/dashboard/parts";
+import { Card, Empty, Fold } from "@/components/dashboard/parts";
 import { shortDay } from "@/lib/dashboard/format";
 import { getProductHistory } from "@/lib/content/load";
 import { today } from "@/lib/progress/record";
 import { activeOf, addDays, asOf, dailySeries, moduleMoves } from "@/lib/progress/trends";
-import { DevBar, DevFacts, DevStats, DevTabs, updatedLabel } from "@/components/dashboard/DevParts";
+import { DevBar, DevFacts, DevStats, updatedLabel } from "@/components/dashboard/DevParts";
 import { PageHead } from "@/components/dashboard/PageHead";
 import { RefreshButton } from "@/components/dashboard/RefreshButton";
 import { dashProducts } from "@/lib/dashboard/products";
@@ -49,13 +49,11 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
   const before = history ? asOf(history, weekAgo) : null;
   const moves = latest ? moduleMoves(latest.rows, before?.rows ?? null) : [];
   const moved = moves.filter((m) => m.doneThen === null || m.doneNow !== m.doneThen).sort((a, b) => b.doneNow - (b.doneThen ?? 0) - (a.doneNow - (a.doneThen ?? 0)));
-  const apps = startups.map((a) => ({ slug: a.slug, name: a.name, color: appColor(a.slug) }));
   const color = appColor(slug);
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <PageHead title={startup.name} note={`${updatedLabel(s)} · numbers read ${asOfLabel(s.readAt, tz)}`}><RefreshButton /></PageHead>
-      <DevTabs apps={apps} current={slug} />
+      <PageHead title="Build progress" note={`${updatedLabel(s)} · numbers read ${asOfLabel(s.readAt, tz)}`}><RefreshButton /></PageHead>
 
       <section className="dash-card grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="grid content-start gap-4">
@@ -115,10 +113,9 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
       </div>
 
       {s.docs.map(({ doc, markdown, error, readAt }, i) => (
-        <section key={doc.path} className="dash-card p-5 sm:p-6">
+        <section key={doc.path} aria-label={doc.label} className="dash-card px-5 sm:px-6"><Fold title={doc.label} value={markdown ? "Open to read" : "Couldn't be read"}>
           <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold" style={{ color: "#fff" }}>{doc.label}</h2>
               <p className="mt-0.5 text-xs" style={{ color: "#8c8b84" }}>
                 <code>{doc.repo}/{doc.path}</code>{markdown ? ` · read ${asOfLabel(readAt, tz)}` : ""}
               </p>
@@ -134,7 +131,7 @@ export default async function AppDevelopmentPage({ params }: { params: Promise<{
               This file couldn&rsquo;t be read just now ({error}). It will be tried again on the next visit.
             </p>
           )}
-        </section>
+        </Fold></section>
       ))}
     </div>
   );

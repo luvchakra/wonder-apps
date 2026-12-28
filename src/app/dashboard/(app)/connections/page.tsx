@@ -7,6 +7,7 @@ import { PageHead } from "@/components/dashboard/PageHead";
 import { readConnections, type ConnectionsState } from "@/lib/connections/entries";
 import type { LogEntry } from "@/lib/connections/schema";
 import { readStoredSheets } from "@/lib/connections/store";
+import { appTab } from "@/lib/dashboard/menu";
 import { requireSession } from "@/lib/dashboard/session";
 
 export const metadata: Metadata = { title: "Connections" };
@@ -21,16 +22,18 @@ const ACTION: Record<LogEntry["action"], string> = { view: "viewed", copy: "copi
 
 const VIEWS = [["", "Platforms"], ["sheet", "Spreadsheet"], ["activity", "Activity"]] as const;
 
-export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
+export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ view?: string | string[]; app?: string | string[] }> }) {
   await requireSession();
-  const asked = (await searchParams).view;
+  const q = await searchParams;
+  const asked = q.view;
+  const tab = appTab(q.app);
   const view = asked === "sheet" || asked === "activity" ? asked : "";
   const [{ state, connections, log, unreadable }, stored] = await Promise.all([readConnections(), readStoredSheets()]);
   return (
     <div className="grid grid-cols-1 gap-6">
       <div>
         <PageHead title="Connections" />
-        {state === "ok" ? (
+        {state === "ok" && !tab ? (
           <nav aria-label="Connections" className="mt-3 flex gap-6 border-b text-sm" style={{ borderColor: "var(--d-line)" }}>
             {VIEWS.map(([v, label]) => (
               <Link key={v} href={v ? `/dashboard/connections?view=${v}` : "/dashboard/connections"} aria-current={view === v ? "page" : undefined} className="-mb-px flex min-h-11 items-center border-b-2" style={view === v ? { color: "#fff", borderColor: "#fff" } : { color: "var(--d-ink-2)", borderColor: "transparent" }}>
@@ -45,7 +48,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
       ) : view === "" ? (
         <>
           {unreadable ? <p role="alert" className="text-sm" style={{ color: "#ff9a8a" }}>{unreadable} {unreadable === 1 ? "connection" : "connections"} couldn&apos;t be opened because the encryption key has changed.</p> : null}
-          <ConnectionList connections={connections} />
+          <ConnectionList key={tab?.key} connections={connections} only={tab?.connections} />
         </>
       ) : view === "sheet" ? (
         <>

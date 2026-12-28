@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Copy, X } from "lucide-react";
 import { btn, field, fieldStyle, outline, soft, solid, useRecord, useSave } from "@/components/dashboard/plans/client";
 import { IMAGE_TYPES, MAX_IMAGE } from "@/lib/plans/schema";
@@ -30,7 +30,8 @@ const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : 
 /** Rows shown before "Show all". */
 const FIRST = 15;
 
-export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }) {
+export function TicketList({ tickets, apps, only }: { tickets: Ticket[]; apps: App[]; /** Shows this app alone; its blockers may still be another app's. */ only?: string }) {
+  const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
@@ -47,7 +48,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
   const needle = q.trim().toLowerCase();
   const found = tickets.filter(
     (t) =>
-      (!get("app") || t.app === get("app")) &&
+      (!(only ?? get("app")) || t.app === (only ?? get("app"))) &&
       (!get("owner") || t.who === get("owner") || (t.who === "both" && ["you", "claude"].includes(get("owner")))) &&
       (!get("priority") || String(priorityOf(t)) === get("priority")) &&
       (!get("severity") || String(t.severity) === get("severity")) &&
@@ -65,7 +66,12 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input type="search" aria-label="Search tickets" placeholder="Search by number or words" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} max-w-xs`} style={fieldStyle} />
-        {pick("app", "App", "All apps", apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>))}
+        {only ? null : (
+          <select aria-label="App" value={get("app")} onChange={(e) => router.push(e.target.value ? `/dashboard/tickets?app=${e.target.value}` : "/dashboard/tickets")} className={select} style={fieldStyle}>
+            <option value="">All apps</option>
+            {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        )}
         {pick("owner", "Owner", "All owners", options(OWNER))}
         {pick("priority", "Priority", "All priorities", options(PRIORITY))}
         {pick("severity", "Severity", "All severities", options(SEVERITY))}
@@ -121,7 +127,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
               </span>
               <span className="text-sm font-medium" style={{ color: "#fff" }}>{t.title}</span>
               <span className="text-xs" style={soft}>
-                {[name(t.app), t.type && TYPE[t.type], `${PRIORITY[priorityOf(t)]} priority`, t.severity !== undefined && `${severityOf(t)} severity`, OWNER[t.who], t.due && `Due ${day(t.due)}`].filter(Boolean).join(" · ")}
+                {[!only && name(t.app), t.type && TYPE[t.type], `${PRIORITY[priorityOf(t)]} priority`, t.severity !== undefined && `${severityOf(t)} severity`, OWNER[t.who], t.due && `Due ${day(t.due)}`].filter(Boolean).join(" · ")}
               </span>
               <Blocked t={t} all={tickets} />
               <RemindOn t={t} />
@@ -150,7 +156,7 @@ const BLANK = { title: "", type: "bug", pri: 1, severity: 1, who: "claude", next
 
 export function NewTicketForm({ apps }: { apps: App[] }) {
   const { busy, send, note } = useSave();
-  const [v, setV] = useState({ ...BLANK, app: "" });
+  const [v, setV] = useState({ ...BLANK, app: apps.length === 1 ? apps[0].id : "" });
   const [made, setMade] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const set = (p: Partial<typeof v>) => setV((old) => ({ ...old, ...p }));

@@ -22,15 +22,26 @@ build-progress section.
 
 ## The menu
 
-Six entries (`src/lib/dashboard/menu.ts`, drawn by `DashNav.tsx`): Home, Tickets, Apps, Marketing, Plans and Settings.
-They fit one row on a phone; the open entry shows its pages below it (in the sidebar on a computer). Close companions
-(YouTube and Instagram, the plan and the shortlist) share one page name and are switched at the top of the page
-(`PageSwitch`), and so are the apps under Numbers. A new page joins one of the six, never a seventh; a test fails when a
-page can't be reached. Addresses stay when the menu changes: emails, the app projects and scheduled checks link to them.
+Founder's decision, 2026-12-28: one Shared tab, then one tab per app (`src/lib/dashboard/menu.ts`, drawn by `DashNav.tsx`).
+The tabs are a row of marks on a phone and a sidebar on a computer. An open tab shows its modules, and a module with
+more than one view switches them at the top of the page (`PageSwitch`).
 
-Pages open with `PageHead`: the name, at most one short line, and its controls. Home starts with "Needs you"
-(`NeedsYou.tsx`: tickets, marketing, numbers); something that couldn't be read says so, never "nothing". Long parts are
-folded (`Fold` in `parts.tsx`), and the ticket list shows 15 until "Show all".
+- Shared: Overview, Tickets, Releases, Marketing, Plans, Website (this site's own use) and Settings, across every app.
+- An app: Overview, Tickets, Releases, Marketing, Plan and Settings, about that app alone, and only what it uses
+  (`APP_TABS`): Careers is WonderWorks', WonderID has no Marketing while that is on hold, The Ways of the Wise has no
+  Build progress.
+- The same page serves both: `?app=` chooses the app (`/dashboard/tickets?app=works`), by any of its names
+  (`appTab()`: `works`, `wonderjobs`, `wonderworks`). Without it, or with `hub`, the page is Shared. A ticket, a deck
+  and a tracker belong to their app by their address.
+- Addresses never change with the menu: emails, the app projects and scheduled checks link to them.
+- Pages taken off the menu (`MORE`: Blockers, Backlog, Shortlist, Build progress of all apps) work as before and are
+  listed at `/dashboard/more`, under Settings. To bring one back, move its line into a module. A test fails when a page
+  can't be reached. A new page becomes a view of a module, never a new tab.
+
+Pages open with `PageHead`: the name, at most one short line, and its controls. Every overview starts with "Needs you"
+(`NeedsYou.tsx`: tickets, marketing, numbers); something that couldn't be read says so, never "nothing". Then Shared has
+one row per app (`AppsTable.tsx`) and an app one tile per module (`AppGlance.tsx`). Long parts are folded (`Fold` in
+`parts.tsx`), and the ticket list shows 15 until "Show all".
 
 ## How the numbers get here
 
@@ -344,7 +355,7 @@ Instagram, after checking the controls, and records it here.
   channels the same day is one line. A long job with a rhythm carries `series`: the times of a day and its parts in order, which
   fall on their days by themselves from the day it began (a part can carry its own `day` and `time`). A part counts as done
   once it has a `link`; parts use up the channel's limits. Give every post its own time, at least 15 minutes from the next.
-  Activities is the page to run one app from: what needs the founder (`needsYou()`: overdue, to approve within two
+  An app's Marketing, Now is the page to run it from: what needs the founder (`needsYou()`: overdue, to approve within two
   days, or with an open question in `ask`), what goes out next, then every place folded, with pause and "Move dates" for its channel. Say how many people were emailed, never who.
 - Approval is given with the Approve button, for the exact wording. Changing the wording, the type or where it goes
   sends the activity back to Planned (`settledStatus()`).

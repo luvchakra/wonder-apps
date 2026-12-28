@@ -147,12 +147,12 @@ export function Calendar({ m, today, choice, apps }: { m: Marketing; today: stri
         </>
       )}
       <footer className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" style={soft}>
-        <nav aria-label="Calendar app" className="flex flex-wrap gap-1.5">
+        {apps.length < 2 ? null : <nav aria-label="Calendar app" className="flex flex-wrap gap-1.5">
           {pill(go({ app: null }), "All apps", !choice.app)}
           {apps.map((id) => (
             <Link key={id} href={go({ app: id })} scroll={false} aria-current={choice.app === id ? "true" : undefined} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3" style={{ background: choice.app === id ? "#fff" : "rgb(255 255 255 / 0.06)", color: choice.app === id ? "#0c0c0e" : "var(--d-ink-2)" }}><span className="size-2 rounded-full" style={{ background: appOf(id).color }} aria-hidden />{appOf(id).name}</Link>
           ))}
-        </nav>
+        </nav>}
         {(["instagram", "youtube", "email"] as const).map((p) => { const I = ICON[p]; return <span key={p} className="inline-flex items-center gap-1"><I className="size-3.5" aria-hidden />{PLACES[p]}</span>; })}
         <span className="inline-flex items-center gap-1"><Check className="size-3.5" style={{ color: "#5fd35f" }} aria-hidden />Done, opens the post</span>
         <span>No mark: planned</span>

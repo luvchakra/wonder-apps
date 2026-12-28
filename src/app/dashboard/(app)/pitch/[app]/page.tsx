@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Download, Printer } from "lucide-react";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
-import { Card } from "@/components/dashboard/parts";
+import { Card, Fold } from "@/components/dashboard/parts";
 import { AnswersForm, CopyButton, ReadyButton, Room } from "@/components/dashboard/pitch/client";
 import { PitchPage } from "@/components/dashboard/pitch/PitchPage";
 import { Viewer } from "@/components/dashboard/pitch/Viewer";
@@ -27,7 +27,7 @@ export default async function PitchApp({ params }: { params: Promise<{ app: stri
       head={(s) => {
         const p = s.packs.find((x) => x.id === app);
         if (s.state === "ok" && !p) notFound();
-        return { title: p?.name ?? "Pitch deck", intro: p?.line ?? "", above: <Link href="/dashboard/pitch" className="text-sm underline underline-offset-2">All pitch decks</Link> };
+        return { title: p?.name ?? "Pitch deck", intro: p?.line ?? "" };
       }}
     >
       {({ packs, company }) => {
@@ -56,22 +56,23 @@ export default async function PitchApp({ params }: { params: Promise<{ app: stri
             {(Object.keys(DOCS) as DocKey[]).map((k) => {
               const text = fill(p.docs[k], values);
               return (
-                <Card key={k} title={DOCS[k].name} hint={DOCS[k].use}>
+                <section key={k} aria-label={DOCS[k].name} className="dash-card px-5 sm:px-6"><Fold title={DOCS[k].name}>
+                  <p className="mb-4 text-xs" style={{ color: "var(--d-ink-3)" }}>{DOCS[k].use}</p>
                   <div className="mb-4 flex flex-wrap gap-2">
                     <a className={pill} style={line} href={`${files}/${k}.docx`} download><Download className="size-4" /> Word</a>
                     <a className={pill} style={line} href={`/dashboard/print/${p.id}/${k}`} target="_blank" rel="noopener"><Printer className="size-4" /> PDF</a>
                     {k === "emails" ? <CopyButton text={text.replaceAll("**", "")} /> : null}
                   </div>
                   <DevMarkdown markdown={text} base={dashboardConfig.origin()} openSections={k === "onepager" ? 99 : 1} />
-                </Card>
+                </Fold></section>
               );
             })}
 
             <Money p={p} href={`${files}/model.xlsx`} />
 
-            <Card title="Data room" hint="What investors ask to see once they are interested. Change a status as each document is ready.">
+            <section aria-label="Data room" className="dash-card px-5 sm:px-6"><Fold title="Data room" value="What investors ask to see">
               <Room id={p.id} version={p.version} items={p.room} />
-            </Card>
+            </Fold></section>
           </>
         );
       }}

@@ -3,6 +3,7 @@ import { PageHead } from "@/components/dashboard/PageHead";
 import Link from "next/link";
 import { ComingNext, GroupList, WhenRead } from "@/components/dashboard/releases/parts";
 import { dashboardConfig } from "@/lib/dashboard/config";
+import { appTab } from "@/lib/dashboard/menu";
 import { requireSession } from "@/lib/dashboard/session";
 import { APPS, groups, isApp, type AppId } from "@/lib/releases/model";
 import { readReleasesOnce } from "@/lib/releases/store";
@@ -14,7 +15,8 @@ const SHOWN = 8;
 
 export default async function ChangesPage({ searchParams }: { searchParams: Promise<{ app?: string | string[] }> }) {
   await requireSession();
-  const { app } = await searchParams;
+  const asked = (await searchParams).app;
+  const app = appTab(asked)?.plan ?? asked;
   const only = typeof app === "string" && isApp(app) ? app : null;
   const read = await readReleasesOnce();
   const timeZone = dashboardConfig.timeZone();
