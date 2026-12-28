@@ -208,9 +208,10 @@ function TicketText({ ticket }: { ticket: Ticket }) {
   );
 }
 
-function Entries({ list }: { list: Activity[] }) {
+/** Newest first. A long list scrolls in its own box, so the page stays short. */
+function Entries({ list, label }: { list: Activity[]; label: string }) {
   return (
-    <ul>
+    <ul aria-label={label} tabIndex={list.length ? 0 : undefined} className="max-h-[28rem] overflow-y-auto pr-3 [scrollbar-gutter:stable] [scrollbar-width:thin]">
       {[...list].reverse().map((a, i) => (
         <li key={`${a.at}-${list.length - i}`} className="border-t py-3 text-sm" style={{ borderColor: "var(--d-line)" }}>
           <p className="break-words text-xs" style={soft}>{a.by} · {when(a.at)}</p>
@@ -342,7 +343,7 @@ export function TicketComments({ ticket }: { ticket: Ticket }) {
           {note}
         </div>
       </form>
-      <Entries list={commentsOf(ticket)} />
+      <Entries label="Comments" list={commentsOf(ticket)} />
     </>
   );
 }
@@ -351,7 +352,7 @@ export function TicketComments({ ticket }: { ticket: Ticket }) {
 export function TicketHistory({ ticket }: { ticket: Ticket }) {
   return (
     <>
-      <Entries list={historyOf(ticket)} />
+      <Entries label="Audit history" list={historyOf(ticket)} />
       <p className="mt-2 text-xs" style={soft}>Last changed {when(ticket.updatedAt)} by {ticket.updatedBy}.</p>
     </>
   );
