@@ -19,6 +19,8 @@ const SETTINGS = "SET LOCAL statement_timeout = '8s'; SET LOCAL jit = off; SET L
 /** Made by docs/dashboard/leave-out-own-accounts.sql in each app's database. */
 const OWN_ACCOUNTS_SQL = "SELECT count(*)::numeric AS value FROM wonderapps_dashboard.left_out_check";
 const CONCURRENCY = 3;
+/** Our own limit, just over the database's: a connection that went silent never tells us that a statement ran out of time. */
+const QUERY_TIMEOUT_MS = 10_000;
 
 /**
  * Belt and braces: only a single SELECT/WITH statement is ever accepted, and no write keyword
@@ -39,7 +41,7 @@ function poolFor(app: Pick<AppDashboard, "slug" | "envVar">): Pool | null {
   const local = /localhost|127\.0\.0\.1/.test(url);
   const ca = process.env[`${app.envVar.replace(/_DATABASE_URL$/, "")}_DATABASE_CA`];
   const ssl = local || process.env.DASHBOARD_DB_SSL === "off" ? undefined : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false };
-  const pool = new Pool({ connectionString: url, max: CONCURRENCY, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 6_000, ssl, application_name: "wonderapps-dashboard" });
+  const pool = new Pool({ connectionString: url, max: CONCURRENCY, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 6_000, query_timeout: QUERY_TIMEOUT_MS, keepAlive: true, ssl, application_name: "wonderapps-dashboard" });
   pool.on("error", () => {
     /* idle client errors must not crash the function */
   });
@@ -117,30 +119,38 @@ function paramsFor(sql: string, w: Window) {
 /** undefined_table: the view a product was going to add isn't there yet. */
 export const notThereYet = (def: MetricDef, e: unknown) => def.kind === "stat" && !!def.optional && (e as { code?: string } | null)?.code === "42P01";
 
-/** Null when an optional metric's view doesn't exist yet. */
-async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricResult | null> {
-  let client;
-  try {
-    client = await pool.connect();
-  } catch (e) {
-    return { id: def.id, kind: "error", message: clean(e instanceof Error ? e.message : "could not connect") };
-  }
+/** The database's own answers carry a five-character code with a digit in it; a lost ("EPIPE") or silent connection doesn't. */
+const answered = (e: unknown) => /^(?=.*\d)[0-9A-Z]{5}$/.test((e as { code?: string } | null)?.code ?? "") && !/^(08|57P)/.test((e as { code: string }).code);
+
+/**
+ * One query in a read-only transaction. When the connection is lost or goes silent it is thrown away, never put back
+ * for the next query, and the query is tried once more on a new one.
+ */
+async function readOnly(pool: Pool, sql: string, params: unknown[] = [], again = true): Promise<Record<string, unknown>[]> {
+  const client = await pool.connect();
+  let lost = false;
   try {
     await client.query("BEGIN READ ONLY");
     await client.query(SETTINGS);
+    return (await client.query(sql, params)).rows;
+  } catch (e) {
+    lost = !answered(e);
+    if (!lost || !again) throw e;
+  } finally {
+    if (!lost) await client.query("ROLLBACK").catch(() => (lost = true));
+    client.release(lost);
+  }
+  return readOnly(pool, sql, params, false);
+}
+
+/** Null when an optional metric's view doesn't exist yet. */
+async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricResult | null> {
+  try {
     const sql = def.sql ?? "";
-    const { rows } = await client.query(sql, paramsFor(sql, w));
-    return shape(def, rows, w);
+    return shape(def, await readOnly(pool, sql, paramsFor(sql, w)), w);
   } catch (e) {
     if (notThereYet(def, e)) return null;
     return { id: def.id, kind: "error", message: clean(e instanceof Error ? e.message : "query failed") };
-  } finally {
-    try {
-      await client.query("ROLLBACK");
-    } catch {
-      /* connection is being released anyway */
-    }
-    client.release();
   }
 }
 
@@ -152,21 +162,10 @@ export async function readTotals(app: Pick<AppDashboard, "slug" | "envVar">, sql
   assertReadOnlySql(sql, `${app.slug}/totals`);
   const pool = poolFor(app);
   if (!pool) return "not_connected";
-  let client;
   try {
-    client = await pool.connect();
-  } catch (e) {
-    return clean(e instanceof Error ? e.message : "could not connect");
-  }
-  try {
-    await client.query("BEGIN READ ONLY");
-    await client.query(SETTINGS);
-    return (await client.query(sql)).rows;
+    return await readOnly(pool, sql);
   } catch (e) {
     return (e as { code?: string } | null)?.code === "42P01" ? "not_recorded" : clean(e instanceof Error ? e.message : "query failed");
-  } finally {
-    await client.query("ROLLBACK").catch(() => {});
-    client.release();
   }
 }
 
