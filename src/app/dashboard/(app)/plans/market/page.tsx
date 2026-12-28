@@ -1,46 +1,44 @@
 import type { Metadata } from "next";
-import { Card } from "@/components/dashboard/parts";
-import { DecisionForm, DraftForm, ItemRow, MarketFacts, PriceForm } from "@/components/dashboard/plans/client";
+import { Fold } from "@/components/dashboard/parts";
+import { DecisionForm, DraftForm, ItemRow, PriceForm } from "@/components/dashboard/plans/client";
+import { AppPlan } from "@/components/dashboard/plans/AppPlan";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
+import { appTab } from "@/lib/dashboard/menu";
 import { byOrder, toItems } from "@/lib/plans/items";
 
 export const metadata: Metadata = { title: "Go to market" };
 export const dynamic = "force-dynamic";
 
-export default function MarketPage() {
+const toAnswer = (l: { status: string }[]) => { const n = l.filter((x) => x.status === "pending").length; return n ? `${n} to answer` : "All answered"; };
+
+export default async function MarketPage({ searchParams }: { searchParams: Promise<{ app?: string | string[] }> }) {
+  const tab = appTab((await searchParams).app);
   return (
-    <PlansPage title="Go to market">
+    <PlansPage title={tab ? "Plan" : "Go to market"}>
       {(plans) => {
+        if (tab) return <AppPlan plans={plans} tab={tab} />;
         const items = toItems(plans).filter((i) => i.focus === "market");
         const shared = items.filter((i) => i.app === "hub");
         const decisions = byOrder(plans.decisions.filter((d) => d.focus === "market"));
         return (
           <>
-            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[3fr_2fr]">
-              <Card title="Messages" hint="Change the words or approve them as they are. Approving records your yes; this page never sends anything.">
+            <section className="dash-card px-5 sm:px-6" aria-label="Go to market">
+              <Fold title="Messages" value={toAnswer(plans.drafts)}>
+                <p className="mb-3 text-xs" style={{ color: "var(--d-ink-3)" }}>Approving records your yes; this page never sends anything.</p>
                 {byOrder(plans.drafts).map((d) => <DraftForm key={d.id} d={d} />)}
-              </Card>
-              <Card title="First-year prices" hint="Set these when you're ready: change the amount or the terms, then approve. It doesn't change a price in any app.">
+              </Fold>
+              <Fold title="First-year prices" value={toAnswer(plans.prices)}>
+                <p className="mb-3 text-xs" style={{ color: "var(--d-ink-3)" }}>Approving doesn&apos;t change a price in any app.</p>
                 {byOrder(plans.prices).map((p) => <PriceForm key={p.id} p={p} />)}
-              </Card>
-            </div>
-            {shared.length || decisions.length ? (
-              <Card title="Shared by every app">
-                <ul>{shared.map((i) => <ItemRow key={`${i.collection}/${i.id}`} item={i} />)}</ul>
-                {decisions.map((d) => <DecisionForm key={d.id} d={d} />)}
-              </Card>
-            ) : null}
-            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-              {byOrder(plans.businesses).filter((b) => b.id !== "hub").map((b) => {
-                const own = items.filter((i) => i.app === b.id);
-                return (
-                  <Card key={b.id} title={b.name}>
-                    <MarketFacts b={b} />
-                    {own.length ? <ul className="mt-4 border-t" style={{ borderColor: "var(--d-line)" }}>{own.map((i) => <ItemRow key={`${i.collection}/${i.id}`} item={i} />)}</ul> : null}
-                  </Card>
-                );
-              })}
-            </div>
+              </Fold>
+              {shared.length || decisions.length ? (
+                <Fold title="Shared by every app" value={shared.length + decisions.length}>
+                  <ul>{shared.map((i) => <ItemRow key={`${i.collection}/${i.id}`} item={i} />)}</ul>
+                  {decisions.map((d) => <DecisionForm key={d.id} d={d} />)}
+                </Fold>
+              ) : null}
+            </section>
+            <p className="text-sm" style={{ color: "var(--d-ink-3)" }}>Each app&apos;s own customers, offer and channels are in its tab, under Plan.</p>
           </>
         );
       }}

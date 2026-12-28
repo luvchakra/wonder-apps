@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { randomBytes } from "node:crypto";
 import { restRpc } from "@/lib/content/supabase";
 import { seal, unseal, vaultReady } from "@/lib/connections/vault";
@@ -69,6 +70,9 @@ export function shape(raw: Raw): Omit<Marketing, "state"> {
   const posts = raw.posts.map((p) => ({ ...p.data, id: p.post_id, app: p.app, platform: p.platform, readAt: p.at }));
   return { controls, plan, accounts, activities, days: raw.days.map(({ app, platform, day, data }) => ({ app, platform, day, data })), posts, readings: raw.readings, members: [], unreadable };
 }
+
+/** The same read, once per page: what needs the founder and the tiles share it. */
+export const readMarketingOnce = cache(() => readMarketing());
 
 /** Never throws: a problem comes back as a state. */
 export async function readMarketing(): Promise<Marketing> {

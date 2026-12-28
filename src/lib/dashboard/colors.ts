@@ -12,5 +12,7 @@ export const APP_COLORS: Record<string, string> = {
   wondercreator: "#d55181",
   wonderark: "#3987e5",
   wonderid: "#d95926",
+  // No numbers of its own here yet, so it is never in a chart: a neutral mark.
+  waysofwise: "#c3c2b7",
 };
 export const appColor = (slug: string) => APP_COLORS[slug] ?? "#3987e5";

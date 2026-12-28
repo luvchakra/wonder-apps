@@ -11,19 +11,19 @@ import type { EmailRow } from "@/lib/emails/store";
 const ink2 = { color: "var(--d-ink-2)" };
 const bad = { color: "#ff9a8a" };
 
-export function Emails({ rows, since, timeZone }: { rows: EmailRow[]; since: string | null; timeZone: string }) {
-  const [app, setApp] = useState("");
+export function Emails({ rows, since, timeZone, only }: { rows: EmailRow[]; since: string | null; timeZone: string; only?: string }) {
+  const [app, setApp] = useState(only ?? "");
   const apps = Object.keys(APP_NAMES).filter((a) => rows.some((r) => r.app === a));
   const shown = rows.filter((r) => !app || r.app === app);
   return (
     <>
-      <nav aria-label="App" className="flex gap-1.5 overflow-x-auto">
+      {only ? null : <nav aria-label="App" className="flex gap-1.5 overflow-x-auto">
         {["", ...apps].map((a) => (
           <button key={a} type="button" aria-pressed={a === app} onClick={() => setApp(a)} className={`${btn} shrink-0`} style={a === app ? solid : outline}>
             {a ? APP_NAMES[a] : "All apps"}
           </button>
         ))}
-      </nav>
+      </nav>}
       {CATEGORIES.map(([id, name]) => {
         const list = shown.filter((r) => r.category === id);
         return list.length ? (

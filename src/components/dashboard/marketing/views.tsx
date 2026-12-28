@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { TimeChart } from "@/components/dashboard/charts";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
-import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
+import { BreakdownBars, Card, Empty, Fold, StatTile } from "@/components/dashboard/parts";
 import { best, byKind, byWeekday, growth, kept, needsYou, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
 import { bankSince, progressOf } from "@/lib/marketing/calendar";
 import { channelRows, type PortalSends } from "@/lib/marketing/channels";
@@ -16,13 +16,13 @@ import { videoRows, videoTally } from "@/lib/marketing/videos";
 import { Calendar, type CalendarChoice } from "./calendar";
 import { ChannelTable } from "./channels";
 import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PauseChannel, PlanEditor, ReadNow } from "./client";
+import { PeriodTabs } from "./members";
 import { VideoTable } from "./videos";
 
 const ink2 = { color: "var(--d-ink-2)" };
 const soft = { color: "var(--d-ink-3)" };
 const TZ = "Asia/Kolkata";
 const RANGE_DAYS = [7, 30, 90] as const;
-const NEXT = 5;
 const appOf = (id: AppId) => APPS.find((a) => a.id === id)!;
 const count = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("en-IN"));
 const dayText = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -32,18 +32,6 @@ const followersWord = (p: Platform) => (p === "youtube" ? "Subscribers" : "Follo
 const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">{children}</a>;
 
 export type Props = { m: Marketing; app: AppId; today: string };
-
-export function AppPills({ base, current, all, extra = "" }: { base: string; current: AppId | null; all?: boolean; extra?: string }) {
-  const pill = (href: string, label: string, on: boolean) => (
-    <Link key={label} href={href} aria-current={on ? "true" : undefined} className="shrink-0 rounded-full px-4 py-2 text-sm" style={{ background: on ? "#fff" : "var(--d-card)", color: on ? "#0c0c0e" : "var(--d-ink-2)" }}>{label}</Link>
-  );
-  return (
-    <nav aria-label="App" className="flex gap-1.5 overflow-x-auto">
-      {all ? pill(base, "All apps", current === null) : null}
-      {APPS.map((a) => pill(`${base}?app=${a.id}${extra}`, a.name, a.id === current))}
-    </nav>
-  );
-}
 
 function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
@@ -55,7 +43,6 @@ function Tile({ label, value, sub }: { label: string; value: string; sub: string
   );
 }
 
-const AppDot = ({ app }: { app: AppId }) => <span className="mr-2 inline-block size-2.5 shrink-0 rounded-full" style={{ background: appOf(app).color }} aria-hidden />;
 const DOT = { on: "#0ca30c", paused: "#fab219", off: "#8c8b84" } as const;
 const Mode = ({ a }: { a: StoredAccount }) => (
   <span className="inline-flex items-center gap-1.5 text-xs" style={ink2}>
@@ -172,8 +159,7 @@ function AppCard({ m, app, today }: Props) {
   return (
     <section className="dash-card p-5" aria-label={appOf(app).name}>
       <header className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}><AppDot app={app} />{appOf(app).name}</h2>
-        <Link href={`/dashboard/marketing/activities?app=${app}`} className="text-xs underline underline-offset-2" style={ink2}>Everything</Link>
+        <h2 className="text-[15px] font-semibold" style={{ color: "#fff" }}>Under way</h2>
       </header>
       {jobs.length ? <Row label="Under way" more={<ActivityList list={jobs} m={m} today={today} empty="" short />}>{jobs.map((a) => <Progress key={a.id} a={a} />)}</Row> : null}
       {videos.length ? <Row label="Videos" more={<VideoTable rows={videos} />}><span className="tabular-nums">{[`${v.live} live`, ...(v.planned ? [`${v.planned} planned`] : []), ...(v.ready ? [`${v.ready} ready`] : []), ...(v.making ? [`${v.making} being made`] : [])].join(" · ")}</span></Row> : null}
@@ -192,12 +178,11 @@ function AppCard({ m, app, today }: Props) {
   );
 }
 
-/** Only what matters now: what needs the founder, where each channel stands, the calendar, then how far each app is. */
-export function Overview({ m, today, calendar, sends }: Omit<Props, "app"> & { calendar: CalendarChoice; sends: PortalSends }) {
-  const failed = m.readings.filter((r) => r.problem && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
+/** Only what matters now: what needs the founder, where each channel stands, the calendar. In an app's tab, then everything it has. */
+export function Overview({ m, today, calendar, sends, only }: Omit<Props, "app"> & { calendar: CalendarChoice; sends: PortalSends; only?: AppId }) {
+  const failed = m.readings.filter((r) => r.problem && (!only || r.app === only) && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
   const clock = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
-  const active = APPS.filter((x) => m.activities.some((a) => a.app === x.id) || m.accounts.some((a) => a.app === x.id && a.url));
-  const others = APPS.filter((x) => !active.includes(x));
+  const active = APPS.filter((x) => (!only || x.id === only) && (m.activities.some((a) => a.app === x.id) || m.accounts.some((a) => a.app === x.id && a.url)));
   const needs = active.map((a) => ({ a, list: needsYou(m.activities.filter((x) => x.app === a.id && !readyForBank(x, m)), today, m.controls.approval) })).filter((x) => x.list.length);
   return (
     <>
@@ -211,12 +196,10 @@ export function Overview({ m, today, calendar, sends }: Omit<Props, "app"> & { c
         ))}
         {needs.length ? null : <p className="text-sm" style={ink2}>Nothing right now.</p>}
       </section>
-      <ChannelTable rows={channelRows(m.activities, m.accounts, sends, today, clock)} today={today} clock={clock} />
-      <Calendar m={m} today={today} choice={calendar} apps={active.map((a) => a.id)} />
-      {active.length ? <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">{active.map((a) => <AppCard key={a.id} m={m} app={a.id} today={today} />)}</div> : null}
-      {others.length ? (
-        <p className="text-sm" style={soft}>Nothing yet for {others.map((a, i) => <span key={a.id}>{i ? ", " : ""}<Link href={`/dashboard/marketing/activities?app=${a.id}`} className="underline underline-offset-2">{a.name}</Link></span>)}.</p>
-      ) : null}
+      <ChannelTable rows={channelRows(m.activities, m.accounts, sends, today, clock).filter((r) => !only || r.app === only)} today={today} clock={clock} />
+      <Calendar m={m} today={today} choice={calendar} apps={only ? [] : active.map((a) => a.id)} />
+      {only ? <AppCard m={m} app={only} today={today} /> : null}
+      {only ? <Everything m={m} app={only} today={today} /> : null}
     </>
   );
 }
@@ -309,23 +292,24 @@ export function Channel({ m, app, today, platform }: Props & { platform: Platfor
         </nav>
       ) : null}
       <NewActivity key={`${app}-${platform}`} app={app} platform={platform} today={today} />
-      <Card title="Planned"><ActivityList list={waitingOnes(mine)} m={m} today={today} empty="Nothing is planned here." /></Card>
-      <Card title="Done" hint={done.length > 10 ? "The latest 10. The rest are under Activities." : undefined}><ActivityList list={done.slice(0, 10)} m={m} today={today} empty="Nothing has been done here yet." /></Card>
+      <section className="dash-card px-5 sm:px-6" aria-label="Activities">
+      <Fold title="Planned" value={waitingOnes(mine).length}><ActivityList list={waitingOnes(mine)} m={m} today={today} empty="Nothing is planned here." /></Fold>
+      <Fold title="Done" value={done.length > 10 ? `${done.length}, the latest 10 here` : done.length}><ActivityList list={done.slice(0, 10)} m={m} today={today} empty="Nothing has been done here yet." /></Fold>
       {a.url ? (
-        <Card title={platform === "youtube" ? "Videos" : "Posts"} hint={posts.length > SHOWN ? `The newest ${SHOWN} of the ${posts.length} read.` : t?.source === "feed" ? "Without a key, YouTube shows only the newest 15 videos at each reading." : undefined}>
+        <Fold title={platform === "youtube" ? "Videos" : "Posts"} value={posts.length > SHOWN ? `The newest ${SHOWN} of ${posts.length}` : posts.length}>
+          {t?.source === "feed" ? <p className="mb-3 text-xs" style={soft}>Without a key, YouTube shows only the newest 15 videos at each reading.</p> : null}
           {posts.length ? <PostsTable posts={posts.slice(0, SHOWN)} platform={platform} /> : <Empty>Nothing has been read yet.</Empty>}
-        </Card>
+        </Fold>
       ) : null}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="Channel and limits"><AccountForm key={`${app}-${platform}`} stored={a} /></Card>
-        <Card
+        <Fold title="Channel and limits" value={MODES[a.mode]}><AccountForm key={`${app}-${platform}`} stored={a} /></Fold>
+        <Fold
           title={a.keyed ? "Numbers: key saved" : platform === "youtube" ? "Numbers: get the full picture" : "Numbers: connect Instagram"}
-          hint={platform === "youtube" ? "Works without a key for the newest 15 videos. A free key adds subscribers, comments and every video, for all apps at once. It can only read." : "Instagram needs a free key for this profile. The portal uses it only to read numbers."}
         >
+          <p className="mb-3 text-xs" style={soft}>{platform === "youtube" ? "Works without a key for the newest 15 videos. A free key adds subscribers, comments and every video, for all apps at once. It can only read." : "Instagram needs a free key for this profile. The portal uses it only to read numbers."}</p>
           <KeyForm key={`${app}-${platform}`} app={app} platform={platform} keyed={a.keyed} />
           <KeyGuide platform={platform} />
-        </Card>
-      </div>
+        </Fold>
+      </section>
     </>
   );
 }
@@ -358,38 +342,22 @@ function ChannelStrip({ m, a, waiting }: { m: Marketing; a: StoredAccount; waiti
   );
 }
 
-/** One page to run an app's marketing from: what needs the founder, what goes out next, then everything folded by place. */
-export function Activities({ m, app, today }: Omit<Props, "app"> & { app: AppId | null }) {
-  const l = m.activities.filter((a) => (!app || a.app === app) && !inTableOnly(a));
-  const needs = needsYou(l.filter((x) => !readyForBank(x, m)), today, m.controls.approval);
-  const next = waitingOnes(l).filter((a) => !needs.includes(a));
-  const places = (Object.keys(PLACES) as Place[]).map((p) => ({ p, list: inOrder(l.filter((a) => a.platform === p)), account: app ? m.accounts.find((a) => a.app === app && a.platform === p) : undefined })).filter((x) => x.list.length || x.account?.url);
+/** Everything an app has done or planned, folded by place, and the form for something new. */
+function Everything({ m, app, today }: Props) {
+  const l = m.activities.filter((a) => a.app === app && !inTableOnly(a));
+  const places = (Object.keys(PLACES) as Place[]).map((p) => ({ p, list: inOrder(l.filter((a) => a.platform === p)), account: m.accounts.find((a) => a.app === app && a.platform === p) })).filter((x) => x.list.length || x.account?.url);
   return (
     <>
-      <Card title={`Needs you (${needs.length})`} hint="Wording to approve for the next two days, open questions, and anything whose date has passed.">
-        <ActivityList list={needs} m={m} today={today} empty="Nothing needs you now." short={!!app} />
-      </Card>
-      <Card title="Next" hint={next.length > NEXT ? `The first ${NEXT} of ${next.length}. The rest are below, by place.` : undefined}>
-        <ActivityList list={next.slice(0, NEXT)} m={m} today={today} empty="Nothing else is planned." short={!!app} />
-      </Card>
-      <Card title="Everything, by place" hint="Nothing is posted from this page: it holds the plan, your approval and the record.">
+      <section className="dash-card px-5 pb-1 pt-4 sm:px-6" aria-label="Everything, by place">
+        <h2 className="mb-2 text-[15px] font-semibold" style={{ color: "#fff" }}>Everything, by place</h2>
         {places.length ? places.map(({ p, list, account }) => (
-          <details key={p} className="group/place border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
-              <ChevronRight className="size-4 shrink-0 transition-transform group-open/place:rotate-90 motion-reduce:transition-none" style={soft} aria-hidden />
-              <span>
-                <span className="block font-medium">{PLACES[p]}</span>
-                <span className="mt-0.5 block text-xs" style={soft}>{tally(list) || "nothing yet"}</span>
-              </span>
-            </summary>
-            <div className="pb-3 pl-3 sm:pl-7">
-              {account ? <ChannelStrip m={m} a={account} waiting={waitingOnes(list).filter((a) => a.day).length} /> : null}
-              <ActivityList list={list} m={m} today={today} empty="Nothing yet." short={!!app} />
-            </div>
-          </details>
+          <Fold key={p} title={PLACES[p]} value={tally(list) || "nothing yet"}>
+            {account ? <ChannelStrip m={m} a={account} waiting={waitingOnes(list).filter((a) => a.day).length} /> : null}
+            <ActivityList list={list} m={m} today={today} empty="Nothing yet." short />
+          </Fold>
         )) : <Empty>Nothing has been done or planned yet.</Empty>}
-      </Card>
-      <NewActivity key={app} app={app ?? "wonderworks"} platform="youtube" today={today} />
+      </section>
+      <NewActivity key={app} app={app} platform="youtube" today={today} />
     </>
   );
 }
@@ -399,12 +367,12 @@ export function PlanView({ m }: { m: Marketing }) {
   const channels = APPS.flatMap((a) => (Object.keys(PLATFORMS) as Platform[]).map((p) => ({ app: a, p, list: waitingOnes(m.activities.filter((x) => x.app === a.id && x.platform === p && x.day)) }))).filter((c) => c.list.length);
   return (
     <>
-      <Card title="Overall plan">
+      <Card title="Plan">
         {m.plan.text ? <DevMarkdown markdown={m.plan.text} base="https://wonderapps.biz/dashboard/marketing/plan" openSections={1} /> : <Empty>No plan has been written yet.</Empty>}
         <div className="mt-5"><PlanEditor stored={m.plan} /></div>
       </Card>
-      {channels.map(({ app, p, list }) => (
-        <Card key={`${app.id}-${p}`} title={`${app.name} on ${PLATFORMS[p]}: dates`} hint="Times are India time. Open Activities to read the wording and approve it.">
+      {channels.length ? <section className="dash-card px-5 sm:px-6" aria-label="Dates">{channels.map(({ app, p, list }) => (
+        <Fold key={`${app.id}-${p}`} title={`${app.name} on ${PLATFORMS[p]}`} value={`${list.length} dated`}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead><tr className="text-xs" style={soft}><th className="py-2 pr-4 font-medium">When</th><th className="py-2 pr-4 font-medium">What</th><th className="py-2 font-medium">Status</th></tr></thead>
@@ -420,8 +388,8 @@ export function PlanView({ m }: { m: Marketing }) {
             </table>
           </div>
           <div className="mt-5"><MoveDates app={app.id} platform={p} count={list.length} /></div>
-        </Card>
-      ))}
+        </Fold>
+      ))}</section> : null}
     </>
   );
 }
@@ -445,9 +413,7 @@ export function Analysis({ m, app, today, days }: Props & { days: number }) {
   const chart = (s: typeof views, label: string, waiting: string) => (s.length ? <TimeChart days={range} series={s} format="int" label={label} /> : <Empty>{waiting}</Empty>);
   return (
     <>
-      <nav aria-label="Period" className="flex gap-1.5">
-        {RANGE_DAYS.map((d) => <Link key={d} href={`/dashboard/marketing/analysis?app=${app}&days=${d}`} aria-current={d === days ? "true" : undefined} className="rounded-full px-3.5 py-1.5 text-xs font-medium" style={{ background: d === days ? "#fff" : "var(--d-card)", color: d === days ? "#0c0c0e" : "var(--d-ink-2)" }}>{d} days</Link>)}
-      </nav>
+      <PeriodTabs href={`/dashboard/marketing/analysis?app=${app}&`} days={days} />
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Tile label="New followers" value={count(gained(followers))} sub={gained(followers) == null ? "needs readings on two days" : `in ${days} days`} />
         <Tile label="New views" value={count(gained(views))} sub={gained(views) == null ? "needs readings on two days" : `in ${days} days`} />
@@ -455,14 +421,15 @@ export function Analysis({ m, app, today, days }: Props & { days: number }) {
         <Tile label="Plan kept" value={k.due ? `${Math.floor((k.done / k.due) * 100)}%` : "—"} sub={k.due ? `${k.done} of ${k.due} due were done` : "nothing due yet"} />
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="Followers">{chart(followers, "Followers per day", "Needs a key, added under Channels.")}</Card>
+        <Card title="Followers">{chart(followers, "Followers per day", "Needs a key, added on the YouTube or Instagram page.")}</Card>
         <Card title="Views" hint="Running total. History starts with the first reading; earlier days stay empty.">{chart(views, "Total views per day", "No channel has been read yet.")}</Card>
-        <Card title="Activities per week" hint="By the Monday each week starts. The last two weeks are still to come.">
-          <TimeChart days={w.map((x) => x.week)} kind="bars" stacked format="int" label="Activities per week" series={[{ name: "Done", color: "#199e70", values: w.map((x) => x.done) }, { name: "Planned", color: "#6b6a64", values: w.map((x) => x.planned) }]} />
-        </Card>
-        <Card title="What was done, by type"><BreakdownBars items={byKind(inRange, KINDS)} color={appOf(app).color} format="int" /></Card>
       </div>
-      <Card title="Best posts and videos" hint="By views, of everything read so far, whatever the period.">
+      <section className="dash-card px-5 sm:px-6" aria-label="More about reach">
+        <Fold title="Activities per week" value="Done and planned">
+          <TimeChart days={w.map((x) => x.week)} kind="bars" stacked format="int" label="Activities per week" series={[{ name: "Done", color: "#199e70", values: w.map((x) => x.done) }, { name: "Planned", color: "#6b6a64", values: w.map((x) => x.planned) }]} />
+        </Fold>
+        <Fold title="What was done, by type" value={`${days} days`}><BreakdownBars items={byKind(inRange, KINDS)} color={appOf(app).color} format="int" /></Fold>
+      <Fold title="Best posts and videos" value="By views, whatever the period">
         {top.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-sm">
@@ -481,10 +448,11 @@ export function Analysis({ m, app, today, days }: Props & { days: number }) {
             </table>
           </div>
         ) : <Empty>Nothing has been read yet.</Empty>}
-      </Card>
-      <Card title="Typical views by publishing day" hint="The middle value for each weekday, for weekdays with at least three items. A hint, not proof: older items have had longer to be watched.">
+      </Fold>
+      <Fold title="Typical views by publishing day" value="A hint, not proof">
         <Weekdays posts={posts} color={appOf(app).color} />
-      </Card>
+      </Fold>
+      </section>
     </>
   );
 }
@@ -511,10 +479,9 @@ export function ControlsView({ m }: { m: Marketing }) {
       <Card title={m.controls.paused ? "All marketing is paused" : "Marketing is allowed"} hint="Holds every post and comment, for every app. Nothing already published is touched.">
         <PauseAll paused={m.controls.paused} version={m.controls.version} />
       </Card>
-      <Card title="Rules for every app" hint="Claude checks these before posting anything. Times are India time.">
-        <ControlsForm stored={m.controls} />
-      </Card>
-      <Card title="Per channel" hint="Open a channel to turn it on or off, or to change its limits and goal.">
+      <section className="dash-card px-5 sm:px-6" aria-label="Rules">
+      <Fold title="Rules for every app" value="Claude checks these before posting"><ControlsForm stored={m.controls} /></Fold>
+      <Fold title="Per channel" value="On or off, limits and goal">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left text-sm">
             <thead><tr className="text-xs" style={soft}>{["App", "Channel", "Marketing", "Most per day", "Most per week"].map((h) => <th key={h} scope="col" className="pb-2 pr-4 font-medium">{h}</th>)}</tr></thead>
@@ -531,7 +498,8 @@ export function ControlsView({ m }: { m: Marketing }) {
             </tbody>
           </table>
         </div>
-      </Card>
+      </Fold>
+      </section>
     </>
   );
 }

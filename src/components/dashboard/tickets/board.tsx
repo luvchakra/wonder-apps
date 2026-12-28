@@ -15,7 +15,7 @@ const COLUMNS = Object.keys(STANDS) as Stand[];
 const LATEST = 20;
 
 /** The Kanban board: one column per status. A move shows at once and goes back if it can't be saved. */
-export function TicketBoard({ tickets, apps }: { tickets: Ticket[]; apps: { id: string; name: string }[] }) {
+export function TicketBoard({ tickets, apps, only }: { tickets: Ticket[]; apps: { id: string; name: string }[]; only?: string }) {
   const params = useSearchParams();
   const { save, note } = useSave();
   const [q, setQ] = useState("");
@@ -54,7 +54,7 @@ export function TicketBoard({ tickets, apps }: { tickets: Ticket[]; apps: { id: 
   const needle = q.trim().toLowerCase();
   const found = tickets.filter(
     (t) =>
-      (!get("app") || t.app === get("app")) &&
+      (!(only ?? get("app")) || t.app === (only ?? get("app"))) &&
       (!get("owner") || t.who === get("owner") || (t.who === "both" && ["you", "claude"].includes(get("owner")))) &&
       (!get("priority") || String(priorityOf(t)) === get("priority")) &&
       (!needle || [t.id, t.title, t.next, t.area].join(" ").toLowerCase().includes(needle)),
@@ -70,7 +70,7 @@ export function TicketBoard({ tickets, apps }: { tickets: Ticket[]; apps: { id: 
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input type="search" aria-label="Search tickets" placeholder="Search by number or words" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} max-w-xs`} style={fieldStyle} />
-        {pick("app", "App", "All apps", apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>))}
+        {only ? null : pick("app", "App", "All apps", apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>))}
         {pick("owner", "Owner", "All owners", options(OWNER))}
         {pick("priority", "Priority", "All priorities", options(PRIORITY))}
         {note}

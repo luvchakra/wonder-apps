@@ -18,7 +18,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     <PlansPage title={ticketNumber(id)}>
       {(plans) => {
         const t = plans.issues.find((x) => x.id.toLowerCase() === id.toLowerCase());
-        const all = <Link href="/dashboard/tickets" className="shrink-0 text-sm underline underline-offset-2">All tickets</Link>;
+        const all = <Link href={`/dashboard/tickets?app=${t?.app ?? ""}`} className="shrink-0 text-sm underline underline-offset-2">All tickets</Link>;
         if (!t) notFound();
         const app = t.app === "hub" ? "Shared" : (plans.businesses.find((b) => b.id === t.app)?.name ?? t.app);
         return (

@@ -6,7 +6,7 @@ import { SECTION_TITLES, type AppDashboard, type AppSnapshot, type SectionId, ty
 import { daysIn } from "@/lib/dashboard/window";
 import { CohortGrid, TimeChart, type ChartSeries } from "./charts";
 import { asOfLabel } from "./StoreNotice";
-import { BreakdownBars, Card, Empty, FunnelBars, StatTile, StatusPill } from "./parts";
+import { BreakdownBars, Card, Empty, Fold, FunnelBars, StatTile, StatusPill } from "./parts";
 
 /** Fixed categorical order (dark-surface steps) for stacked series inside one app. */
 const SLOTS = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#9085e9", "#008300", "#e66767"];
@@ -109,9 +109,9 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
         (() => {
           const chart = toChart(heroSeries, snap, w, color);
           return chart ? (
-            <Card title={heroSeries.label} hint={heroSeries.hint}>
+            <section className="dash-card px-5 sm:px-6" aria-label={heroSeries.label}><Fold title={heroSeries.label}>
               <TimeChart days={chart.days} series={chart.series} format={heroSeries.format} kind={heroSeries.style ?? "area"} stacked={heroSeries.stacked} label={`${app.slug}-${heroSeries.id}`} height={240} />
-            </Card>
+            </Fold></section>
           ) : null;
         })()
       ) : null}

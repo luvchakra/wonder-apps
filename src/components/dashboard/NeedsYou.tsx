@@ -3,8 +3,9 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { zonedDate } from "@/lib/dashboard/window";
+import type { AppTab } from "@/lib/dashboard/menu";
 import { APPS } from "@/lib/marketing/schema";
-import { readMarketing } from "@/lib/marketing/store";
+import { readMarketingOnce } from "@/lib/marketing/store";
 import { readPlansOnce } from "@/lib/plans/store";
 import { summarize } from "@/lib/plans/ticket-summary";
 import { ticketNumber } from "@/lib/plans/tickets";
@@ -47,17 +48,17 @@ const Frame = ({ children }: { children: ReactNode }) => (
 /** Shown while the tickets and marketing are being read. */
 export const NeedsYouWaiting = () => <Frame><p className="border-t py-3.5 text-sm" style={{ borderColor: "var(--d-line)", color: "var(--d-ink-3)" }}>Reading…</p></Frame>;
 
-/** Everything that waits for the founder, first on the Home page. Something that couldn't be read says so, and never "nothing". */
-export async function NeedsYou({ numbers }: { numbers: Need[] | null }) {
-  const [{ state, plans }, m] = await Promise.all([readPlansOnce(), readMarketing()]);
+/** Everything that waits for the founder, first on every overview: all apps, or one. Something that couldn't be read says so, and never "nothing". */
+export async function NeedsYou({ numbers, tab }: { numbers?: Need[] | null; tab?: AppTab }) {
+  const [{ state, plans }, m] = await Promise.all([readPlansOnce(), readMarketingOnce()]);
   const unread = "Couldn't be read just now";
-  const tickets = summarize(plans.issues, []).you.map((t) => ({ key: t.id, title: t.title, tag: ticketNumber(t.id), href: `/dashboard/tickets/${ticketNumber(t.id)}` }));
-  const marketing = marketingNeeds(m, zonedDate(new Date(), dashboardConfig.timeZone())).map((a) => ({ key: a.id, title: a.ask || a.title, tag: APPS.find((x) => x.id === a.app)?.name, href: `/dashboard/marketing/activities?app=${a.app}` }));
+  const tickets = summarize(plans.issues.filter((t) => !tab || t.app === tab.plan), []).you.map((t) => ({ key: t.id, title: t.title, tag: ticketNumber(t.id), href: `/dashboard/tickets/${ticketNumber(t.id)}` }));
+  const marketing = marketingNeeds(m, zonedDate(new Date(), dashboardConfig.timeZone())).filter((a) => !tab || a.app === tab.marketing).map((a) => ({ key: a.id, title: a.ask || a.title, tag: tab ? undefined : APPS.find((x) => x.id === a.app)?.name, href: `/dashboard/marketing?app=${a.app}` }));
   return (
     <Frame>
-      <Group label="Tickets" list={tickets} all="/dashboard/tickets?owner=you&status=active#list" problem={state === "ok" ? undefined : unread} />
-      <Group label="Marketing" list={marketing} all="/dashboard/marketing/activities" problem={m.state === "ok" ? undefined : unread} />
-      <Group label="Numbers" list={numbers ?? []} problem={numbers ? undefined : unread} />
+      <Group label="Tickets" list={tickets} all={`/dashboard/tickets?${tab ? `app=${tab.plan}&` : ""}owner=you&status=active#list`} problem={state === "ok" ? undefined : unread} />
+      {tab && !tab.modules.some((x) => x.label === "Marketing") ? null : <Group label="Marketing" list={marketing} all={`/dashboard/marketing${tab ? `?app=${tab.marketing}` : ""}`} problem={m.state === "ok" ? undefined : unread} />}
+      {numbers === undefined ? null : <Group label="Numbers" list={numbers ?? []} problem={numbers ? undefined : unread} />}
     </Frame>
   );
 }

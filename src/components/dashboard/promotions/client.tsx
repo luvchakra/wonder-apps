@@ -10,7 +10,7 @@ import { APPS, brand as brandShape, DAILY_MAX, LOGO_MAX, parseRecipients, PER_PE
 import type { SendResult } from "@/lib/promotions/send";
 import type { History, Mailbox, StoredBrand, StoredWording } from "@/lib/promotions/store";
 
-type Props = { mailbox: Mailbox | null; brands: StoredBrand[]; emails: StoredWording[]; history: History; me: string; startApp?: AppId };
+type Props = { mailbox: Mailbox | null; brands: StoredBrand[]; emails: StoredWording[]; history: History; me: string; startApp?: AppId; /** Only that app: no choice of another. */ only?: boolean };
 type Reply = Partial<SendResult> & { ok?: boolean; error?: string; id?: string; added?: number };
 const VIEWS = ["Send", "Wording", "Branding", "Mailbox"] as const;
 const ink2 = { color: "var(--d-ink-2)" };
@@ -96,7 +96,7 @@ export function Promotions(p: Props) {
           <button key={v} type="button" aria-current={v === view ? "page" : undefined} onClick={() => open(v)} className={`${btn} shrink-0`} style={v === view ? solid : outline}>{v}</button>
         ))}
       </nav>
-      {view === "Mailbox" ? null : (
+      {view === "Mailbox" || p.only ? null : (
         <Field name="App">
           {(id) => (
             <select id={id} value={app} onChange={(e) => { saving.setMsg(null); setApp(e.target.value as AppId); }} className={`${field} max-w-xs`} style={fieldStyle}>

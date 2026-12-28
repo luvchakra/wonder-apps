@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { MENU } from "../src/lib/dashboard/menu";
+import { expect, test } from "@playwright/test";
+import { APP_TABS, MORE, TABS } from "../src/lib/dashboard/menu";
 import { makeSessionToken } from "../src/lib/dashboard/tokens";
 
 /**
@@ -13,7 +13,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/more", "/dashboard/waysofwise", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -107,12 +107,6 @@ test.describe("without a session", () => {
   });
 });
 
-/** Opens an entry of the menu, then one of its pages. */
-async function open(page: Page, section: string, name?: string) {
-  await page.getByRole("navigation", { name: "Dashboard", exact: true }).getByRole("link", { name: section, exact: true }).click();
-  if (name) await page.getByRole("link", { name, exact: true }).click();
-}
-
 test.describe("with a session", () => {
   test.beforeEach(async ({ context }) => {
     const token = makeSessionToken("e2e@example.invalid");
@@ -120,7 +114,7 @@ test.describe("with a session", () => {
     await context.setExtraHTTPHeaders({ cookie: `${COOKIE}=${token}` });
   });
 
-  test("Home opens with what needs you, a Refresh button and an empty state when nothing is stored", async ({ page }) => {
+  test("The shared overview opens with what needs you, a Refresh button and an empty state when nothing is stored", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("button", { name: "Refresh" })).toBeVisible();
@@ -136,54 +130,66 @@ test.describe("with a session", () => {
       await page.goto(`/dashboard/${slug}`);
       await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
     }
+    // An app without stored numbers still has its tab.
+    await page.goto("/dashboard/waysofwise");
+    await expect(page.getByRole("heading", { name: "The Ways of the Wise" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "At a glance" }).getByRole("link")).toHaveCount(4);
   });
 
-  test("the menu has six entries and leads to every page, on a computer and a phone", async ({ page }) => {
-    test.setTimeout(120_000);
+  test("a Shared tab and one per app lead to every module, on a computer and a phone", async ({ page }) => {
+    test.setTimeout(240_000);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/dashboard");
       const nav = page.getByRole("navigation", { name: "Dashboard", exact: true });
-      await expect(nav.getByRole("link")).toHaveText(MENU.map((s) => s.label));
-      for (const link of await nav.getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 1 });
-      for (const s of MENU.slice(1)) {
-        await nav.getByRole("link", { name: s.label, exact: true }).click();
-        for (const p of s.pages) {
-          const link = page.getByRole("link", { name: p.label, exact: true }).filter({ visible: true }).first();
+      const tabs = TABS.map((t) => nav.getByRole("link", { name: t.name, exact: true }));
+      for (const tab of tabs) await expect(tab).toBeInViewport({ ratio: 1 });
+      // Every view on the computer; on a phone the first of each module, in two tabs.
+      for (const [i, t] of TABS.entries()) {
+        if (width === 390 && i > 1) break;
+        await tabs[i].click();
+        await expect(tabs[i]).toHaveAttribute("aria-current", "true");
+        for (const m of t.modules) {
+          const link = page.getByRole("link", { name: m.label, exact: true, includeHidden: false }).and(page.locator("nav[aria-label=Dashboard] a, nav[aria-label$=modules] a")).filter({ visible: true });
           await link.click();
-          await expect(page).toHaveURL(new RegExp(`${p.href}$`));
           await expect(link).toHaveAttribute("aria-current", "page");
-          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          for (const v of width === 390 ? m.views.slice(0, 1) : m.views) {
+            if (m.views.length > 1) await page.getByRole("navigation", { name: m.label, exact: true }).getByRole("link", { name: v.label, exact: true }).click();
+            await expect(page).toHaveURL((u) => `${u.pathname}${u.search}` === v.href);
+            await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+            await expect(tabs[i]).toHaveAttribute("aria-current", "true");
+          }
         }
       }
     }
   });
 
-  test("the apps' numbers are switched on the page", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Apps");
-    await expect(page).toHaveURL(/\/dashboard\/wonderapps$/);
-    const app = page.getByRole("navigation", { name: "Numbers" }).getByRole("link", { name: "WonderID" });
-    await app.click();
-    await expect(page).toHaveURL(/\/dashboard\/wonderid$/);
-    await expect(app).toHaveAttribute("aria-current", "page");
+  test("pages taken off the menu are one tap away", async ({ page }) => {
+    for (const m of MORE) {
+      await page.goto("/dashboard/more");
+      await page.getByRole("link", { name: m.label }).click();
+      await expect(page).toHaveURL(new RegExp(`${m.href}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
+  });
+
+  test("older addresses open the app's tab", async ({ page }) => {
+    const works = page.getByRole("navigation", { name: "Dashboard", exact: true }).getByRole("link", { name: APP_TABS[0].name, exact: true });
+    for (const path of ["/dashboard/marketing/activities?app=wonderworks", "/dashboard/tickets?app=works", "/dashboard/plans/market?app=works", "/dashboard/careers"]) {
+      await page.goto(path);
+      await expect(works, path).toHaveAttribute("aria-current", "true");
+    }
   });
 
   test("every plans page opens and says why there is nothing to show", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Plans");
-    await expect(page).toHaveURL(/\/dashboard\/plans$/);
-    for (const name of ["Go live", "Go to market", "Shortlist", "Documents", "Backlog"]) {
-      const tab = page.getByRole("link", { name, exact: true });
-      await tab.click();
-      await expect(tab).toHaveAttribute("aria-current", "page");
+    for (const path of ["", "/market", "/shortlist", "/documents", "/backlog", "?app=works"]) {
+      await page.goto(`/dashboard/plans${path}`);
       await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
     }
   });
 
   test("the tickets pages open and say why there is nothing to show", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Tickets");
+    await page.goto("/dashboard/tickets");
     await expect(page).toHaveURL(/\/dashboard\/tickets$/);
     await expect(page.getByRole("heading", { name: "Plans aren't available on this deployment" })).toBeVisible();
     await page.goto("/dashboard/tickets/app-1");
@@ -192,13 +198,11 @@ test.describe("with a session", () => {
   });
 
   test("Releases and the change requests open and say why there is nothing to show", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Apps", "Releases");
+    await page.goto("/dashboard/cicd");
     await expect(page).toHaveURL(/\/dashboard\/cicd$/);
     await expect(page.getByRole("heading", { name: "Releases", level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: /aren.t available on this deployment/ })).toBeVisible();
-    await page.goto("/dashboard/tickets");
-    const tab = page.getByRole("link", { name: "Changes", exact: true });
+    const tab = page.getByRole("link", { name: "Change requests", exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: /aren.t available on this deployment/ })).toBeVisible();
@@ -210,8 +214,7 @@ test.describe("with a session", () => {
   });
 
   test("Pitch decks opens and says why there is nothing to show", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Plans", "Pitch decks");
+    await page.goto("/dashboard/pitch");
     await expect(page).toHaveURL(/\/dashboard\/pitch$/);
     await expect(page.getByRole("heading", { name: "Pitch decks aren't available on this deployment" })).toBeVisible();
   });
@@ -222,15 +225,13 @@ test.describe("with a session", () => {
   });
 
   test("Connections opens and says why nothing can be stored", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Settings", "Connections");
+    await page.goto("/dashboard/connections");
     await expect(page).toHaveURL(/\/dashboard\/connections$/);
     await expect(page.getByRole("heading", { name: "Connections isn't available on this deployment" })).toBeVisible();
   });
 
   test("Emails opens and says why no address can be changed", async ({ page, request }) => {
-    await page.goto("/dashboard");
-    await open(page, "Settings", "Emails");
+    await page.goto("/dashboard/emails");
     await expect(page).toHaveURL(/\/dashboard\/emails$/);
     await expect(page.getByRole("heading", { name: "Emails aren't available on this deployment" })).toBeVisible();
     const res = await request.post("/api/dashboard/emails", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
@@ -238,8 +239,7 @@ test.describe("with a session", () => {
   });
 
   test("Promotions opens and says why nothing can be sent", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Marketing", "Promotions");
+    await page.goto("/dashboard/promotions");
     await expect(page).toHaveURL(/\/dashboard\/promotions$/);
     await expect(page.getByRole("heading", { name: "Promotions aren't available on this deployment" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Review and send" })).toHaveCount(0);
@@ -250,14 +250,12 @@ test.describe("with a session", () => {
     expect(res.status()).toBe(403);
   });
 
-  test("the Marketing menu opens its pages and says why there is nothing to show", async ({ page }) => {
-    await page.goto("/dashboard");
-    await open(page, "Marketing");
-    for (const [link, path] of [["Overview", ""], ["Plan and rules", "/plan"], ["Rules", "/controls"], ["Channels", "/youtube"], ["Instagram", "/instagram"], ["Activities", "/activities"], ["Results", "/analysis"], ["New members", "/members"]]) {
-      await page.getByRole("link", { name: link, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`/dashboard/marketing${path}$`));
-      await expect(page.getByRole("heading", { name: "Marketing isn't available on this deployment" })).toBeVisible();
-    }
+  test("the Marketing pages open and say why there is nothing to show", async ({ page }) => {
+    for (const path of ["", "/plan", "/controls", "/youtube", "/instagram", "/activities", "/analysis", "/members"])
+      for (const app of ["", "?app=wonderworks"]) {
+        await page.goto(`/dashboard/marketing${path}${app}`);
+        await expect(page.getByRole("heading", { name: "Marketing isn't available on this deployment" })).toBeVisible();
+      }
     expect((await page.request.get("/dashboard/marketing/unknown")).status()).toBe(404);
   });
 
