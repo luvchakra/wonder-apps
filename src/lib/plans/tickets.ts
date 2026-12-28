@@ -74,8 +74,7 @@ export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
 export const remindersDue = (l: Ticket[], today: string) =>
   sortTickets(l.filter((t) => t.status !== "done" && t.remind && t.remind <= today)).sort((a, b) => a.remind!.localeCompare(b.remind!));
 
-export const SORTS = { priority: "Priority", severity: "Severity", due: "Due date", updated: "Last changed", number: "Number" } as const;
-export type Sort = keyof typeof SORTS;
+export type Sort = "priority" | "severity" | "due" | "updated" | "number";
 
 const sev = (t: Ticket) => t.severity ?? 3;
 const newest = (a: Ticket, b: Ticket) => b.updatedAt.localeCompare(a.updatedAt);

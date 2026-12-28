@@ -213,6 +213,11 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   refuses a change it can't record; a change made straight in the database must add its own entry.
 - The top of the list page sums up where things stand (`src/lib/plans/ticket-summary.ts`), always from the
   stored tickets: in words, by status for each app, what needs the founder, and what is critical and open.
+- Every column of the list sorts and filters (`src/lib/plans/ticket-lists.ts`, `list.tsx`): from its heading on a
+  wide screen, under "Filter and sort" on a phone. A new column is one entry in `COLUMNS`. The view is in the
+  page's address; the search words are not, because they can quote a ticket.
+- A saved list is a `lists` plan record: a name, the view's address (`query`) and the search words (`q`). It is the
+  same on every device, and opens in the tab it was saved in. Deleting one sets `removed`.
 - The Kanban board (`board.tsx`) has a column per status, plus Parked. An empty "Dependent on" column is hidden. Moving a card saves the status (or
   `parked`) like any other edit, so it is in the audit history. Dragging works with a mouse, and each card also has a menu.
 - `remind` (`YYYY-MM-DD`, set on the ticket) brings a ticket back, parked ones included. From that day in India it is
