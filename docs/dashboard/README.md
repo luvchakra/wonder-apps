@@ -84,7 +84,8 @@ back-filled; until two days exist the cards say so.
 If the daily run can't store the numbers, or a connected product is unreachable or only partly
 read, the addresses in `DASHBOARD_ALLOWED_EMAILS` get one email that day
 (`src/lib/dashboard/alerts.ts`). Only the morning run emails; the later runs carry `?run=` and stay quiet. Each product is stored as soon as it has been
-read. One that takes more than 90 seconds counts as not reached, so it can't cost the others their numbers. A product that was never connected doesn't trigger it.
+read. One that takes more than 100 seconds counts as not reached, so it can't cost the others their numbers. A product is also left alone after two queries that ran out
+of time, and one marked `oneAtATime` is read one query at a time. A product that was never connected doesn't trigger it.
 
 The morning progress reading (`/api/cron/progress`) does the same when a product's public tracker can't be read or stored: the public pages keep the last good figures, so the email is the only sign. The footer's "as of" date is the oldest of the products' last readings.
 
