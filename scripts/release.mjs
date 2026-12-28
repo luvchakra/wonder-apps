@@ -330,6 +330,27 @@ export function resultOf(outcome, flags) {
   return { status, suites, ...extra };
 }
 
+/** Ended by a time limit or never ended: nobody's fault in the change, so it is worth a second try. */
+const hung = (result) => ["cancelled", "timed_out", "missing"].includes(result);
+
+/**
+ * Checks of an open pull request that hung run once more, the whole run, because its merge waits in there too.
+ * The second time the founder is told. Checks cancelled by a newer commit don't count: only the newest commit is
+ * looked at. After a day it is left alone, so that no forgotten pull request merges by surprise.
+ */
+async function tryAgain() {
+  const over = async (id) => (await github(`actions/runs/${id}`)).status === "completed";
+  for (let s = 0; env.HUNG_RUN && s < 120 && !(await over(env.HUNG_RUN)); s += 5) await wait(5);
+  for (const pr of await github("pulls?state=open&per_page=100")) {
+    if (pr.draft || pr.head.repo?.full_name !== env.GITHUB_REPOSITORY) continue;
+    const { workflow_runs: [r] } = await github(`actions/workflows/${env.CI_WORKFLOW || "ci.yml"}/runs?head_sha=${pr.head.sha}&event=pull_request&per_page=1`);
+    if (!r || !hung(r.conclusion) || Date.now() - Date.parse(r.created_at) > 24 * 3_600_000) continue;
+    console.log(`#${pr.number}: its checks hung, try ${r.run_attempt}`);
+    if (r.run_attempt > 1) await portal({ action: "stuck", pr: pr.number, sha: pr.head.sha, run: r.html_url }).catch((e) => console.log(e.message));
+    else await github(`actions/runs/${r.id}/rerun`, {}).catch((e) => console.log(e.message));
+  }
+}
+
 /* ------------------------------------------------------------ the commands */
 
 const commands = {
@@ -372,6 +393,9 @@ const commands = {
     // A job that is missing or never ended counts as failed.
     const needs = Object.fromEntries(names.map((n) => [n, { result: jobs.find((j) => j.name === n)?.conclusion ?? "missing" }]));
     await report("finished", Object.fromEntries(Object.entries(needs).map(([n, j]) => [n === "Stored data" ? "stored-data" : n, j])));
+
+    // GitHub hung and the time limit ended a check. This run can only start again once it is over, so another one does it.
+    if (Object.values(needs).some((j) => hung(j.result))) await github("actions/workflows/release-approved.yml/dispatches", { ref: "main", inputs: { run: String(env.GITHUB_RUN_ID) } }).catch((e) => console.log(e.message));
 
     const now = await github(`pulls/${pr.number}`);
     const { workflow_runs: nightly } = env.NIGHTLY ? await github(`actions/workflows/${env.NIGHTLY}/runs?branch=main&status=completed&per_page=20`) : { workflow_runs: [] };
@@ -584,6 +608,7 @@ const commands = {
   },
 
   async next() {
+    await tryAgain().catch((e) => console.log(`Checks that hung: ${e.message}`));
     let { approved, busy, recheck = [], beside = [] } = await portal({ action: "next" });
     const start = (workflow, sha) => github(`actions/workflows/${workflow}/dispatches`, { ref: "main", inputs: { sha } }).catch((e) => console.log(e.message));
     // Live, but nobody started its tests: the portal put it live itself, or the start was lost.

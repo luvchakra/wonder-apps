@@ -6,9 +6,9 @@ import { test } from "node:test";
 
 /** scripts/release.mjs against stand-ins for the portal, GitHub and the live site. */
 const sha = "b".repeat(40);
-type World = { statuses?: [string, string][]; goesLiveAfter?: number; portal?: Record<string, object>; env?: Record<string, string>; mergedAt?: string };
+type World = { statuses?: [string, string][]; goesLiveAfter?: number; portal?: Record<string, object>; env?: Record<string, string>; mergedAt?: string; checks?: object };
 
-async function run(command: string, { statuses = [], goesLiveAfter = Infinity, portal = {}, env = {}, mergedAt = "2026-01-01T00:00:00Z" }: World) {
+async function run(command: string, { statuses = [], goesLiveAfter = Infinity, portal = {}, env = {}, mergedAt = "2026-01-01T00:00:00Z", checks }: World) {
   const seen: string[] = [];
   let asked = 0;
   let looked = 0;
@@ -31,6 +31,9 @@ async function run(command: string, { statuses = [], goesLiveAfter = Infinity, p
       const started = /workflows\/([\w-]+)\.yml\/dispatches/.exec(req.url!)?.[1];
       if (started) seen.push(`starts ${started} ${json.inputs.sha[0]}`);
       if (req.url!.endsWith("/commits/main")) return reply({ sha: "c".repeat(40), commit: { committer: { date: mergedAt } } });
+      if (req.url!.includes("/pulls?state=open")) return reply([{ number: 3, draft: false, head: { sha, repo: { full_name: "o/r" } } }, { number: 4, draft: true, head: { sha, repo: { full_name: "o/r" } } }, { number: 5, draft: false, head: { sha, repo: { full_name: "x/r" } } }]);
+      if (req.url!.includes("/workflows/ci.yml/runs")) return reply({ workflow_runs: checks ? [{ id: 9, created_at: new Date().toISOString(), html_url: "https://github.com/o/r/actions/runs/9", ...checks }] : [] });
+      if (req.url!.endsWith("/runs/9/rerun")) seen.push("runs the checks again");
       if (req.url!.endsWith("/pulls")) return reply([{ number: 3, title: "A change" }] as object);
       if (req.url!.includes("/statuses/")) seen.push(`gate ${json.state}`);
       return reply({ value: "token" });
@@ -97,6 +100,15 @@ test("a merge nothing has started is started by the next look, once it is ten mi
   assert.deepEqual((await run("next", { portal: { next, merged: { started: false, unbuilt: true } } })).seen, ["next", "merged"]);
   assert.deepEqual((await run("next", { portal: { next }, mergedAt: new Date().toISOString() })).seen, ["next"]);
   assert.match((await run("merged", { portal: { merged: { started: false, holds: false } } })).out, /START=true/);
+});
+
+test("checks that hung run once more, and the second time the portal is told", async () => {
+  const next = async (checks: object) => (await run("next", { portal: { next: { approved: [], beside: [] }, merged: { started: true } }, checks })).seen.slice(0, -2);
+  assert.deepEqual(await next({ conclusion: "cancelled", run_attempt: 1 }), ["runs the checks again"]);
+  assert.deepEqual(await next({ conclusion: "cancelled", run_attempt: 2 }), ["stuck"]);
+  assert.deepEqual(await next({ conclusion: "failure", run_attempt: 1 }), [], "a real failure is for whoever wrote it");
+  assert.deepEqual(await next({ conclusion: null, run_attempt: 1 }), [], "still running");
+  assert.deepEqual(await next({ conclusion: "cancelled", run_attempt: 1, created_at: "2026-01-01T00:00:00Z" }), [], "forgotten long ago");
 });
 
 test("tests nobody started beside a live version are started by the next look", async () => {
