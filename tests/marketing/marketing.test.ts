@@ -7,6 +7,7 @@ import { parseFeed, readChannel, ReadProblem } from "@/lib/marketing/read";
 import { heldBy, weekStart } from "@/lib/marketing/rules";
 import { activity, change, defaultAccount, defaultControls, parseChannel, settledStatus, type Activity } from "@/lib/marketing/schema";
 import { moved, shape, withKnown, type Day, type StoredActivity, type StoredPost } from "@/lib/marketing/store";
+import { channelRows } from "@/lib/marketing/channels";
 import { videoRows, videoTally } from "@/lib/marketing/videos";
 
 const UC = "UCaaaaaaaaaaaaaaaaaaaaaa";
@@ -242,6 +243,48 @@ test("each marketing video is one row, built from its activities", () => {
   assert.deepEqual(Object.entries(rows[1].cells).map(([k, c]) => [k, c!.state]), [["reel-en", "live"], ["short-en", "planned"], ["full-en", "making"], ["reel-hi", "ready"]]);
   assert.deepEqual(videoTally(rows), { live: 2, planned: 2, ready: 1, making: 1 });
   assert.deepEqual(videoRows(l, "wonderark"), []);
+});
+
+test("each channel shows what is live, still to go and next", () => {
+  const link = "https://example.com/v";
+  const ch = (platform: "youtube" | "instagram", mode: "on" | "paused" = "on") => ({ app: "wonderworks" as const, platform, mode, url: link });
+  const video = { subject: "Jobs", lang: "en" as const };
+  const l = [
+    act({ id: "1", kind: "short", status: "done", day: "2026-12-27", link }),
+    act({ id: "2", kind: "video", time: "09:00" }),
+    act({ id: "3", kind: "video", time: "19:00" }),
+    act({ id: "4", kind: "short", status: "planned", day: "2027-01-05" }),
+    act({ id: "5", kind: "short", status: "running", series: { times: ["20:00"], parts: [{ title: "A", link }, { title: "B", link: "" }] } }),
+    ...(["comment", "post", "lesson"] as const).map((kind) => act({ id: kind, kind })),
+    act({ id: "6", kind: "short", status: "idea" }), act({ id: "7", kind: "short", status: "skipped" }),
+    act({ id: "8", kind: "short", platform: "instagram", day: "2026-12-30" }),
+    act({ id: "9", app: "wonderark", kind: "short", status: "planned", day: "", video }),
+    act({ id: "10", app: "wonderark", kind: "short", platform: "instagram", status: "planned", day: "", video }),
+    act({ id: "11", app: "wonderark", kind: "video", status: "planned", day: "", video, making: true }),
+  ];
+  const rows = channelRows(l, [{ ...ch("youtube"), comment: { text: "Upload limit.", on: "2026-12-28", until: "2026-12-28" } }, ch("instagram", "paused")], [], "2026-12-28", "10:00");
+  const by = (app: string, place: string | null) => rows.find((r) => r.app === app && r.place === place);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(by("wonderworks", "youtube"), {
+    app: "wonderworks", place: "youtube", out: 2, toGo: 4, ready: 0, next: { day: "2026-12-28", time: "19:00" }, today: 2, until: "2027-01-05",
+    comments: [{ text: "Upload limit.", on: "2026-12-28" }, { text: "1 should be out by now and isn't recorded." }],
+  });
+  assert.deepEqual([by("wonderworks", "instagram")?.next?.day, by("wonderworks", "instagram")?.comments[0].text.slice(0, 6)], ["2026-12-30", "Paused"]);
+  assert.deepEqual([by("wonderark", null)?.ready, by("wonderark", null)?.toGo, by("wonderark", null)?.next], [2, 0, null]);
+  assert.match(by("wonderark", null)!.comments[0].text, /accounts to be created/);
+  const old = channelRows(l, [{ ...ch("youtube"), comment: { text: "Old.", on: "2026-12-27", until: "2026-12-27" } }], [], "2026-12-28", "08:00");
+  assert.deepEqual(old.find((r) => r.place === "youtube")?.comments, []);
+});
+
+test("an app's emails count its campaigns and what the portal sent", () => {
+  const emails = { total: 96, sent: 8, portalFrom: "", next: "2026-12-28", time: "17:30", perDay: 10, until: "2027-01-07", replies: 1, bounces: 0, checked: "2026-12-28" };
+  const l = [act({ id: "1", platform: "email", kind: "email", status: "running", emails }), act({ id: "2", platform: "email", kind: "email", emails: { ...emails, total: 10, sent: 0, portalFrom: "2026-12-30", next: "", until: "", perDay: 0 } }), act({ id: "3", platform: "email", kind: "email" })];
+  const sends = [{ day: "2026-12-26", app: "wonderworks", sent: 8, unsure: 0 }, { day: "2026-12-30", app: "wonderworks", sent: 3, unsure: 1 }, { day: "2026-12-30", app: "wonderark", sent: 5, unsure: 0 }];
+  const [r] = channelRows(l, [], sends, "2026-12-28", "10:00");
+  assert.deepEqual([r.place, r.out, r.toGo, r.next?.time, r.until, r.mail?.perDay, r.mail?.replies, r.comments], ["email", 12, 94, "17:30", "2027-01-07", 10, 2, []]);
+  assert.match(channelRows(l, [], sends, "2026-12-28", "18:00")[0].comments[0].text, /isn't recorded yet/);
+  assert.match(channelRows(l, [], null, "2026-12-28", "10:00")[0].comments[0].text, /couldn't be read/);
+  assert.equal(activity.safeParse({ ...l[0], id: undefined, emails: { ...emails, sent: 97 } }).success, false);
 });
 
 test("an unfinished video is held and asks nothing of the founder", () => {
