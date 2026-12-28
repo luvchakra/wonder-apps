@@ -89,6 +89,7 @@ function idle(root: HTMLElement) {
 
 /** Tells the visitor how it ended, and takes the progress bar away. */
 export function say(root: HTMLElement, text: string, kind: "info" | "error" = "info") {
+  if (kind === "error") countTool("failed");
   idle(root);
   const box = el(root, "[data-status]");
   box.textContent = text;

@@ -80,6 +80,9 @@ export const wonderapps: AppDashboard = {
     { id: "tools-opened-by", kind: "breakdown", section: "engagement", format: "int", label: "Tools opened", from: by(toolOpened, (r) => pageName(r.name)) },
     { id: "tools-finished-by", kind: "breakdown", section: "engagement", format: "int", label: "Tools used to the end", from: by(is("done"), (r) => pageName(r.name)) },
 
+    { id: "tool-users-from", kind: "breakdown", section: "engagement", format: "int", label: "Where tool users came from", hint: "Files added to a tool, by the kind of website the visit came from.", from: by((r) => r.kind === "file" && !!r.detail.split("|")[1], (r) => r.detail.split("|")[1]) },
+    { id: "tool-errors-by", kind: "breakdown", section: "engagement", format: "int", label: "Tools that showed an error", hint: "Counted once per opened tool page.", from: by(is("failed"), (r) => pageName(r.name)) },
+
     { id: "clicks-by-app", kind: "breakdown", section: "product", format: "int", label: "Clicks to each app", from: by(is("click"), (r) => appName(r.name)) },
     { id: "clicks-by-page", kind: "breakdown", section: "product", format: "int", label: "Pages the clicks came from", from: by(is("click"), (r) => pageName(r.detail)) },
   ],

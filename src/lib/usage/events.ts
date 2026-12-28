@@ -49,11 +49,11 @@ export function pageKey(path: string): string | null {
 
 const event = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("view"), page: z.string().max(300), source: z.enum(SOURCES).optional() }),
-  z.object({ kind: z.enum(["file", "done"]), page: z.string().max(300) }),
+  z.object({ kind: z.enum(["file", "failed", "done"]), page: z.string().max(300), source: z.enum(SOURCES).optional(), after: z.string().max(300).optional() }),
   z.object({ kind: z.literal("click"), page: z.string().max(300), app: z.enum(APP_KEYS as [keyof typeof APP_HOSTS]) }),
 ]);
 
-export type Count = { kind: "view" | "visit" | "file" | "done" | "click"; name: string; detail: string };
+export type Count = { kind: "view" | "visit" | "file" | "done" | "failed" | "next" | "click"; name: string; detail: string };
 
 export const deviceOf = (ua: string) => (/iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ? "Tablet" : /Mobi|iPhone|Android/i.test(ua) ? "Phone" : "Computer");
 export const isBot = (ua: string) => !ua || /bot|crawl|spider|slurp|headless|lighthouse|preview|curl|python|monitor/i.test(ua);
@@ -67,5 +67,10 @@ export function countsFor(body: unknown, ua: string): Count[] {
   if (!page) return [];
   if (e.kind === "view") return [{ kind: "view", name: page, detail: "" }, ...(e.source ? [{ kind: "visit" as const, name: e.source, detail: deviceOf(ua) }] : [])];
   if (e.kind === "click") return [{ kind: "click", name: APP_HOSTS[e.app].slug, detail: page }];
-  return page.startsWith("/tools/") ? [{ kind: e.kind, name: page, detail: "" }] : [];
+  if (!page.startsWith("/tools/")) return [];
+  const before = e.after ? pageKey(e.after) : null;
+  return [
+    { kind: e.kind, name: page, detail: `${deviceOf(ua)}|${e.source ?? ""}` },
+    ...(before?.startsWith("/tools/") && before !== page ? [{ kind: "next" as const, name: page, detail: before }] : []),
+  ];
 }

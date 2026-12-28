@@ -40,7 +40,7 @@ type Base = {
 } & Reads;
 
 /** What is counted on this site itself (src/lib/usage/events.ts), as daily totals. */
-export type UsageKind = "view" | "visit" | "file" | "done" | "click";
+export type UsageKind = "view" | "visit" | "file" | "done" | "failed" | "next" | "click";
 export type SiteUsage = { since: string | null; rows: { day: string; kind: UsageKind; name: string; detail: string; n: number }[] };
 
 /** A product's metric is a query on its database; one of this site's own is worked out from its daily totals. Both give the same rows. */
