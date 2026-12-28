@@ -123,6 +123,8 @@ CI/CD page (or the change request that is live) → Roll back → choose the ver
 - The portal then checks the live site itself: it opens, and shows the right version. Tickets fixed by what was undone are reopened.
 - The rolled-back change is still on `main`. Fix or revert it; the next release that contains it
   waits for an answer, so the fault can't slip back.
+- After a rollback the page has a second button, **Put v… back**: the same version is live again in seconds, without a
+  new build, and tickets that were reopened close again. It is there until another release goes live.
 - Only the code goes back, **not the database**. The page warns when a version being undone changed
   stored data in a way the older one may not understand.
 - It needs a hosting key for the app, this site included: `/dashboard/cicd` → the app → Rollback key. It is stored

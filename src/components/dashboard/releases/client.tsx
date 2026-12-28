@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Undo2 } from "lucide-react";
+import { AlertTriangle, Redo2, Undo2 } from "lucide-react";
 import { btn, field, fieldStyle, outline, solid } from "@/components/dashboard/plans/client";
 
 /** Asks for the page again every 30 seconds while a change is moving and someone is looking, for at most 15 minutes: a tab left open costs server time. */
@@ -45,6 +45,8 @@ function useSend() {
 
 const ink2 = { color: "var(--d-ink-2)" };
 const ink3 = { color: "var(--d-ink-3)" };
+/** A button that does something, on a page of rows that only open. */
+const action = { background: "rgba(57,135,229,0.22)", border: "1px solid rgba(57,135,229,0.65)", color: "#fff" };
 
 export function AnswerForm({ id }: { id: number }) {
   const { busy, send, note: error } = useSend();
@@ -65,16 +67,37 @@ export function AnswerForm({ id }: { id: number }) {
 
 export type Target = { id: number; version: string; title: string; when: string; /** Changes to stored data made since that the older version may not understand. */ risky: string[] };
 
-/** Puts an earlier version back: choose it (the last one is chosen already), then confirm. */
-export function RollBack({ app, appName, now, targets }: { app: string; appName: string; now: string; targets: Target[] }) {
+/** Puts an earlier version back: choose it (the last one is chosen already), then confirm. After a rollback, `newer` goes back up the same way. */
+export function RollBack({ app, appName, now, targets, newer }: { app: string; appName: string; now: string; targets: Target[]; newer?: Pick<Target, "id" | "version" | "title"> }) {
   const router = useRouter();
   const { busy, send, note: error } = useSend();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"back" | "forward" | null>(null);
   const [to, setTo] = useState(targets[0]?.id);
   const [why, setWhy] = useState("");
   const t = targets.find((x) => x.id === to) ?? targets[0];
+  if (!t && !newer) return null;
+  const go = (id: number) => void send({ action: "rollback", app, to: id, note: why }, (r) => r.id && router.push(`/dashboard/tickets/changes/${r.id}`));
+  if (!open)
+    return (
+      <div className="flex flex-wrap gap-2">
+        {newer ? <button type="button" className={btn} style={solid} onClick={() => setOpen("forward")}><Redo2 className="size-4" aria-hidden />Put {newer.version} back</button> : null}
+        {t ? <button type="button" className={btn} style={action} onClick={() => setOpen("back")}><Undo2 className="size-4" aria-hidden />Roll back to {t.version}</button> : null}
+      </div>
+    );
+  if (open === "forward" && newer)
+    return (
+      <div className="grid w-full max-w-xl grid-cols-1 gap-3 rounded-2xl p-4 text-sm" style={{ background: "var(--d-card-2)", ...ink2 }}>
+        <p className="font-semibold" style={{ color: "#fff" }}>Put {newer.version} of {appName} back on the live site, in place of {now}?</p>
+        <p>{newer.version}: {newer.title}</p>
+        <p>It takes a few seconds. The live site is then checked.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={btn} style={solid} disabled={busy} onClick={() => go(newer.id)}>{busy ? "Starting…" : `Put ${newer.version} back`}</button>
+          <button type="button" className={btn} style={outline} disabled={busy} onClick={() => setOpen(null)}>Cancel</button>
+          {error}
+        </div>
+      </div>
+    );
   if (!t) return null;
-  if (!open) return <button type="button" className={btn} style={outline} onClick={() => setOpen(true)}><Undo2 className="size-4" aria-hidden />Roll back to {t.version}</button>;
   return (
     <div className="grid w-full max-w-xl grid-cols-1 gap-3 rounded-2xl p-4 text-sm" style={{ background: "var(--d-card-2)", ...ink2 }}>
       <p className="font-semibold" style={{ color: "#fff" }}>Roll {appName} back from {now} to {t.version}?</p>
@@ -93,8 +116,8 @@ export function RollBack({ app, appName, now, targets }: { app: string; appName:
         <textarea rows={2} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} className={field} style={fieldStyle} />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={btn} style={solid} disabled={busy} onClick={() => void send({ action: "rollback", app, to: t.id, note: why }, (r) => r.id && router.push(`/dashboard/tickets/changes/${r.id}`))}>{busy ? "Starting…" : `Roll back to ${t.version}`}</button>
-        <button type="button" className={btn} style={outline} disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+        <button type="button" className={btn} style={solid} disabled={busy} onClick={() => go(t.id)}>{busy ? "Starting…" : `Roll back to ${t.version}`}</button>
+        <button type="button" className={btn} style={outline} disabled={busy} onClick={() => setOpen(null)}>Cancel</button>
         {error}
       </div>
     </div>

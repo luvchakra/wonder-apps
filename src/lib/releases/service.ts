@@ -7,7 +7,7 @@ import { countSent, routesFor } from "@/lib/emails/store";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
-import { APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, LATE_MS, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, waits, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
+import { broughtBy, forwardTarget, APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, LATE_MS, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, waits, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -411,23 +411,25 @@ export async function answer(id: number, choice: "approved" | "rejected", note: 
 }
 
 /**
- * Puts an earlier version back on the live address. It gets a change request of its own; the switch runs
- * after the answer is sent, and the portal then checks the live site.
+ * Puts an earlier version back on the live address, or after a rollback the newer one again. It gets a line of its
+ * own in the day's change request; the switch runs after the answer is sent, and the portal then checks the live site.
  */
 export async function rollBack(app: AppId, toId: number, note: string, by: string, now = new Date()): Promise<{ ok: true; id: number } | { ok: false; status: number; error: string }> {
   const { state, changes } = await readReleases();
   if (state !== "ok") return { ok: false, status: 502, error: "The change requests can't be read, so nothing was changed. Try again." };
-  const to = rollbackTargets(changes, app).find((c) => c.id === toId);
+  const newer = forwardTarget(changes, app);
+  const forward = newer?.id === toId;
+  const to = forward ? newer : rollbackTargets(changes, app).find((c) => c.id === toId);
   const from = serving(changes, app);
   if (!to || !from) return { ok: false, status: 409, error: "That version can't be put back. Reload the page to see the ones that can." };
-  if (changes.some((c) => c.app === app && c.kind === "rollback" && c.state === "running")) return { ok: false, status: 409, error: "A rollback is already running for this app." };
+  if (changes.some((c) => c.app === app && c.kind === "rollback" && c.state === "running")) return { ok: false, status: 409, error: "The live version of this app is already being switched." };
   const hosting = await hostingFor(app).catch(() => null);
   if (!hosting) return { ok: false, status: 409, error: "There is no working hosting key for this app yet, so the portal can't switch its version." };
 
-  const undone = undoneBy(changes, to);
+  const undone = forward ? broughtBy(changes, to) : undoneBy(changes, to);
   const tickets = [...new Set(undone.flatMap((c) => c.tickets))].slice(0, 40);
-  let c: Change = { kind: "rollback", title: `Back to ${versionName(to)} from ${versionName(from)}`, state: "running", sha: to.sha, prs: to.prs, tickets, fixes: [], reasons: [], check: "", data: "none", release: to.release, liveUrl: to.liveUrl ?? from.liveUrl, rollback: from.rollback, settings: { tests: false, holds: false, live: (await settingsNow(app, changes.filter((c) => c.app === app))).live }, stages: {}, log: [], decision: { answer: "approved", by, at: now.toISOString(), note } };
-  c = logged(withStage(c, "golive", { status: "running" }, now), now, `Rollback asked for${note ? `: ${note}` : "."}`, by);
+  let c: Change = { kind: "rollback", ...(forward && { forward }), title: `${forward ? "Forward" : "Back"} to ${versionName(to)} from ${versionName(from)}`, state: "running", sha: to.sha, prs: to.prs, tickets, fixes: [], reasons: [], check: "", data: "none", release: to.release, liveUrl: to.liveUrl ?? from.liveUrl, rollback: from.rollback, settings: { tests: false, holds: false, live: (await settingsNow(app, changes.filter((c) => c.app === app))).live }, stages: {}, log: [], decision: { answer: "approved", by, at: now.toISOString(), note } };
+  c = logged(withStage(c, "golive", { status: "running" }, now), now, `${forward ? `Putting ${versionName(to)} back was` : "Rollback"} asked for${note ? `: ${note}` : "."}`, by);
   let id: number;
   let inGroup = "";
   try {
@@ -440,7 +442,9 @@ export async function rollBack(app: AppId, toId: number, note: string, by: strin
   }
 
   after(async () => {
-    const done = await switchTo(hosting, to.sha).catch((e: unknown) => ({ ok: false as const, why: e instanceof Error ? e.message : "The hosting service didn't answer." }));
+    // Vercel goes back with a rollback, and forward again with a promotion, which also ends the rollback there.
+    const change = forward ? promote(hosting, to.sha).then((ok) => (ok ? { ok, instant: true } : { ok, why: `Vercel didn't put ${versionName(to)} back. It comes back with this app's next release.` })) : switchTo(hosting, to.sha);
+    const done = await change.catch((e: unknown) => ({ ok: false as const, why: e instanceof Error ? e.message : "The hosting service didn't answer." }));
     const at = new Date();
     if (!done.ok) {
       const saved = await updateChange(id, (x) => stop(x, at, `The live site was not changed. ${done.why}`));
@@ -449,6 +453,11 @@ export async function rollBack(app: AppId, toId: number, note: string, by: strin
     }
     const live = await updateChange(id, (x) => nowLive(x, to.release!, at, done.instant ? "Switched to the version already built and tested." : "Built again from the same code, because only the latest earlier version is kept ready."));
     for (const u of undone) {
+      if (forward) {
+        await updateChange(u.id, (x) => logged({ ...x, state: "past", replacedBy: undefined }, at, `Live again with ${inGroup}.`, by));
+        await closeTickets(u.fixes);
+        continue;
+      }
       await updateChange(u.id, (x) => logged({ ...x, state: "rolledback", replacedBy: id }, at, `Rolled back to ${versionName(to)} with ${inGroup}.`, by));
       await reopenTickets(u.fixes, `Its fix was rolled back with ${inGroup}. Find what went wrong, fix it, and release it again.`);
     }

@@ -34,7 +34,7 @@ export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
       what: "It went live, and then a test of the live site failed. Visitors may see a problem.",
       steps: ["Open the live site and check that it works.", ...(c.kind === "change" ? ["If it is broken, open the change request and press Roll back. It takes a few seconds."] : []), ...(c.kind === "change" && c.rollback ? ["If this portal doesn't open, use the Earlier versions link: press the three dots beside the version before this one, then Instant Rollback."] : []), "Say “chase” in the project chat to have it fixed first."],
     };
-  if (c.kind === "rollback") return { what: "The rollback didn't finish. The live site may still show the version you wanted to leave.", steps: ["Open the live site and check it.", "Read why it stopped, then press Roll back again.", "Say “chase” in the project chat if it stops again."] };
+  if (c.kind === "rollback") return { what: `${c.forward ? "Putting the newer version back" : "The rollback"} didn't finish. The live site may still show the version you wanted to leave.`, steps: ["Open the live site and check it.", `Read why it stopped, then press ${c.forward ? "Put back" : "Roll back"} again.`, "Say “chase” in the project chat if it stops again."] };
   return { what: `It stopped at ${stage ? STAGE[stage].label : "the pipeline"}. The live site was not changed.`, steps: ["You don't need to test anything. Claude has to fix this.", "Say “chase” in the project chat if you want it picked up now."] };
 }
 

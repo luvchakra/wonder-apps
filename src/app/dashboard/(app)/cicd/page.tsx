@@ -68,7 +68,7 @@ export default async function CicdPage() {
       <KeepFresh on={all.some((c) => isMoving(c) || besideOpen(c)) || all.some((c) => c.state === "proposed" && c.stages.checks?.status === "running")} />
       <PageHead title="Releases" />
       <WhenRead read={read}>
-        <section aria-label="Apps" className="dash-card px-5 sm:px-6">
+        <section aria-label="Apps" className="tree grid grid-cols-1 gap-3">
           {(Object.keys(APPS) as AppId[]).map((app) => {
             const v = appView(all, app);
             const mode = settingsOf(settings ?? [], app);
@@ -82,7 +82,7 @@ export default async function CicdPage() {
             const current = beforeSwitches(all, app) ? undefined : mode;
             const state = [v.live ? `${versionName(v.live)} live` : v.connected ? "No version live yet" : "Not on the pipeline yet", ...moving.map((c) => `${nameOf(c) || "A change"}: ${STATES[waits(c) ? "held" : c.state].toLowerCase()}`)].join(" · ");
             return (
-              <details key={app} id={app} open={asks} className="fold scroll-mt-20 border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+              <details key={app} id={app} open={asks} className="fold tree-app scroll-mt-20">
                 <summary className="text-sm">
                   {asks ? <Hand className="size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden /> : null}
                   <span className="min-w-0 flex-1">
@@ -91,9 +91,9 @@ export default async function CicdPage() {
                   </span>
                   {settings ? <TestMark settings={current} /> : null}
                 </summary>
-                <div className="grid grid-cols-1 pb-4 pt-1">
-                  {moving.length ? <div className="grid grid-cols-1 gap-6 pb-5">{moving.map((c) => <Active key={c.id} c={c} settings={mode} timeZone={timeZone} now={now} />)}</div> : null}
-                  {v.connected ? <div className="pb-4 empty:hidden"><RollbackPanel app={app} changes={all} last4={keys[app]?.last4} timeZone={timeZone} /></div> : null}
+                <div className="tree-body">
+                  {moving.length ? <div className="tree-now grid grid-cols-1 gap-6">{moving.map((c) => <Active key={c.id} c={c} settings={mode} timeZone={timeZone} now={now} />)}</div> : null}
+                  {v.connected ? <div className="py-1 empty:hidden"><RollbackPanel app={app} changes={all} last4={keys[app]?.last4} timeZone={timeZone} /></div> : null}
                   {!moving.length ? (
                     <Fold title="Stages" value={v.live ? `Last release, ${zoned(v.live.liveAt ?? v.live.updatedAt, timeZone)}` : "What each change goes through"}>
                       {v.live ? <p className="mb-4 text-sm" style={ink2}><ChangeLink c={v.live}> {v.live.title}</ChangeLink></p> : null}
