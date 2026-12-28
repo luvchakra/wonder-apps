@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { AppGlance } from "@/components/dashboard/AppGlance";
 import { AppHeader, AppView } from "@/components/dashboard/AppView";
 import { NeedsYou, NeedsYouWaiting, type Need } from "@/components/dashboard/NeedsYou";
-import { PageHead } from "@/components/dashboard/PageHead";
 import { Fold } from "@/components/dashboard/parts";
 import { RangeTabs } from "@/components/dashboard/RangeTabs";
 import { RefreshButton } from "@/components/dashboard/RefreshButton";
@@ -12,7 +11,6 @@ import { dashProducts, siteProduct } from "@/lib/dashboard/products";
 import { loadOne, parseRange } from "@/lib/dashboard/load";
 import { APP_TABS, appTab } from "@/lib/dashboard/menu";
 import { attention } from "@/lib/dashboard/portfolio";
-import { appBySlug } from "@/lib/dashboard/registry";
 import { requireSession } from "@/lib/dashboard/session";
 import { windowLabel } from "@/lib/dashboard/window";
 import { asOfLabel, NoStoredData, StaleNotice } from "@/components/dashboard/StoreNotice";
@@ -41,16 +39,7 @@ export default async function AppPage({ params, searchParams }: { params: Promis
       </>
     ) : null;
   const startup = [siteProduct, ...(await dashProducts())].find((s) => s.slug === slug);
-  if (!startup || !appBySlug(slug)) {
-    if (!tab) notFound();
-    return (
-      <div className="grid grid-cols-1 gap-6">
-        <PageHead title={tab.name} />
-        {control()}
-        <p className="text-sm" style={{ color: "var(--d-ink-3)" }}>Its user numbers aren&apos;t connected to the portal yet.</p>
-      </div>
-    );
-  }
+  if (!startup) notFound();
   const { key } = parseRange(sp.range);
   const [data, history] = await Promise.all([loadOne(slug, key), readStatHistory()]);
   if (!data) notFound();

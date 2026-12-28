@@ -133,12 +133,11 @@ test.describe("with a session", () => {
   });
 
   test("a product page shows the empty state too", async ({ page }) => {
-    for (const slug of ["wonderid", "wonderapps"]) {
+    for (const slug of ["wonderid", "wonderapps", "waysofwise"]) {
       await page.goto(`/dashboard/${slug}`);
       await expect(page.getByRole("heading", { name: "No numbers to show yet" })).toBeVisible();
     }
-    // An app without stored numbers still has its tab.
-    await page.goto("/dashboard/waysofwise");
+    // Without stored numbers an app still has its name and its glance.
     await expect(page.getByRole("heading", { name: "The Ways of the Wise" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "At a glance" }).getByRole("link")).toHaveCount(4);
   });
