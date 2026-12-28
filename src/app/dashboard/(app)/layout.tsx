@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { AiLimitAlerts } from "@/components/dashboard/AiLimitAlerts";
-import { DashNav } from "@/components/dashboard/DashNav";
-import { RefreshButton } from "@/components/dashboard/RefreshButton";
+import { DashNav, PageSwitch } from "@/components/dashboard/DashNav";
 import { ReleaseAlerts } from "@/components/dashboard/releases/ReleaseAlerts";
 import { Reminders } from "@/components/dashboard/tickets/Reminders";
 import { Logo, Wordmark } from "@/components/Logo";
@@ -19,15 +18,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const apps = [siteProduct, ...(await dashProducts())].map((s) => ({ slug: s.slug, name: s.name, color: appColor(s.slug) }));
   return (
     <div className="dash lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="border-b p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-5" style={{ borderColor: "var(--d-line)" }}>
-        <Link href="/dashboard" className="mb-4 flex items-center gap-2.5 lg:mb-8">
+      <aside className="border-b px-4 py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-5" style={{ borderColor: "var(--d-line)" }}>
+        <Link href="/dashboard" className="mb-2 flex items-center gap-2.5 lg:mb-6">
           <Logo className="h-6 w-auto" />
           <span className="flex flex-col leading-tight">
             <Wordmark className="text-[15px]" />
             <span className="dash-eyebrow" style={{ fontSize: 9 }}>Founder dashboard</span>
           </span>
         </Link>
-        <DashNav apps={apps} />
+        <DashNav />
         <div className="mt-4 hidden border-t pt-4 lg:mt-auto lg:block" style={{ borderColor: "var(--d-line)" }}>
           <p className="truncate text-xs" style={{ color: "var(--d-ink-3)" }} title={session.email}>
             Signed in as
@@ -41,10 +40,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
         </div>
       </aside>
-      <div className="min-w-0 px-4 py-6 sm:px-8 sm:py-9 lg:px-10">
-        <div className="mb-6">
-          <RefreshButton />
-        </div>
+      <div className="min-w-0 px-4 py-5 sm:px-8 sm:py-7 lg:px-10">
+        <PageSwitch apps={apps} />
         <Suspense fallback={null}><ReleaseAlerts /></Suspense>
         <Suspense fallback={null}><AiLimitAlerts /></Suspense>
         <Suspense fallback={null}><Reminders /></Suspense>

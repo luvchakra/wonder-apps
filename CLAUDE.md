@@ -68,6 +68,8 @@ Founder's decision, 2026-10-15: copy and tracker history live here.
 
 Full guide: `docs/dashboard/README.md`.
 
+- Six menu entries (`src/lib/dashboard/menu.ts`): a new page joins one, never a seventh. Keep addresses. Short pages: what needs the founder first, details folded.
+
 - Pages never open a product database. Only collection does (every four hours from 02:40 UTC, Refresh, or a newsletter whose period has no row from today), through each product's read-only role (`docs/dashboard/*-readonly.sql`). Pages and newsletters read `public.dashboard_snapshots_latest`.
 - Stored rows are finished aggregates, never anything about a person. No stored row → empty state, never zeros. A product that can't be reached keeps its last numbers under a notice that says so (`failed`, migration `0011`).
 - Metrics (`src/lib/dashboard/apps/<slug>.ts`, contract in `types.ts`): one `SELECT` using only `$1..$4`; no user input in SQL; no emails, names or free text. `registry.ts` rejects non-SELECT SQL at build. A new metric also needs its columns in that product's role script.

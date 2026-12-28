@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default function PitchIndex() {
   return (
-    <PitchPage head={() => ({ title: "Pitch decks.", intro: "Investor material for each app. Only you can see it, and nothing here is sent to anyone." })}>
+    <PitchPage head={() => ({ title: "Pitch decks", intro: "Only you can see these. Nothing here is sent to anyone." })}>
       {({ packs, company }) => (
         <>
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

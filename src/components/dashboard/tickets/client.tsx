@@ -27,9 +27,13 @@ const FILTERS = [["open", "Open"], ["active", "Not parked"], ["todo", STANDS.tod
 const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : f === "blocked" ? openBlockersOf(t, all).length > 0 : f === "open" ? t.status !== "done" : f === "active" ? t.status !== "done" && !t.parked : standOf(t) === f);
 
 /** The list. Filters and order live in the address, so coming back from a ticket keeps them; the search text doesn't, because it can quote a ticket. */
+/** Rows shown before "Show all". */
+const FIRST = 15;
+
 export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }) {
   const params = useSearchParams();
   const [q, setQ] = useState("");
+  const [all, setAll] = useState(false);
   const get = (key: string) => params.get(key) ?? "";
   const status = FILTERS.some(([k]) => k === get("status")) ? get("status") : "open";
   const sort = (Object.hasOwn(SORTS, get("sort")) ? get("sort") : "priority") as Sort;
@@ -50,6 +54,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
       (!needle || [t.id, t.title, t.next, t.fix, t.why, t.area].join(" ").toLowerCase().includes(needle)),
   );
   const rows = sortTickets(found.filter((t) => inFilter(t, status, tickets)), sort);
+  const shown = all ? rows : rows.slice(0, FIRST);
   const pick = (key: string, label: string, all: string, choices: ReactNode) => (
     <select aria-label={label} value={get(key)} onChange={(e) => put(key, e.target.value)} className={select} style={fieldStyle}>
       <option value="">{all}</option>
@@ -83,7 +88,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
             </tr>
           </thead>
           <tbody>
-            {rows.map((t) => (
+            {shown.map((t) => (
               <tr key={t.id} className="border-t align-top transition-colors hover:bg-white/5" style={{ borderColor: "var(--d-line)" }}>
                 <td className="whitespace-nowrap py-3 pr-3 text-xs font-medium tabular-nums">{ticketNumber(t.id)}</td>
                 <td className="min-w-64 py-3 pr-3">
@@ -107,7 +112,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
         </table>
       </div>
       <ul className="lg:hidden">
-        {rows.map((t) => (
+        {shown.map((t) => (
           <li key={t.id} className="border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
             <Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="grid gap-1 py-3">
               <span className="flex items-center justify-between gap-3 text-xs" style={{ color: "var(--d-ink-2)" }}>
@@ -124,6 +129,7 @@ export function TicketList({ tickets, apps }: { tickets: Ticket[]; apps: App[] }
           </li>
         ))}
       </ul>
+      {rows.length > shown.length ? <button type="button" onClick={() => setAll(true)} className={`${btn} mt-3`} style={outline}>Show all {rows.length}</button> : null}
       {rows.length ? null : <p className="py-3 text-sm" style={soft}>No tickets match.</p>}
     </>
   );

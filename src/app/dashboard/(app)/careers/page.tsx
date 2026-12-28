@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHead } from "@/components/dashboard/PageHead";
 import { CareersKeyForm } from "@/components/dashboard/CareersKeyForm";
 import { keyStatus } from "@/lib/careers/key";
 import { requireSession } from "@/lib/dashboard/session";
@@ -12,14 +13,7 @@ export default async function CareersSettingsPage() {
   const status = await keyStatus();
   return (
     <div className="grid grid-cols-1 gap-8">
-      <header className="dash-rise">
-        <p className="dash-eyebrow">Careers</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">The careers page&apos;s connection.</h1>
-        <p className="mt-2 max-w-2xl text-[15px]" style={{ color: "var(--d-ink-2)" }}>
-          /careers shows the open jobs and takes applications through WonderJobs, which stores them, emails applicants and the hiring team, and deletes them on schedule.
-          This site keeps nothing about applicants. Paste the career-site key from WonderJobs (Hiring → Jobs → Career sites → Add a career site → &quot;On our own website&quot;); it is shown there once.
-        </p>
-      </header>
+      <PageHead title="Careers" note={<>The key that connects /careers to WonderWorks. Get it there under Hiring, Jobs, Career sites, &quot;On our own website&quot;; it is shown once.</>} />
       <CareersKeyForm initial={status} />
     </div>
   );

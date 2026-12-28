@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SheetUpload, StoredSheets } from "@/components/dashboard/connections/client";
 import { ConnectionList } from "@/components/dashboard/connections/entries";
 import { Card } from "@/components/dashboard/parts";
+import { PageHead } from "@/components/dashboard/PageHead";
 import { readConnections, type ConnectionsState } from "@/lib/connections/entries";
 import type { LogEntry } from "@/lib/connections/schema";
 import { readStoredSheets } from "@/lib/connections/store";
@@ -27,11 +28,10 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
   const [{ state, connections, log, unreadable }, stored] = await Promise.all([readConnections(), readStoredSheets()]);
   return (
     <div className="grid grid-cols-1 gap-6">
-      <header className="dash-rise">
-        <p className="dash-eyebrow">Connections</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Every platform, app by app</h1>
+      <div>
+        <PageHead title="Connections" />
         {state === "ok" ? (
-          <nav aria-label="Connections" className="mt-5 flex gap-6 border-b text-sm" style={{ borderColor: "var(--d-line)" }}>
+          <nav aria-label="Connections" className="mt-3 flex gap-6 border-b text-sm" style={{ borderColor: "var(--d-line)" }}>
             {VIEWS.map(([v, label]) => (
               <Link key={v} href={v ? `/dashboard/connections?view=${v}` : "/dashboard/connections"} aria-current={view === v ? "page" : undefined} className="-mb-px flex min-h-11 items-center border-b-2" style={view === v ? { color: "#fff", borderColor: "#fff" } : { color: "var(--d-ink-2)", borderColor: "transparent" }}>
                 {label}
@@ -39,7 +39,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             ))}
           </nav>
         ) : null}
-      </header>
+      </div>
       {state !== "ok" ? (
         <Card title={PROBLEM[state].title} hint={PROBLEM[state].hint}>{null}</Card>
       ) : view === "" ? (

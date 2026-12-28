@@ -1,7 +1,7 @@
-import { Empty } from "@/components/dashboard/parts";
-import { PlanTabs } from "@/components/dashboard/plans/client";
+import { Empty, Fold } from "@/components/dashboard/parts";
+import { PageHead } from "@/components/dashboard/PageHead";
 import Link from "next/link";
-import { ComingNext, Fold, GroupList, WhenRead } from "@/components/dashboard/releases/parts";
+import { ComingNext, GroupList, WhenRead } from "@/components/dashboard/releases/parts";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { requireSession } from "@/lib/dashboard/session";
 import { APPS, groups, isApp, type AppId } from "@/lib/releases/model";
@@ -26,11 +26,7 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
   );
   return (
     <div className="grid grid-cols-1 gap-6">
-      <header className="dash-rise">
-        <p className="dash-eyebrow">Tickets</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Change requests.</h1>
-      </header>
-      <PlanTabs section="Tickets" />
+      <PageHead title="Change requests" />
       <WhenRead read={read}>
         <nav aria-label="Filter by app" className="flex gap-2 overflow-x-auto">{chip(null, "All apps")}{(Object.keys(APPS) as AppId[]).map((id) => chip(id, APPS[id]))}</nav>
         <section aria-label="Change requests" className="dash-card px-5 py-2 sm:px-6">
