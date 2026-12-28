@@ -18,7 +18,8 @@ const done = () => new Response(null, { status: 204, headers: { "Cache-Control":
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req) || Number(req.headers.get("content-length") ?? 0) > 1000) return done();
   if (limited(`usage:${clientIp(req)}`, 120, 60_000)) return done();
-  // People signed in to the portal are the ones reading these numbers, not visitors.
+  // Whoever is signed in to the portal, or was on this browser, reads these numbers and is not a visitor.
+  if (req.cookies.has(cookieNames().own)) return done();
   if (sessionFromToken(req.cookies.get(cookieNames().session)?.value)) return done();
   const write_key = process.env.PROGRESS_WRITE_KEY;
   const counts = countsFor(await req.json().catch(() => null), req.headers.get("user-agent") ?? "");

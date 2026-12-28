@@ -3,6 +3,7 @@ import { appColor } from "@/lib/dashboard/colors";
 import { formatValue } from "@/lib/dashboard/format";
 import { result } from "@/lib/dashboard/load";
 import { APP_TABS } from "@/lib/dashboard/menu";
+import { countsOwnAccounts, OWN_ACCOUNTS_NOTE } from "@/lib/dashboard/own-accounts";
 import { PORTFOLIO_KEYS, type Rollup } from "@/lib/dashboard/portfolio";
 import type { AppSnapshot } from "@/lib/dashboard/types";
 import type { PlansState } from "@/lib/plans/store";
@@ -28,6 +29,7 @@ export function AppsTable({ snaps, roll, plans, releases, range }: { snaps: Reco
         mine.you.length ? `${mine.you.length} need${mine.you.length === 1 ? "s" : ""} you` : "",
         live ? `${versionName(live)} live` : "",
         snap?.failed || snap?.status === "unreachable" ? "Couldn't be reached" : "",
+        countsOwnAccounts(snap) ? OWN_ACCOUNTS_NOTE : "",
         snap?.status === "not_configured" ? "Numbers not connected yet" : "",
       ].filter(Boolean),
     };

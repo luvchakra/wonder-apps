@@ -58,9 +58,11 @@ export const dashboardConfig = {
 /** `__Host-` cookies need HTTPS; locally we fall back to plain names. */
 export const cookieNames = () => {
   const p = dashboardConfig.isProd() ? "__Host-" : "";
-  return { session: `${p}wa_session`, challenge: `${p}wa_challenge`, google: `${p}wa_google` };
+  return { session: `${p}wa_session`, challenge: `${p}wa_challenge`, google: `${p}wa_google`, own: `${p}wa_own` };
 };
 
+/** Marks a browser that has been signed in to the portal, so its visits to the site are never counted, also after signing out. */
+export const OWN_DEVICE_TTL_S = 400 * 24 * 60 * 60;
 export const SESSION_TTL_S = 12 * 60 * 60;
 /** Long enough for an email the mail server holds back: delays of 8 minutes have been seen. */
 export const LOGIN_LINK_TTL_S = 30 * 60;

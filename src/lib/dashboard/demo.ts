@@ -1,3 +1,4 @@
+import { OWN_ACCOUNTS } from "./own-accounts";
 import { dashboardConfig } from "./config";
 import type { AppDashboard, AppSnapshot, MetricDef, MetricResult, Window } from "./types";
 import { daysIn } from "./window";
@@ -57,5 +58,6 @@ function one(app: AppDashboard, m: MetricDef, w: Window): MetricResult {
 export function demoSnapshot(app: AppDashboard, w: Window): AppSnapshot {
   const results: Record<string, MetricResult> = {};
   for (const m of app.metrics) results[m.id] = one(app, m, w);
+  results[OWN_ACCOUNTS] = { id: OWN_ACCOUNTS, kind: "stat", value: 0, prev: null };
   return { slug: app.slug, status: "ok", note: "Demo data", results, fetchedAt: new Date().toISOString() };
 }

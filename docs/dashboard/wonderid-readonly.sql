@@ -218,3 +218,5 @@ CREATE POLICY wonderapps_dashboard_read ON public.platform_ai_provider_configs F
 -- Any privilege other than SELECT (must return no rows):
 --   SELECT * FROM information_schema.role_table_grants
 --   WHERE grantee = 'wonderapps_dashboard' AND privilege_type <> 'SELECT';
+
+-- Now run docs/dashboard/leave-out-own-accounts.sql: without it, our own and test accounts are counted again.

@@ -54,6 +54,12 @@ test.describe("without a session", () => {
     expect(res.headers().location).toContain("problem=expired");
   });
 
+  test("a signed-in browser is marked as ours, so it isn't counted as a visitor", async ({ request }) => {
+    const marked = async (cookie?: string) => (await request.get("/dashboard/login", { maxRedirects: 0, ...(cookie ? { headers: { cookie } } : {}) })).headers()["set-cookie"] ?? "";
+    expect(await marked()).not.toContain("wa_own");
+    expect(await marked(`${COOKIE}=${makeSessionToken("e2e@example.invalid")}`)).toContain("__Host-wa_own=1");
+  });
+
   test("refresh refuses anonymous calls", async ({ request }) => {
     const res = await request.post("/api/dashboard/refresh", { maxRedirects: 0 });
     expect([401, 403, 307], `refresh → ${res.status()}`).toContain(res.status());
@@ -111,7 +117,8 @@ test.describe("with a session", () => {
   test.beforeEach(async ({ context }) => {
     const token = makeSessionToken("e2e@example.invalid");
     expect(token, "DASHBOARD_SESSION_SECRET must be set by playwright.config.ts").toBeTruthy();
-    await context.setExtraHTTPHeaders({ cookie: `${COOKIE}=${token}` });
+    // With the mark of our own browsers, or the page would set it and the browser would send that instead of this header.
+    await context.setExtraHTTPHeaders({ cookie: `${COOKIE}=${token}; __Host-wa_own=1` });
   });
 
   test("The shared overview opens with what needs you, a Refresh button and an empty state when nothing is stored", async ({ page }) => {
