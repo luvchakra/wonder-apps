@@ -115,9 +115,9 @@ export function RollBack({ app, appName, now, targets, newer }: { app: string; a
       ) : null}
       {t.first.length ? (
         <div className="grid gap-2 rounded-xl border p-3" style={{ borderColor: "var(--d-warn)" }}>
-          <p className="flex gap-2 font-semibold" style={{ color: "#fff" }}><AlertTriangle className="mt-0.5 size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden />Do this first</p>
+          <p className="flex gap-2 font-semibold" style={{ color: "#fff" }}><AlertTriangle className="mt-0.5 size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden />Read this first</p>
           {t.first.map((w) => <p key={w}>{w}</p>)}
-          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 shrink-0" checked={done === t.id} onChange={(e) => setDone(e.target.checked ? t.id : undefined)} />I have done this</label>
+          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 shrink-0" checked={done === t.id} onChange={(e) => setDone(e.target.checked ? t.id : undefined)} />I have read this, and anything it asks for is done</label>
         </div>
       ) : null}
       <label className="grid gap-1.5">What went wrong (optional)
