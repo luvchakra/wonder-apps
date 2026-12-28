@@ -125,11 +125,12 @@ CI/CD page (or the change request that is live) → Roll back → choose the ver
   waits for an answer, so the fault can't slip back.
 - Only the code goes back, **not the database**. The page warns when a version being undone changed
   stored data in a way the older one may not understand.
-- It needs a hosting key for the app: `/dashboard/cicd` → the app → Rollback key, or
-  `RELEASE_HOSTING_KEY` for this site. It is stored encrypted, like Connections.
+- It needs a hosting key for the app, this site included: `/dashboard/cicd` → the app → Rollback key. It is stored
+  encrypted, like Connections. `RELEASE_HOSTING_KEY` is only a fallback for this site, normally not set.
 - An app's own project can hand its key over itself: `POST /api/releases/key` with `app`, `team` and `key`. The portal
   keeps it only if it opens the project behind that app's live address and no other project. The founder approved one
-  such key per app on 2026-12-27.
+  such key per app on 2026-12-27. Replacing one: hand over the new key first, and delete the old one only after the portal
+  has said yes to the new one.
 - **What such a key can do.** Vercel has nothing narrower than one project, and such a key can read and change everything
   in it: versions, domains, settings and environment variables. Values saved as "Secret" (or "Sensitive") can't be read back
   by anyone, others can. So treat it like a password to that app: keep database keys and other secrets of that type, and
