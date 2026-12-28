@@ -31,7 +31,7 @@ export function proxy(req: NextRequest) {
   }
   const res = NextResponse.next();
   for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
-  if (signedIn) res.cookies.set(cookieNames().own, "1", { httpOnly: true, secure: dashboardConfig.isProd(), sameSite: "lax", path: "/", maxAge: OWN_DEVICE_TTL_S });
+  if (signedIn && !req.cookies.has(cookieNames().own)) res.cookies.set(cookieNames().own, "1", { httpOnly: true, secure: dashboardConfig.isProd(), sameSite: "lax", path: "/", maxAge: OWN_DEVICE_TTL_S });
   return res;
 }
 
