@@ -90,6 +90,11 @@ SQL written as text inside them. **It can't see what a function already in the d
 table contents. When a migration calls such a function and that could change stored rows, say so in the pull request
 and treat it as one that can lose data: ask first.
 
+One exception, the founder's (2026-12-28, for the email wording of The Ways of the Wise only): `scripts/wording.json` lists tables, or
+`table.column`, that hold nothing but wording, for example `["email_templates"]`. New text there isn't asked about; removing
+rows, changing the table, or touching anything else still is. The list counts as it stood before the change, so a
+change can't excuse itself. An app without the file has no exceptions. **A new entry needs the founder's yes.**
+
 It asks before the merge, because an app's migrations can reach the live database at the merge or even before it:
 the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.
 **Never merge past it, and never run such a migration on a live database before it is green**, by hand either:

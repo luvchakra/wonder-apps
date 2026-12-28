@@ -11,6 +11,15 @@ test("tickets: every one mentioned, and only those it says it fixes", () => {
   assert.deepEqual(ticketsIn("Prefixes HOME-1 is not a fix"), { tickets: ["home-1"], fixes: [] });
 });
 
+test("new text in a wording table is no loss; anything else about it still is", () => {
+  const w = ["email_templates", "settings.footer"];
+  for (const ok of ["update public.email_templates set body = 'delete from x' where key = 'a';", "insert into email_templates (key, body) values ('a', 'b') on conflict (key) do update set body = excluded.body;", "do $$ begin update email_templates set body = 'x'; end $$;", "update settings set footer = 'x';"]) {
+    assert.deepEqual(dataChange(ok, w), [], ok);
+    assert.equal(dataChange(ok).length, 1, ok);
+  }
+  for (const asks of ["delete from email_templates;", "alter table email_templates drop column body;", "update email_templates_sent set body = 'x';", "update settings set footer = 'x', price = 1;", "update accounts set email = 'x';", "with a as (update accounts set email = 'x' returning 1) update email_templates set body = 'x';"]) assert.equal(dataChange(asks, w).length, 1, asks);
+});
+
 test("founder check: its steps, and nothing when it says none", () => {
   assert.equal(founderCheck("## What\nx\n\nFounder check:\n1. Open /contact\n2. Send a message\n\nMore text"), "1. Open /contact\n2. Send a message");
   assert.equal(founderCheck("**Founder check:** look at the price"), "look at the price");
