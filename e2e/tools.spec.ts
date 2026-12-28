@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { degrees, PDFDocument, rgb } from "@cantoo/pdf-lib";
-import { expect, test as base, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type ConsoleMessage, type Locator, type Page } from "@playwright/test";
 import { unzipSync, zipSync } from "fflate";
 import { FILES_HOST } from "../src/content/files-host";
 import jsQR from "jsqr";
@@ -21,7 +21,10 @@ const test = base.extend<{ quiet: void }>({
       const problems: string[] = [];
       context.on("weberror", (e) => problems.push(e.error().message));
       // The Hindi text reader mentions two settings it no longer has; that is not a fault.
-      context.on("console", (m) => m.type() === "error" && !/^Warning: Parameter not found: /.test(m.text()) && problems.push(m.text()));
+      // While it records a trace, Playwright itself asks again for a picture that can't be read, and the page's rules
+      // refuse that. Such a message names no script; one caused by a tool does.
+      const byTheRecorder = (m: ConsoleMessage) => !m.location().url && /connect.*'blob:.*connect-src/i.test(m.text());
+      context.on("console", (m) => m.type() === "error" && !/^Warning: Parameter not found: /.test(m.text()) && !byTheRecorder(m) && problems.push(m.text()));
       context.on("request", (r) => {
         // Large models come from our file host; the tests answer for it.
         if (r.method() === "GET" && r.url().startsWith(`${FILES_HOST}/`)) return;

@@ -54,7 +54,7 @@ migration `0017`) and applies from the next release. A change request keeps the 
   A check that failed, was skipped or is missing means no merge.
   Anything the founder must see first (public numbers, legal text) is opened as a draft.
 - It isn't merged by itself, and must be merged by hand, when it changes the database (its migration may have to
-  run first), when it conflicts with main, or when the last nightly run failed. Its "Merge" job says why.
+  run first), when it conflicts with main, or when the last nightly run failed (once the fix is on `main`, run the whole nightly by hand there: a full green run lets merges go on). Its "Merge" job says why.
 - A pull request uses three machines: `checks`, `Stored data` and `Merge`, which waits for the other two. The
   account has twenty for all its repositories together, and waiting for one was the slowest step.
 - No turns: each thread merges when it is ready. Releases queue by themselves, and if several wait the newest
@@ -89,6 +89,11 @@ The check reads the SQL in the pull request. It looks into `DO` blocks, function
 SQL written as text inside them. **It can't see what a function already in the database does**, or SQL put together from
 table contents. When a migration calls such a function and that could change stored rows, say so in the pull request
 and treat it as one that can lose data: ask first.
+
+One exception, the founder's (2026-12-28, for the email wording of The Ways of the Wise only): `scripts/wording.json` lists tables, or
+`table.column`, that hold nothing but wording, for example `["email_templates"]`. New text there isn't asked about; removing
+rows, changing the table, or touching anything else still is. The list counts as it stood before the change, so a
+change can't excuse itself. An app without the file has no exceptions. **A new entry needs the founder's yes.**
 
 It asks before the merge, because an app's migrations can reach the live database at the merge or even before it:
 the check "Stored data" (`release.mjs data` in `ci.yml`) stays red until the founder has said yes in the portal.

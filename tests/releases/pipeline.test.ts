@@ -4,11 +4,20 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { buildState, dataChange, founderCheck, jobSuite, mayMerge, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
+import { buildState, dataChange, founderCheck, jobSuite, lastNightly, mayMerge, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
 
 test("tickets: every one mentioned, and only those it says it fixes", () => {
   assert.deepEqual(ticketsIn("Fixes HUB-12, HUB-13 and hub-14.\nRefs HUB-20. See PR-9 and SHA-256."), { tickets: ["hub-12", "hub-13", "hub-14", "hub-20"], fixes: ["hub-12", "hub-13", "hub-14"] });
   assert.deepEqual(ticketsIn("Prefixes HOME-1 is not a fix"), { tickets: ["home-1"], fixes: [] });
+});
+
+test("new text in a wording table is no loss; anything else about it still is", () => {
+  const w = ["email_templates", "settings.footer"];
+  for (const ok of ["update public.email_templates set body = 'delete from x' where key = 'a';", "insert into email_templates (key, body) values ('a', 'b') on conflict (key) do update set body = excluded.body;", "do $$ begin update email_templates set body = 'x'; end $$;", "update settings set footer = 'x';"]) {
+    assert.deepEqual(dataChange(ok, w), [], ok);
+    assert.equal(dataChange(ok).length, 1, ok);
+  }
+  for (const asks of ["delete from email_templates;", "alter table email_templates drop column body;", "update email_templates_sent set body = 'x';", "update settings set footer = 'x', price = 1;", "update accounts set email = 'x';", "with a as (update accounts set email = 'x' returning 1) update email_templates set body = 'x';"]) assert.equal(dataChange(asks, w).length, 1, asks);
 });
 
 test("founder check: its steps, and nothing when it says none", () => {
@@ -127,6 +136,13 @@ test("a build is made when it is done or held for the gate; a dropped one isn't 
   assert.equal(says("error", "Deployment was canceled"), "canceled");
   assert.equal(says("failure", "Deployment has failed", "Vercel – live"), "building");
   assert.equal(buildState([{ context: "Release gate", state: "success", description: "completed" }]), "building");
+});
+
+test("after a red night a full run by hand lets merges go on; one of a few specs doesn't", () => {
+  const night = (conclusion: string, display_title = "E2E nightly") => ({ conclusion, display_title });
+  assert.equal(lastNightly([night("success"), night("failure")]), "success");
+  assert.equal(lastNightly([night("success", "E2E, chosen specs"), night("cancelled"), night("failure")]), "failure");
+  assert.equal(lastNightly([]), undefined);
 });
 
 test("only the owner's own green pull request merges by itself", () => {

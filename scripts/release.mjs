@@ -94,8 +94,10 @@ const BREAKING = [
  * block's always does, with the SQL it writes as text. Rights ("revoke truncate") and the name of a function aren't
  * data. Filling a column or a table that the same file adds overwrites nothing. A function that is in the database
  * already can't be looked into from here: docs/releases.md says what to do then.
+ * `wording` names tables, or "table.column", that hold only wording the founder lets change without asking. New text
+ * there is no loss; removing rows or changing the table still is.
  */
-export function dataChange(sql) {
+export function dataChange(sql, wording = []) {
   const quiet = /^(grant|revoke|comment|alter\s+default\s+privileges|(create(\s+or\s+replace)?|alter)\s+(function|procedure|trigger|policy|role|index|constraint)|drop\s+(function|procedure|trigger|policy|index))\b/i;
   const text = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
   const functions = [...text.matchAll(/\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(?:"?\w+"?\.)?"?(\w+)"?\s*\([\s\S]*?(\$\w*\$)([\s\S]*?)\2/gi)].map((m) => ({ name: m[1], body: m[3] }));
@@ -122,21 +124,26 @@ export function dataChange(sql) {
   const names = (re) => new Set([...plain.matchAll(re)].map((m) => m[1].toLowerCase()));
   const added = names(/\badd\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?"?(?!(?:constraint|primary|unique|check|foreign|exclude|column|if)\b)(\w+)/gi);
   const created = names(/\bcreate\s+table\s+([\w."]+)/gi); // not "if not exists": that table may be there already, with rows
-  /** Does "set a = 1, b = 2 from …" touch a column that had values before this file? */
-  const old = (set) => {
+  const columnsOf = (set) => {
     let depth = 0;
     const flat = [...set].map((c) => ((depth += c === "(" ? 1 : c === ")" ? -1 : 0), depth ? " " : c)).join("");
-    const columns = flat.split(/\b(?:from|where|returning|when)\b/i)[0].split(",").map((x) => /^\s*"?(\w+)"?\s*=/.exec(x)?.[1].toLowerCase());
-    return !columns.every((c) => c && added.has(c));
+    return flat.split(/\b(?:from|where|returning|when)\b/i)[0].split(",").map((x) => /^\s*"?(\w+)"?\s*=/.exec(x)?.[1].toLowerCase());
+  };
+  /** Does "set a = 1, b = 2 from …" touch a column that had values before this file? */
+  const old = (set) => !columnsOf(set).every((c) => c && added.has(c));
+  /** One change, to wording alone. A second one in the same statement isn't looked at, so then it asks. */
+  const onlyWording = (s, [, table, set]) => {
+    const t = table.replaceAll('"', "").split(".").pop().toLowerCase();
+    return (s.match(/\b(update|merge)\b/gi) ?? []).length === 1 && (wording.includes(t) || columnsOf(set).every((c) => c && wording.includes(`${t}.${c}`)));
   };
   const overwrites = statements.some((s) => {
     const update = /^(?:begin\s+|with\b[\s\S]*?\)\s*)?update\s+(?:only\s+)?([\w."]+)(?:\s+(?:as\s+)?(?!set\b)\w+)?\s+set\s+([\s\S]*)/i.exec(s);
     // Adding rows and overwriting the ones that are there already.
     const upsert = /\binsert\s+into\s+([\w."]+)[\s\S]*?\bon\s+conflict\b[\s\S]*?\bdo\s+update\s+set\s+([\s\S]*)/i.exec(s);
     const merge = /\bmerge\s+into\s+(?:only\s+)?([\w."]+)[\s\S]*?\bthen\s+update\s+set\s+([\s\S]*)/i.exec(s);
-    return [update, upsert, merge].some((m) => m && !created.has(m[1].toLowerCase()) && old(m[2]));
+    return [update, upsert, merge].some((m) => m && !created.has(m[1].toLowerCase()) && old(m[2]) && !onlyWording(s, m));
   });
-  return unique([...BREAKING.filter(([re]) => statements.some((s) => re.test(s))).map(([, what]) => what), ...(overwrites ? ["overwrites stored values"] : []), ...[...run, ...written].flatMap(dataChange)]);
+  return unique([...BREAKING.filter(([re]) => statements.some((s) => re.test(s))).map(([, what]) => what), ...(overwrites ? ["overwrites stored values"] : []), ...[...run, ...written].flatMap((s) => dataChange(s, wording))]);
 }
 
 /** A test report as counts and the first failures. Reads Playwright's JSON and any JUnit file (node --test, Vitest, Jest). */
@@ -187,6 +194,9 @@ export function jobSuite(needs) {
   const bad = l.filter(([, j]) => j.result !== "success");
   return { name: "Checks", passed: l.length - bad.length, failed: bad.length, problems: bad.map(([name, j]) => ({ title: name, error: `The ${name} check ended as ${j.result}.` })) };
 }
+
+/** How the last full nightly run on main ended. One started by hand after a fix counts; one of only some specs (see its run-name) doesn't. */
+export const lastNightly = (runs) => runs.find((r) => ["success", "failure"].includes(r.conclusion) && !/chosen specs/i.test(r.display_title ?? ""))?.conclusion;
 
 /** Why a pull request isn't merged by itself, or nothing when it may be. Only the owner's own, from this repository, all green. */
 export function mayMerge(pr, needs, data, nightly, repository) {
@@ -272,12 +282,22 @@ const gate = (sha, state, description) => github(`statuses/${sha}`, { state, con
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20 }).trim();
 
 /** What a range of commits does to stored data, and the reasons a person must see it first. The key names the file and its content, so an answer never covers a later edit. */
-function dataOf(base, sha) {
+/** The founder's exceptions, as they stood before the change, so a change can't excuse itself. */
+function wordingAt(sha) {
+  try {
+    return JSON.parse(git("show", `${sha}:scripts/wording.json`)).map((t) => String(t).toLowerCase());
+  } catch {
+    return [];
+  }
+}
+
+function dataOf(base, sha, before = base) {
+  const wording = wordingAt(before);
   const dir = env.MIGRATIONS_DIR || "supabase/migrations";
   const files = git("diff", "--name-only", "--diff-filter=AM", base, sha, "--", dir).split("\n").filter((f) => f.endsWith(".sql"));
   const reasons = files.flatMap((f) => {
     const sql = git("show", `${sha}:${f}`);
-    const what = dataChange(sql);
+    const what = dataChange(sql, wording);
     const name = f.split("/").pop();
     return what.length ? [{ key: `data/${name.slice(0, 120)}-${createHash("sha256").update(sql).digest("hex").slice(0, 12)}`.replace(/[^\w./-]/g, "-"), text: `The database change ${name} ${what.join(", and ")}. A rollback can't undo that.` }] : [];
   });
@@ -352,8 +372,8 @@ const commands = {
     await report("finished", Object.fromEntries(Object.entries(needs).map(([n, j]) => [n === "Stored data" ? "stored-data" : n, j])));
 
     const now = await github(`pulls/${pr.number}`);
-    const { workflow_runs: nightly } = env.NIGHTLY ? await github(`actions/workflows/${env.NIGHTLY}/runs?event=schedule&status=completed&per_page=1`) : { workflow_runs: [] };
-    const why = mayMerge(now, needs, dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha).data, nightly[0]?.conclusion, env.GITHUB_REPOSITORY);
+    const { workflow_runs: nightly } = env.NIGHTLY ? await github(`actions/workflows/${env.NIGHTLY}/runs?branch=main&status=completed&per_page=20`) : { workflow_runs: [] };
+    const why = mayMerge(now, needs, dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha).data, lastNightly(nightly), env.GITHUB_REPOSITORY);
     if (why) return console.log(`::notice::Not merged by itself: ${why}`);
     const merged = await github(`pulls/${pr.number}/merge`, { sha: pr.head.sha, merge_method: env.MERGE_METHOD || "squash", ...(env.MERGE_METHOD !== "merge" && { commit_title: `${now.title} (#${pr.number})` }) }, "PUT").catch((e) => console.log(`::notice::Not merged by itself, a conflict with main or a newer commit is likely: ${e.message}`));
     if (!merged) return;
@@ -407,7 +427,7 @@ const commands = {
     const prs = [];
     for (const n of numbers) prs.push(await github(`pulls/${n}`));
     const { asked, ...facts } = about(prs);
-    const d = dataOf(base, sha);
+    const d = dataOf(base, sha, `${sha}~1`);
     const title = (prs.at(-1)?.title ?? git("log", "-1", "--format=%s", sha)) + (prs.length > 1 ? ` (and ${prs.length - 1} more)` : "");
     const site = env.LIVE_URL;
     const r = await portal({
