@@ -425,3 +425,5 @@ END $$;
 --   SELECT email FROM wonderjobs.contact_messages LIMIT 1;
 --   SELECT count(*) FROM wonderjobs.tenants;
 --   INSERT INTO wonderjobs.tenants (id) VALUES ('x');
+
+-- Now run docs/dashboard/leave-out-own-accounts.sql: without it, our own and test accounts are counted again.

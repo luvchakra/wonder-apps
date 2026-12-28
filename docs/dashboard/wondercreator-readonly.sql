@@ -249,3 +249,5 @@ COMMIT;
 --    SELECT display_name FROM public.creators LIMIT 1;     -- ERROR: permission denied for table creators
 --    SELECT * FROM auth.users LIMIT 1;                     -- ERROR: permission denied for schema auth
 --    CREATE TABLE public.x (a int);                        -- ERROR: permission denied / read-only transaction
+
+-- Now run docs/dashboard/leave-out-own-accounts.sql: without it, our own and test accounts are counted again.

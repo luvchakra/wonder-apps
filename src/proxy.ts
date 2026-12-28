@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cookieNames } from "@/lib/dashboard/config";
+import { cookieNames, dashboardConfig, OWN_DEVICE_TTL_S } from "@/lib/dashboard/config";
 import { sessionFromToken } from "@/lib/dashboard/tokens";
 
 /**
@@ -20,9 +20,9 @@ export function proxy(req: NextRequest) {
     "X-Content-Type-Options": "nosniff",
   };
 
+  const signedIn = !!sessionFromToken(req.cookies.get(cookieNames().session)?.value);
   if (!PUBLIC.some((re) => re.test(pathname))) {
-    const ok = sessionFromToken(req.cookies.get(cookieNames().session)?.value);
-    if (!ok) {
+    if (!signedIn) {
       if (pathname.startsWith("/api/")) return NextResponse.json({ ok: false, error: "Not signed in." }, { status: 401, headers });
       // The link in a change request's email comes back to it after signing in.
       const change = /^\/dashboard\/tickets\/changes\/(\d{1,9})\/?$/.exec(pathname)?.[1];
@@ -31,6 +31,7 @@ export function proxy(req: NextRequest) {
   }
   const res = NextResponse.next();
   for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
+  if (signedIn) res.cookies.set(cookieNames().own, "1", { httpOnly: true, secure: dashboardConfig.isProd(), sameSite: "lax", path: "/", maxAge: OWN_DEVICE_TTL_S });
   return res;
 }
 

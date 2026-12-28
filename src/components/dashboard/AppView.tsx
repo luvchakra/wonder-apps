@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, DatabaseZap, PlugZap } from "lucide-react";
 import { appColor } from "@/lib/dashboard/colors";
 import { result } from "@/lib/dashboard/load";
+import { countsOwnAccounts, OWN_ACCOUNTS_NOTE } from "@/lib/dashboard/own-accounts";
 import { SECTION_TITLES, type AppDashboard, type AppSnapshot, type SectionId, type SeriesDef, type Window } from "@/lib/dashboard/types";
 import { daysIn } from "@/lib/dashboard/window";
 import { CohortGrid, TimeChart, type ChartSeries } from "./charts";
@@ -97,6 +98,7 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
 
   return (
     <div className="grid grid-cols-1 gap-6">
+      {countsOwnAccounts(snap) ? <p className="text-sm" style={{ color: "#fad28a" }}>{OWN_ACCOUNTS_NOTE}. This app hasn&apos;t left them out of its numbers yet.</p> : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         {headline.map((m) => {
           if (m.kind !== "stat") return null;

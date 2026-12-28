@@ -3,6 +3,7 @@ import { appColor } from "./colors";
 import { dashboardConfig } from "./config";
 import { delta, formatValue, shortDay, tone, type Delta } from "./format";
 import { result } from "./load";
+import { countsOwnAccounts, OWN_ACCOUNTS_NOTE } from "./own-accounts";
 import { PORTFOLIO_KEYS, attention, headlineStats, rollup } from "./portfolio";
 import { apps } from "./registry";
 import type { AppSnapshot, Format, Window } from "./types";
@@ -116,6 +117,7 @@ export function buildNewsletter(opts: {
       const color = appColor(a.slug);
       const live = s && (s.status === "ok" || s.status === "partial");
       const old = s?.failed ? `<p style="margin:12px 14px 0;font-size:13px;color:#8a5a00">Couldn't reach this product's database this time. These numbers were read on ${shortDay(zonedDate(new Date(s.fetchedAt), w.tz))}.</p>` : "";
+      const own = countsOwnAccounts(s) ? `<p style="margin:12px 14px 0;font-size:13px;color:#8a5a00">${OWN_ACCOUNTS_NOTE}.</p>` : "";
       let body: string;
       if (!live) {
         body = `<p style="margin:0;padding:12px 0 16px;font-size:13px;color:#6e6e73">${s?.status === "unreachable" ? "Couldn't reach this product's database this time." : "Not connected to the dashboard yet."}</p>`;
@@ -147,7 +149,7 @@ export function buildNewsletter(opts: {
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border:1px solid #ececef;border-radius:14px;background:#fff;border-top:4px solid ${color}"><tr><td style="padding:16px 14px 0">
 <div style="font-size:17px;font-weight:700;color:#111">${esc(nameOf(a.slug))}</div>
 <div style="font-size:12.5px;color:#6e6e73;margin-top:3px;line-height:1.45">${esc(a.focus)}</div>
-${old}${body}
+${old}${own}${body}
 </td></tr></table>`;
     })
     .join("");
@@ -201,6 +203,7 @@ ${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-h
         "",
         nameOf(a.slug),
         ...(s.failed ? [`  Couldn't be reached this time; numbers read on ${shortDay(zonedDate(new Date(s.fetchedAt), w.tz))}.`] : []),
+        ...(countsOwnAccounts(s) ? [`  ${OWN_ACCOUNTS_NOTE}.`] : []),
         ...headlineStats(a).slice(0, 4).flatMap((m) => {
           if (m.kind !== "stat") return [];
           const r = result(s, m.id, "stat");
