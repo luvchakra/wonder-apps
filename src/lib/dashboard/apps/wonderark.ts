@@ -516,6 +516,7 @@ WHERE s.provider <> 'internal' AND s.environment = 'live' AND s.status IN ('past
 
 export const wonderark: AppDashboard = {
   slug: "wonderark",
+  oneAtATime: true,
   envVar: "WONDERARK_DATABASE_URL",
   focus: "Are new businesses getting set up, using a module and coming back — and is any of it turning into paid plans?",
   activeDefinition:

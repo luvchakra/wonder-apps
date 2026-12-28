@@ -446,6 +446,7 @@ WHERE pr.status IN ('received', 'in_progress') AND pr.due_at < p.ref + interval 
 
 export const wondercreator: AppDashboard = {
   slug: "wondercreator",
+  oneAtATime: true,
   envVar: "WONDERCREATOR_DATABASE_URL",
   focus: "Are new creators getting from a first captured material to a published piece, and coming back the week after?",
   activeDefinition:

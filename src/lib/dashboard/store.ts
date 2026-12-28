@@ -134,7 +134,7 @@ export type CollectResult = {
 const RANK: Record<AppSnapshot["status"], number> = { ok: 0, partial: 1, not_configured: 2, unreachable: 3 };
 
 /** How long one product may take for all its periods. The routes that collect may run for 120 seconds. */
-const APP_BUDGET_MS = 90_000;
+const APP_BUDGET_MS = 100_000;
 
 /**
  * Collects the given periods for every product from the product databases and stores them as

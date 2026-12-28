@@ -110,6 +110,8 @@ export type AppDashboard = {
   envVar: string;
   /** What the founder should read first about this product, in one line. */
   focus: string;
+  /** Its queries run one at a time, because its database is small and has work of its own. */
+  oneAtATime?: boolean;
   /** Plain-language note on how "active" is defined for this app. */
   activeDefinition: string;
   metrics: MetricDef[];

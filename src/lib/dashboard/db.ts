@@ -21,6 +21,8 @@ const OWN_ACCOUNTS_SQL = "SELECT count(*)::numeric AS value FROM wonderapps_dash
 const CONCURRENCY = 3;
 /** Our own limit, just over the database's: a connection that went silent never tells us that a statement ran out of time. */
 const QUERY_TIMEOUT_MS = 10_000;
+/** After this many queries that ran out of time a product is left alone until the next reading, and keeps its last numbers. */
+const TIMEOUTS_TO_STOP = 2;
 
 /**
  * Belt and braces: only a single SELECT/WITH statement is ever accepted, and no write keyword
@@ -130,8 +132,7 @@ async function readOnly(pool: Pool, sql: string, params: unknown[] = [], again =
   const client = await pool.connect();
   let lost = false;
   try {
-    await client.query("BEGIN READ ONLY");
-    await client.query(SETTINGS);
+    await client.query(`BEGIN READ ONLY; ${SETTINGS}`);
     return (await client.query(sql, params)).rows;
   } catch (e) {
     lost = !answered(e);
@@ -144,12 +145,13 @@ async function readOnly(pool: Pool, sql: string, params: unknown[] = [], again =
 }
 
 /** Null when an optional metric's view doesn't exist yet. */
-async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricResult | null> {
+async function runMetric(pool: Pool, def: MetricDef, w: Window, onTimeout: () => void): Promise<MetricResult | null> {
   try {
     const sql = def.sql ?? "";
     return shape(def, await readOnly(pool, sql, paramsFor(sql, w)), w);
   } catch (e) {
     if (notThereYet(def, e)) return null;
+    if ((e as { code?: string } | null)?.code === "57014") onTimeout();
     return { id: def.id, kind: "error", message: clean(e instanceof Error ? e.message : "query failed") };
   }
 }
@@ -196,14 +198,17 @@ async function snapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> {
 
   const results: Record<string, MetricResult> = {};
   const queue = [...app.metrics];
+  let timeouts = 0;
   await Promise.all(
-    Array.from({ length: CONCURRENCY }, async () => {
-      for (let m = queue.shift(); m; m = queue.shift()) {
-        const r = await runMetric(pool, m, w);
+    Array.from({ length: app.oneAtATime ? 1 : CONCURRENCY }, async () => {
+      for (let m = queue.shift(); m && timeouts < TIMEOUTS_TO_STOP; m = queue.shift()) {
+        const r = await runMetric(pool, m, w, () => timeouts++);
         if (r) results[m.id] = r;
       }
     }),
   );
+  if (timeouts >= TIMEOUTS_TO_STOP)
+    return { slug: app.slug, status: "unreachable", note: "Its queries ran out of time, so the reading was stopped.", results: {}, fetchedAt };
   const failed = Object.values(results).filter((r) => r.kind === "error").length;
   const left = await readTotals(app, OWN_ACCOUNTS_SQL);
   // How many tables still count our own and test accounts. Nothing is stored when the app has no such list yet.
