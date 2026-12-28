@@ -1,4 +1,4 @@
--- Keeps our own and test accounts out of every number on the founder dashboard. Version 3.
+-- Keeps our own and test accounts out of every number on the founder dashboard. Version 4.
 --
 -- One file for every app. Run it in the app's database as the owner (the `postgres` role), AFTER:
 --   1. docs/dashboard/<app>-readonly.sql, which makes the read-only role and its policies, and
@@ -42,6 +42,27 @@ REVOKE ALL ON wonderapps_dashboard.left_out FROM PUBLIC;
 GRANT USAGE ON SCHEMA wonderapps_dashboard TO wonderapps_dashboard;
 GRANT SELECT (id) ON wonderapps_dashboard.left_out TO wonderapps_dashboard;
 
+-- The same ids behind a function. A policy that names the view makes Postgres plan the view's whole query again at every
+-- table and link, over a hundred times in one dashboard query. It takes no input and gives ids only, as the view does.
+CREATE OR REPLACE FUNCTION wonderapps_dashboard.left_out_ids() RETURNS SETOF text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp ROWS 100 AS $$
+BEGIN
+  RETURN QUERY SELECT o.id::text FROM wonderapps_dashboard.left_out o;
+END $$;
+REVOKE ALL ON FUNCTION wonderapps_dashboard.left_out_ids() FROM PUBLIC;
+DO $$
+DECLARE r record;
+BEGIN
+  -- Some hosts give the app's own roles a right to every new function. Nobody but the dashboard needs this one.
+  FOR r IN
+    SELECT DISTINCT g.rolname FROM pg_proc f, aclexplode(f.proacl) x JOIN pg_roles g ON g.oid = x.grantee
+    WHERE f.oid = 'wonderapps_dashboard.left_out_ids()'::regprocedure AND x.grantee <> f.proowner
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION wonderapps_dashboard.left_out_ids() FROM %I', r.rolname);
+  END LOOP;
+END $$;
+GRANT EXECUTE ON FUNCTION wonderapps_dashboard.left_out_ids() TO wonderapps_dashboard;
+
 -- Compiling such short queries takes longer than running them, and with too little memory a list of ids is read again for
 -- every row. Both hold for the dashboard's role alone, from its next connection.
 ALTER ROLE wonderapps_dashboard SET jit = off;
@@ -79,7 +100,7 @@ DECLARE
   roots constant text[] := ARRAY['profiles', 'households', 'household_members', 'businesses', 'tenants', 'creators'];
   -- Lists of staff and demo accounts that the queries use to leave rows out themselves.
   lists constant text[] := ARRAY['platform_admins', 'demo_seed_batches'];
-  one constant text := '(%1$I IS NULL OR %1$I::text NOT IN (SELECT o.id FROM wonderapps_dashboard.left_out o))';
+  one constant text := '(%1$I IS NULL OR %1$I::text NOT IN (SELECT wonderapps_dashboard.left_out_ids()))';
   self constant text[] := ARRAY['id', 'profile_id', 'user_id'];
   todo oid[];
   ruled oid[] := '{}';
