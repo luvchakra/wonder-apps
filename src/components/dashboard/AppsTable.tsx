@@ -26,6 +26,7 @@ export function AppsTable({ snaps, roll, plans, releases, range }: { snaps: Reco
       ...t,
       numbers: [stat(keys.users), stat(keys.newUsers), stat(keys.mau), plans.state === "ok" ? mine.open : null],
       notes: [
+        t.key === "wonderapps" ? "No accounts here" : "",
         mine.you.length ? `${mine.you.length} need${mine.you.length === 1 ? "s" : ""} you` : "",
         live ? `${versionName(live)} live` : "",
         snap?.failed || snap?.status === "unreachable" ? "Couldn't be reached" : "",

@@ -26,7 +26,7 @@ function Row({ label, className = "", style, current, children }: { label: strin
     const on = row?.querySelector<HTMLElement>("[aria-current]");
     if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 24;
   }, [current]);
-  return <nav ref={ref} aria-label={label} className={`flex overflow-x-auto ${className}`} style={style}>{children}</nav>;
+  return <nav ref={ref} aria-label={label} className={`flex overflow-x-auto [scrollbar-width:none] ${className}`} style={style}>{children}</nav>;
 }
 
 const Mark = ({ tab }: { tab: Tab }) => <Image src={tab.mark} alt="" width={22} height={22} unoptimized className="size-[22px] shrink-0 object-contain" />;
