@@ -93,6 +93,21 @@ test("a tested change goes live by itself, gets a version number, closes what it
   assert.equal((await open()).skip, true, "the same version built again releases nothing");
 });
 
+test("checks that hung twice are said once, and a new try starts afresh", async () => {
+  const checks = (over: object) => send({ action: "checks", pr: 1, title: "A change", sha: sha("9"), tickets: [], fixes: [], ...over });
+  const { id } = await checks(passed);
+  const stuck = async (s = sha("9")) => (await send({ action: "stuck", pr: 1, sha: s }) as unknown as { told: boolean }).told;
+  assert.equal(await stuck(sha("8")), false, "an older commit");
+  assert.deepEqual([await stuck(), await stuck()], [true, false]);
+  const c = await row(id);
+  assert.deepEqual([c.state, c.stages.checks?.status], ["proposed", "failed"]);
+  const mail = buildAlert(c, "stuck", "https://wonderapps.biz");
+  assert.match(mail.subject, /its checks hung/);
+  assert.match(mail.text, /live site was not changed/);
+  await checks({ status: "running", suites: [] });
+  assert.equal((await row(id)).told, undefined);
+});
+
 test("the version built last is the one that went live last, whatever its number", async () => {
   const early = await send({ action: "checks", pr: 1, title: "Opened first", sha: sha("9"), tickets: [], fixes: [], ...passed });
   const second = await open({ sha: sha("b"), prs: [{ n: 2, title: "Opened second" }] });

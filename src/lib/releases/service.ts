@@ -216,7 +216,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
         const a: Change = { ...c, ...facts, state: "proposed", prs: [{ n: r.pr, title: r.title }], decision: same ? c.decision : undefined, asks: open && !(same && c.decision?.answer === "rejected") };
         if (r.action === "data") return { ...a, recheck: undefined };
         const line = r.status === "running" ? "Checks started." : `Checks ${r.status}. ${resultText(r.suites)}`.trim();
-        return logged(withStage(a, "checks", { status: r.status, suites: r.suites, note: r.note, run: r.run }, now), now, line);
+        return logged(withStage(r.status === "running" ? { ...a, told: undefined } : a, "checks", { status: r.status, suites: r.suites, note: r.note, run: r.run }, now), now, line);
       };
       const saved = known ? await updateChange(known.id, next) : await readChange(await addChange(app, next({ kind: "change", ...facts, state: "proposed", prs: [], stages: {}, log: [] })));
       if (saved?.asks && !known?.asks) {
@@ -224,6 +224,15 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
         await alert(saved);
       }
       return ok({ id: saved?.id ?? known?.id, approved: !!saved && !openReasons(saved, [...changes, saved]).length });
+    }
+
+    case "stuck": {
+      const hangs = (c: Change) => c.state === "proposed" && !c.mergedAt && !c.told && c.sha === r.sha && c.prs.some((p) => p.n === r.pr);
+      const known = mine.find(hangs);
+      const note = "GitHub hung while it was being checked, twice, so it wasn't merged.";
+      const saved = known && (await updateChange(known.id, (c) => (hangs(c) ? logged(withStage({ ...c, told: now.toISOString() }, "checks", { status: "failed", suites: c.stages.checks?.suites ?? [], note, run: r.run }, now), now, `${note} The founder was told.`) : null)));
+      if (saved) await alert(saved, "stuck");
+      return ok({ told: !!saved });
     }
 
     case "dropped": {

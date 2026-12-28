@@ -99,7 +99,7 @@ export const change = z.object({
   mergedAt: z.string().optional(),
   /** Merged, but hosting builds nothing for it (only documents changed, say). It goes out with the next release. */
   unbuilt: z.boolean().optional(),
-  /** The founder was told that its answer hasn't been carried out yet. */
+  /** The founder was told that its answer hasn't been carried out yet, or that its checks hung twice. */
   told: z.string().optional(),
   /** The automatic tests that run beside the release. */
   late: stage.optional(),
@@ -139,6 +139,8 @@ export const report = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checks"), pr: z.number().int().min(1), status: z.enum(["running", "passed", "failed"]), ...about, ...evidence }),
   // May this pull request be merged? Only one that can lose stored data asks.
   z.object({ action: z.literal("data"), pr: z.number().int().min(1), ...about }),
+  // Its checks hung at GitHub, twice. Nothing is wrong with the change, but nothing will merge it either.
+  z.object({ action: z.literal("stuck"), pr: z.number().int().min(1), sha, run: link.optional() }),
   z.object({ action: z.literal("dropped"), pr: z.number().int().min(1) }),
   // From the main branch.
   z.object({ action: z.literal("base") }),

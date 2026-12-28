@@ -57,6 +57,9 @@ migration `0017`) and applies from the next release. A change request keeps the 
   run first), when it conflicts with main, or when the last nightly run failed (once the fix is on `main`, run the whole nightly by hand there: a full green run lets merges go on). Its "Merge" job says why.
 - A pull request uses three machines: `checks`, `Stored data` and `Merge`, which waits for the other two. The
   account has twenty for all its repositories together, and waiting for one was the slowest step.
+- GitHub sometimes hangs. A download that hangs is given up after a minute and tried once more. Checks that still
+  run into their time limit are run once more as a whole: at once, or by the hourly look (`release-approved.yml`) when
+  the "Merge" job hung too. If they hang again, the founder gets an email. Pull requests over a day old are left alone.
 - No turns: each thread merges when it is ready. Releases queue by themselves, and if several wait the newest
   carries the others. Only a conflict with main is a reason to wait.
 - No repository setting is needed. GitHub's own auto-merge would need "Allow auto-merge" and a protected main.

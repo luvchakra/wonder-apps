@@ -37,6 +37,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        id: code
+        continue-on-error: true
+        timeout-minutes: 1 # GitHub's download sometimes hangs for minutes: give up and ask again
+      - if: steps.code.outcome != 'success'
+        uses: actions/checkout@v4
+        timeout-minutes: 3
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

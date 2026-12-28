@@ -2,7 +2,7 @@ import { ticketNumber } from "@/lib/plans/tickets";
 import { APPS, broke, changePath, nameOf, resultText, STAGE, testsHold, waits, type ChangeRow } from "./model";
 
 /** The email sent when a change needs the founder's answer, the pipeline stopped, or something that ran beside a release failed. Nothing else is emailed. */
-export type AlertKind = "held" | "stopped" | "live" | "beside" | "slow";
+export type AlertKind = "held" | "stopped" | "live" | "beside" | "slow" | "stuck";
 export type AlertEmail = { subject: string; html: string; text: string };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
@@ -21,6 +21,9 @@ export function besideWords(c: ChangeRow): { what: string; steps: string[] } {
 
 /** Approved, and nothing has carried it out within the time limit. */
 const SLOW = { what: "You approved it, but the version hasn't reached the live site. The live site still shows the version before.", steps: ["You don't need to test anything.", "It is tried again every 20 minutes. Say “chase” in the project chat if you want it looked at now."] };
+
+/** GitHub hung during the checks of a pull request, and again on the second try. */
+const STUCK = { what: "GitHub hung twice while it was checking this change, so the change is not live. The live site was not changed.", steps: ["You don't need to test anything.", "Say “chase” in the project chat to have it tried again."] };
 
 /** What happened and what to do, in the same words on the page and in the email. */
 export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
@@ -41,10 +44,10 @@ export function alertWords(c: ChangeRow): { what: string; steps: string[] } {
 export function buildAlert(c: ChangeRow, kind: AlertKind, origin: string): AlertEmail {
   const app = APPS[c.app];
   const n = nameOf(c) || (c.state === "proposed" ? "A change" : "A merged change");
-  const { what, steps } = kind === "beside" ? besideWords(c) : kind === "slow" ? SLOW : alertWords(c);
-  const heading = { held: `${n} needs your answer`, stopped: `${n} stopped`, live: `${n}: the live site may have a problem`, beside: `${n} is live, but a test failed`, slow: `${n} is approved, but not live yet` }[kind];
+  const { what, steps } = kind === "beside" ? besideWords(c) : kind === "slow" ? SLOW : kind === "stuck" ? STUCK : alertWords(c);
+  const heading = { held: `${n} needs your answer`, stopped: `${n} stopped`, live: `${n}: the live site may have a problem`, beside: `${n} is live, but a test failed`, slow: `${n} is approved, but not live yet`, stuck: `${n} is waiting, its checks hung` }[kind];
   const stage = broke(c);
-  const failed = kind === "beside" ? [c.late, c.stages.live].filter((s) => s?.status === "failed") : [stage && c.stages[stage]];
+  const failed = kind === "beside" ? [c.late, c.stages.live].filter((s) => s?.status === "failed") : [kind === "stuck" ? c.stages.checks : stage && c.stages[stage]];
   const failures = failed.flatMap((s) => s?.suites ?? []).flatMap((s) => s.problems.map((p) => p.title)).slice(0, 8);
   const page = `${origin}${changePath(c)}`;
   const tickets = c.tickets.map((t) => ({ label: ticketNumber(t), url: `${origin}/dashboard/tickets/${ticketNumber(t)}` }));

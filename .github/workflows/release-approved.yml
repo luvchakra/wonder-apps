@@ -1,11 +1,15 @@
 # Picks up an approval the portal couldn't carry out itself (no hosting key, or the switch failed): lets the
-# version through, and runs the "Stored data" check of an approved pull request again. It also notices a release, or a test beside one, that went quiet. See docs/releases.md.
+# version through, and runs the "Stored data" check of an approved pull request again. Checks that hung and were cancelled by their time limit run once more. It also notices a release, or a test beside one, that went quiet. See docs/releases.md.
 name: Release approved
 
 on:
   schedule:
     - cron: "23 * * * *" # a backstop only, off the busy full hour: GitHub starts scheduled runs late
   workflow_dispatch:
+    inputs:
+      run:
+        description: A pull request's checks that hung; they run once more when that run has ended
+        default: ""
 
 permissions:
   contents: read
@@ -42,6 +46,7 @@ jobs:
       - id: next
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          HUNG_RUN: ${{ inputs.run }}
         run: node scripts/release.mjs next
 
   finish:
