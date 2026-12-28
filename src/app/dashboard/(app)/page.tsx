@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AppsTable } from "@/components/dashboard/AppsTable";
+import { ToolsCard } from "@/components/dashboard/ToolsCard";
 import { TimeChart } from "@/components/dashboard/charts";
 import { NeedsYou, NeedsYouWaiting } from "@/components/dashboard/NeedsYou";
 import { PageHead } from "@/components/dashboard/PageHead";
@@ -55,6 +56,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     <div className="grid grid-cols-1 gap-6">
       {top}
       {reported.map((a) => (snaps[a.slug] ? <StaleNotice key={a.slug} name={nameOf(a.slug)} snap={snaps[a.slug]} tz={w.tz} /> : null))}
+
+      <ToolsCard snap={snaps.wonderapps} range={key} />
 
       {tableOf(snaps, roll)}
 
