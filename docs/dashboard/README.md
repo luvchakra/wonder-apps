@@ -330,6 +330,12 @@ Instagram, after checking the controls, and records it here.
 - Videos (`src/lib/marketing/videos.ts`): the folded table on each app's card, one row per marketing video, with Instagram, Short and full size in
   English and Hindi. It is built from the activities that carry `video` (`subject`, `lang`), so there is no second list. `making` marks a video that isn't
   finished: it is held and asks nothing of the founder. A finished video may wait without a date.
+- Where each channel stands (`src/lib/marketing/channels.ts`): out, still to go, next and what holds it up, for every account and every app's emails,
+  worked out from the records each time the page opens. Marketing videos only: no comments, posts, course videos, ideas or skipped ones; each part of
+  a series counts. Paused, no accounts yet, and overdue are worked out. Anything else is `comment` on the channel (`text`, `on` = the day written,
+  `until` = the last day it shows).
+- Emails: one email activity per campaign carries `emails` (`total`, `sent`, `next`, `perDay`, `until`, `replies`, `bounces`, `checked`, its own
+  `comment`), updated by whoever sends, after each batch. With `portalFrom` the portal's own sends for the app from that day are added. Counts only.
 - A paused channel with posts waiting gets its own line in the calendar. The dates stay, so the plan can be seen; nothing goes out.
 - Building a bank (`bank` on a channel, a tick in its settings): approved videos go out as soon as they are ready. Dates, hours and limits don't
   hold them; the pause, the channel's switch and the approval do. Limits hold nothing on that channel. The calendar then shows one line

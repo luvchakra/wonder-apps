@@ -6,6 +6,7 @@ import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, StatTile } from "@/components/dashboard/parts";
 import { best, byKind, byWeekday, growth, kept, needsYou, postOf, totals, trend, weekly } from "@/lib/marketing/analysis";
 import { bankSince, progressOf } from "@/lib/marketing/calendar";
+import { channelRows, type PortalSends } from "@/lib/marketing/channels";
 import { fromActivity } from "@/lib/marketing/members";
 import { heldBy } from "@/lib/marketing/rules";
 import { APPS, KINDS, MODES, PLACES, PLATFORMS, READY_LEAST, STATUSES, type AppId, type Place, type Platform } from "@/lib/marketing/schema";
@@ -13,6 +14,7 @@ import type { LastReading, Marketing, StoredAccount, StoredActivity, StoredPost 
 import { addDays } from "@/lib/dashboard/window";
 import { videoRows, videoTally } from "@/lib/marketing/videos";
 import { Calendar, type CalendarChoice } from "./calendar";
+import { ChannelTable } from "./channels";
 import { AccountForm, ActivityActions, ControlsForm, KeyForm, MoveDates, NewActivity, PauseAll, PauseChannel, PlanEditor, ReadNow } from "./client";
 import { VideoTable } from "./videos";
 
@@ -190,9 +192,10 @@ function AppCard({ m, app, today }: Props) {
   );
 }
 
-/** Only what matters now: what needs the founder, the calendar, then how far each app is. */
-export function Overview({ m, today, calendar }: Omit<Props, "app"> & { calendar: CalendarChoice }) {
+/** Only what matters now: what needs the founder, where each channel stands, the calendar, then how far each app is. */
+export function Overview({ m, today, calendar, sends }: Omit<Props, "app"> & { calendar: CalendarChoice; sends: PortalSends }) {
   const failed = m.readings.filter((r) => r.problem && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
+  const clock = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   const active = APPS.filter((x) => m.activities.some((a) => a.app === x.id) || m.accounts.some((a) => a.app === x.id && a.url));
   const others = APPS.filter((x) => !active.includes(x));
   const needs = active.map((a) => ({ a, list: needsYou(m.activities.filter((x) => x.app === a.id && !readyForBank(x, m)), today, m.controls.approval) })).filter((x) => x.list.length);
@@ -208,6 +211,7 @@ export function Overview({ m, today, calendar }: Omit<Props, "app"> & { calendar
         ))}
         {needs.length ? null : <p className="text-sm" style={ink2}>Nothing right now.</p>}
       </section>
+      <ChannelTable rows={channelRows(m.activities, m.accounts, sends, today, clock)} today={today} clock={clock} />
       <Calendar m={m} today={today} choice={calendar} apps={active.map((a) => a.id)} />
       {active.length ? <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">{active.map((a) => <AppCard key={a.id} m={m} app={a.id} today={today} />)}</div> : null}
       {others.length ? (

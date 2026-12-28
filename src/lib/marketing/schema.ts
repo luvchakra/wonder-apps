@@ -42,6 +42,10 @@ export const controls = z.object({
 export type Controls = z.infer<typeof controls>;
 export const defaultControls: Controls = { paused: false, approval: true, from: "09:00", to: "21:00", days: [0, 1, 2, 3, 4, 5, 6], collect: true };
 
+/** What holds a channel up, in one line. It shows with its date until `until`, so that an old one never lingers. */
+const comment = z.object({ text: text(240).min(1), on: ymd, until: ymd });
+export type Comment = z.infer<typeof comment>;
+
 export const READY_LEAST = 5;
 export const MODES = { on: "On", paused: "Paused", off: "Off" } as const;
 export const account = z.object({
@@ -60,6 +64,7 @@ export const account = z.object({
   bank: ymd.or(z.literal("")).optional(),
   /** Finished videos waiting to go out. The founder wants 5 or 6 per channel, no more, so that they stay recent. Absent is not known. */
   ready: z.number().int().min(0).max(1000).optional(),
+  comment: comment.optional(),
 });
 export type Account = z.infer<typeof account>;
 /** WonderID starts paused: its marketing waits for the founder's word. */
@@ -96,6 +101,25 @@ export const activity = z.object({
   progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0).max(100_000) }).refine((p) => p.done <= p.total, "More is done than there is in total.").optional(),
   /** A marketing video: what it is about and its language. With the platform and the kind this places it in the app's list of videos. */
   video: z.object({ subject: text(60).min(1), lang: z.enum(["en", "hi"]) }).optional(),
+  /** An email campaign in numbers, never names or addresses. Whoever sends updates it after each batch. */
+  emails: z.object({
+    /** Everyone approved to be written to, those already written to included. */
+    total: z.number().int().min(0).max(100_000),
+    /** Sent outside the portal, such as from the mailbox's own page. */
+    sent: z.number().int().min(0).max(100_000),
+    /** Emails the portal sent for this app from this day on are counted on top, from its own log. "" counts none. */
+    portalFrom: ymd.or(z.literal("")),
+    /** The next batch, its size and the last day. "" is no date. */
+    next: ymd.or(z.literal("")),
+    time: clock.or(z.literal("")),
+    perDay: z.number().int().min(0).max(1000),
+    until: ymd.or(z.literal("")),
+    replies: z.number().int().min(0).max(100_000),
+    bounces: z.number().int().min(0).max(100_000),
+    /** The day replies and bounces were last counted, or "" for never. */
+    checked: ymd.or(z.literal("")),
+    comment: comment.optional(),
+  }).refine((e) => e.sent <= e.total, "More were sent than there are in total.").optional(),
   /** The video isn't finished yet: it can't go out, and there is nothing to approve. */
   making: z.boolean().optional(),
   /** For work under way with a fixed rhythm: the times of a day, and each part in order. A part with a link is out. */
@@ -114,7 +138,7 @@ const id = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const change = z.discriminatedUnion("action", [
   z.object({ action: z.literal("controls"), controls, version }),
   z.object({ action: z.literal("pause"), paused: z.boolean(), version }),
-  z.object({ action: z.literal("account"), app: appId, platform, account: account.omit({ handle: true, channelId: true, url: true, ready: true }).extend({ link: text(300) }), version }),
+  z.object({ action: z.literal("account"), app: appId, platform, account: account.omit({ handle: true, channelId: true, url: true, ready: true, comment: true }).extend({ link: text(300) }), version }),
   z.object({ action: z.literal("mode"), app: appId, platform, mode: z.enum(["on", "paused"]), version: version.min(1) }),
   z.object({ action: z.literal("activity"), id: id.nullable(), activity, version }),
   z.object({ action: z.literal("approve"), id, version }),

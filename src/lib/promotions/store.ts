@@ -75,6 +75,10 @@ export async function readPromotions(): Promise<PromoState> {
   }
 }
 
+/** What the portal has sent, per day and app; null when it can't be read. */
+export const readSends = (): Promise<History["days"] | null> =>
+  writeKey() ? restRpc<History>("promo_history", { write_key: writeKey() }).then((h) => h.days, () => { console.error("[promotions] history read failed"); return null; }) : Promise.resolve(null);
+
 /** Everything one email needs, with the mailbox password opened. */
 export async function readForSending(id: string): Promise<{ wording: StoredWording; brand: StoredBrand; mailbox: { address: string; daily: number; copyTo: string; password: string } | null } | null> {
   const s = shape(await restRpc<Row[]>("promo_read", { write_key: writeKey() }));

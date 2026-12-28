@@ -4,6 +4,7 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { zonedDate } from "@/lib/dashboard/window";
 import { APPS, isApp } from "@/lib/marketing/schema";
 import { readMarketing, type Marketing } from "@/lib/marketing/store";
+import { readSends } from "@/lib/promotions/store";
 import { calendarChoice } from "./calendar";
 import { Members } from "./members";
 import { Activities, Analysis, analysisDays, AppPills, Channel, ControlsView, Overview, PlanView } from "./views";
@@ -31,7 +32,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 /** One frame for the Marketing pages: heading, app choice and what is wrong, if anything. */
 export async function MarketingPage({ view, searchParams }: { view: View; searchParams: Search }) {
   const q = await searchParams;
-  const m = await readMarketing();
+  const [m, sends] = await Promise.all([readMarketing(), view === "overview" ? readSends() : null]);
   const today = zonedDate(new Date(), dashboardConfig.timeZone());
   const chosen = isApp(q.app) ? q.app : null;
   // Without a choice, start where there is something to see.
@@ -46,7 +47,7 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
         <>
           {m.controls.paused && view !== "controls" ? <p role="status" className="text-sm" style={{ color: "#ffd479" }}>All marketing is paused. Resume it under Plan and rules.</p> : null}
           {view === "overview" || view === "plan" || view === "controls" ? null : <AppPills base={base} current={view === "activities" ? chosen : app} all={view === "activities"} extra={view === "analysis" || view === "members" ? `&days=${days}` : ""} />}
-          {view === "overview" ? <Overview m={m} today={today} calendar={calendarChoice(q, today)} />
+          {view === "overview" ? <Overview m={m} today={today} sends={sends} calendar={calendarChoice(q, today)} />
             : view === "plan" ? <PlanView m={m} />
             : view === "controls" ? <ControlsView m={m} />
             : view === "activities" ? <Activities m={m} app={chosen} today={today} />
