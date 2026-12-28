@@ -129,7 +129,10 @@ test("it takes over from version 1, which wrote its rule into the read policy", 
 });
 
 test("a row without an owner is hidden and its table listed, until someone decides", async () => {
-  await db.query("INSERT INTO wonderapps_dashboard.left_out_marks VALUES ('app.loose', 'empty is nobody'), ('app.sources', 'no accounts')");
+  await db.query("INSERT INTO wonderapps_dashboard.left_out_marks VALUES ('app.loose', 'hidden is fine'), ('app.sources', 'no accounts')");
+  await db.query(script);
+  assert.deepEqual(await seen(), { rows: EXPECTED.rows, check: [] });
+  await db.query("UPDATE wonderapps_dashboard.left_out_marks SET mark = 'empty is nobody' WHERE table_name = 'app.loose'");
   await db.query(script);
   assert.deepEqual(await seen(), { rows: { ...EXPECTED.rows, loose: "26,90" }, check: [] });
 });
