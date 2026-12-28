@@ -432,7 +432,8 @@ unanswered `ask` are listed even when they aren't in the top 8.
 
 `/dashboard/emails` lists every kind of email that reaches the founder, by category, with how often it comes, how many
 were sent and an address box. Up to five addresses, separated by commas; an empty box switches the email off (not the
-contact form, which always needs one).
+contact form, which always needs one). The table at the top says which inbox gets what, worked out from the addresses in
+use (`src/lib/emails/summary.ts`).
 
 - This site's kinds are in `src/lib/emails/kinds.ts`. A new email to the founder is added there and sent to
   `routesFor(id)`, then counted with `countSent(id)` (`src/lib/emails/store.ts`).

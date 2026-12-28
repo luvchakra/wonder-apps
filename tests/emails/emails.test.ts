@@ -3,6 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
 import pg from "pg";
 import { appCall } from "@/lib/emails/kinds";
+import type { EmailRow } from "@/lib/emails/store";
+import { byInbox } from "@/lib/emails/summary";
 
 let db: { url: string; dbUrl: string; writeKey: string; stop: () => Promise<void> };
 let c: pg.Client;
@@ -81,4 +83,20 @@ test("an app can't list an outside service, a wrong address or the same id twice
   assert.equal(appCall.safeParse({ emails: [{ ...email, category: "services" }] }).success, false);
   assert.equal(appCall.safeParse({ emails: [{ ...email, to: ["nobody"] }] }).success, false);
   assert.equal(appCall.safeParse({ emails: [email, email] }).success, false);
+});
+
+test("the table at the top puts each email under every inbox it goes to, and says what is off", () => {
+  const row = (kind: string, name: string, to: string[], more: Partial<EmailRow> = {}): EmailRow => ({ kind, app: kind.split(":")[0], category: "alerts", name, subject: "s", about: "a", often: "o", to, version: 0, needed: false, sent: null, ...more });
+  const s = byInbox([
+    row("ark:crash", "Crash alert", ["tech@example.invalid"]),
+    row("home:crash", "Crash alert", ["tech@example.invalid", "sales@example.invalid"]),
+    row("hub:contact", "Contact form", ["sales@example.invalid"], { category: "messages" }),
+    row("service:host", "Host notices", ["old@example.invalid"], { category: "services", fixed: "Until it is forwarded", url: "https://example.invalid/" }),
+    row("works:key", "Key reminder", []),
+    row("ark:account", "Account emails", [], { fixed: "Goes to the account" }),
+  ]);
+  assert.deepEqual(s.inboxes.map((i) => [i.address, i.count]), [["sales@example.invalid", 2], ["tech@example.invalid", 2], ["old@example.invalid", 1]]);
+  assert.deepEqual(s.inboxes[1].lines, [{ category: "alerts", title: "Problems and alerts", names: ["Crash alert (2 apps)"] }]);
+  assert.equal(s.inboxes[2].lines[0].note, "Until it is forwarded");
+  assert.deepEqual([s.off, s.own], [["Key reminder"], 1]);
 });
