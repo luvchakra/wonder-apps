@@ -58,7 +58,9 @@ const safeLabel = (v: unknown) => {
   const s = String(v ?? "").trim() || "Unknown";
   return EMAIL.test(s) ? "(hidden)" : s.length > 48 ? `${s.slice(0, 47)}…` : s;
 };
+/** SQL's NULL is "not known", which Number() would turn into 0. */
 const num = (v: unknown) => {
+  if (v == null) return null;
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : null;
 };

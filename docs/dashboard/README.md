@@ -107,6 +107,7 @@ until the view exists they are left out rather than failing.
    | Wonder Creator | `WONDERCREATOR_DATABASE_URL` |
    | WonderArk | `WONDERARK_DATABASE_URL` |
    | WonderID | `WONDERID_DATABASE_URL` |
+   | The Ways of the Wise | `WAYSOFWISE_DATABASE_URL` |
 4. Redeploy. Open `/dashboard/<product>`; it should say **Live**.
 
 If new tables are added to a product later, add them to its SQL file, re-run it, and add a
@@ -121,7 +122,12 @@ metric. Metrics that read a table the role can't see show as "couldn't be read".
   can be excluded by inserting their ids into `wonderapps_dashboard.excluded_accounts` (the script shows how).
   The JobsLake metrics need that product's migration 0007 applied; until then two metrics show as unavailable.
 - **WonderArk and WonderID** need nothing special beyond the script.
-- **No billing data exists yet** for WonderJobs and Wonder Creator (free today), so they show no revenue; WonderHome,
+- **The Ways of the Wise** is used by children, so its role can read no table at all: only finished totals, in the views
+  listed at the top of `src/lib/dashboard/apps/waysofwise.ts`. That project owns the views and the role; there is no script here.
+- To connect an app whose database only its own project can reach, no password has to be sent: make a long random one on
+  this side, send that project only its SCRAM fingerprint (`alter role … password 'SCRAM-SHA-256$…'` accepts one), and save
+  the connection string here as a sensitive value.
+- **No billing data exists yet** for WonderJobs, Wonder Creator and The Ways of the Wise (free today), so they show no revenue; WonderHome,
   WonderArk and WonderID derive MRR/ARR only from real subscription amounts.
 - Metrics that need data a product doesn't store (AI cost on WonderHome, region on WonderID, and so on) were left out
   rather than guessed. Each module header states what it assumes.

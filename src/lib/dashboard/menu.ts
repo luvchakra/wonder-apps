@@ -56,7 +56,7 @@ function app(slug: string, plan: string, marketing: string, name: string, short:
 
 export const APP_TABS: AppTab[] = [
   app("wonderjobs", "works", "wonderworks", "WonderWorks", "Works", "/brands/wonderworks/wonderworks-mark.webp", { careers: true }),
-  // Its numbers and tracker aren't connected to the portal.
+  // It has no build tracker.
   app("waysofwise", "wise", "waysofwise", "The Ways of the Wise", "Wise", "/brands/waysofwise/mark.webp", { progress: false, connections: "Ways of Wise" }),
   app("wonderhome", "home", "wonderhome", "WonderHome", "Home", "/brands/wonderhome/mark.webp"),
   app("wondercreator", "creator", "wondercreator", "Wonder Creator", "Creator", "/brands/wondercreator/wondercreator-mark.webp"),

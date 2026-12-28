@@ -34,6 +34,7 @@ export const PORTFOLIO_KEYS: Record<string, PortfolioKeys> = {
   wondercreator: { users: "total-creators", newUsers: "new-creators", mau: "mau", signups: "signups" },
   wonderark: { users: "user-seats", newUsers: "new-businesses", mau: "mau", paying: "paying-businesses", signups: "signups-per-day" },
   wonderid: { users: "total-users", newUsers: "new-tenants", mau: "mau", paying: "paid-tier-tenants", signups: "tenant-signups" },
+  waysofwise: { users: "total-accounts", newUsers: "new-accounts", mau: "mau", signups: "signups-per-day" },
 };
 
 const stat = (snap: AppSnapshot | undefined, id?: string) => (id ? result(snap, id, "stat") : null);
