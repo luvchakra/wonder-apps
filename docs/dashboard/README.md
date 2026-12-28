@@ -381,7 +381,10 @@ Instagram, after checking the controls, and records it here.
   a series counts. Paused, no accounts yet, and overdue are worked out. Anything else is `comment` on the channel (`text`, `on` = the day written,
   `until` = the last day it shows).
 - Emails: one email activity per campaign carries `emails` (`total`, `sent`, `next`, `perDay`, `until`, `replies`, `bounces`, `checked`, its own
-  `comment`), updated by whoever sends, after each batch. With `portalFrom` the portal's own sends for the app from that day are added. Counts only.
+  `comment`), updated by whoever sends, after each batch. With `portalFrom` the portal's own sends for the app from that day are added.
+- Replies to our emails (`replies.tsx`): `answers` inside `emails`, one entry per answer in the order they came: `who`, `on`, `kind` (`yes`, `question`, `no`,
+  `stop`, `auto`), `said` in a few words and `next`. `who` is the organisation, or a role when a person wrote for themselves; never a person's name, an
+  address or the email's text. Answers from people count as replies by themselves. Read the mailbox at each sending day's check.
 - A paused channel with posts waiting gets its own line in the calendar. The dates stay, so the plan can be seen; nothing goes out.
 - Building a bank (`bank` on a channel, a tick in its settings): approved videos go out as soon as they are ready. Dates, hours and limits don't
   hold them; the pause, the channel's switch and the approval do. Limits hold nothing on that channel. The calendar then shows one line
@@ -391,7 +394,8 @@ Instagram, after checking the controls, and records it here.
   fall on their days by themselves from the day it began (a part can carry its own `day` and `time`). A part counts as done
   once it has a `link`; parts use up the channel's limits. Give every post its own time, at least 15 minutes from the next.
   An app's Marketing, Now is the page to run it from: what needs the founder (`needsYou()`: overdue, to approve within two
-  days, or with an open question in `ask`), what goes out next, then every place folded, with pause and "Move dates" for its channel. Say how many people were emailed, never who.
+  days, or with an open question in `ask`), what goes out next, then every place folded, with pause and "Move dates" for its channel. Say how many people were emailed, never who;
+  only those who answered are listed, by organisation.
 - Approval is given with the Approve button, for the exact wording. Changing the wording, the type or where it goes
   sends the activity back to Planned (`settledStatus()`).
 - Numbers (`read.ts`) are public counts only, never who watched, followed or commented. They are read with the

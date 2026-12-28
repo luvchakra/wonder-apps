@@ -1,5 +1,5 @@
 import { partsOf } from "./calendar";
-import { APPS, BANKED, PLATFORMS, type Account, type Activity, type AppId, type Comment, type Platform } from "./schema";
+import { APPS, BANKED, PLATFORMS, type Account, type Activity, type Answer, type AppId, type Comment, type Platform } from "./schema";
 
 type Item = Activity & { id: string };
 type Channel = Pick<Account, "mode" | "url" | "comment"> & { app: AppId; platform: Platform };
@@ -52,6 +52,17 @@ function videos(list: Item[], today: string, clock: string) {
   };
 }
 
+/** Automatic replies aren't replies. */
+const replied = (e: NonNullable<Activity["emails"]>) => Math.max(e.replies, (e.answers ?? []).filter((a) => a.kind !== "auto").length);
+export type AnswerRow = Answer & { app: AppId };
+/** Everyone who answered our emails, newest first. */
+export const answerRows = (list: Item[], only?: AppId): AnswerRow[] =>
+  list
+    .filter((a) => a.platform === "email" && (!only || a.app === only))
+    .flatMap((a) => (a.emails?.answers ?? []).map((x) => ({ ...x, app: a.app })))
+    .reverse()
+    .sort((a, b) => b.on.localeCompare(a.on));
+
 /** An app's campaigns together. What the portal sent is counted from its own log, the rest is what the record says. */
 function emails(list: Item[], app: AppId, sends: PortalSends, today: string, clock: string): ChannelRow | null {
   const l = list.flatMap((a) => (a.platform === "email" && a.emails && a.status !== "skipped" ? [a.emails] : []));
@@ -65,7 +76,7 @@ function emails(list: Item[], app: AppId, sends: PortalSends, today: string, clo
   return {
     app, place: "email", out: sum(sent), toGo: sum(left), ready: 0, next, today: 0,
     until: l.filter(left).map((e) => e.until).sort().at(-1) ?? "",
-    mail: { perDay: sum((e) => (left(e) ? e.perDay : 0)), replies: sum((e) => e.replies), bounces: sum((e) => e.bounces), checked: l.map((e) => e.checked).sort().at(-1) ?? "" },
+    mail: { perDay: sum((e) => (left(e) ? e.perDay : 0)), replies: sum(replied), bounces: sum((e) => e.bounces), checked: l.map((e) => e.checked).sort().at(-1) ?? "" },
     comments: [
       ...l.flatMap((e) => said(e.comment, today)),
       ...(dates.some((d) => at(d) < `${today} ${clock}`) ? [{ text: "The last batch isn't recorded yet." }] : []),

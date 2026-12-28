@@ -79,6 +79,21 @@ export const BANKED = new Set<Kind>(["video", "short"]);
 export const STATUSES = { idea: "Idea", planned: "Planned", approved: "Approved", running: "Under way", done: "Done", skipped: "Skipped" } as const;
 export type Status = keyof typeof STATUSES;
 
+/** What an answer to one of our emails says. */
+export const ANSWERS = { yes: "Yes", question: "Question", no: "No, thanks", stop: "Asked to stop", auto: "Automatic reply" } as const;
+export type AnswerKind = keyof typeof ANSWERS;
+/** One answer. `who` is the organisation, or a role when a person wrote for themselves: never a person's name or an address. */
+const answer = z.object({
+  who: text(120).min(1).refine((w) => !w.includes("@"), "Name the organisation, not an address."),
+  on: ymd,
+  kind: z.enum(Object.keys(ANSWERS) as [AnswerKind, ...AnswerKind[]]),
+  /** What they said, in a few words. */
+  said: text(300),
+  /** What happens now, such as "No more emails to them". */
+  next: text(200),
+});
+export type Answer = z.infer<typeof answer>;
+
 export const activity = z.object({
   app: appId,
   platform: place,
@@ -101,7 +116,7 @@ export const activity = z.object({
   progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0).max(100_000) }).refine((p) => p.done <= p.total, "More is done than there is in total.").optional(),
   /** A marketing video: what it is about and its language. With the platform and the kind this places it in the app's list of videos. */
   video: z.object({ subject: text(60).min(1), lang: z.enum(["en", "hi"]) }).optional(),
-  /** An email campaign in numbers, never names or addresses. Whoever sends updates it after each batch. */
+  /** An email campaign in numbers, and who answered. Whoever sends updates it after each batch. */
   emails: z.object({
     /** Everyone approved to be written to, those already written to included. */
     total: z.number().int().min(0).max(100_000),
@@ -119,6 +134,8 @@ export const activity = z.object({
     /** The day replies and bounces were last counted, or "" for never. */
     checked: ymd.or(z.literal("")),
     comment: comment.optional(),
+    /** Every answer that came back. Those from a person count as replies, whatever `replies` says. */
+    answers: z.array(answer).max(120).optional(),
   }).refine((e) => e.sent <= e.total, "More were sent than there are in total.").optional(),
   /** The video isn't finished yet: it can't go out, and there is nothing to approve. */
   making: z.boolean().optional(),
