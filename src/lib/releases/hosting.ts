@@ -5,8 +5,8 @@ import { readKeys, saveKey } from "./store";
 
 /**
  * Switches which version of an app its live address shows, through the hosting service's API. Each app has
- * its own key, encrypted in private.release_keys. RELEASE_HOSTING_KEY is only the fallback for this site
- * itself ("team/project/key"). A key is never logged or sent to a page.
+ * its own key, encrypted in private.release_keys. RELEASE_HOSTING_KEY is only a fallback for this site
+ * itself, normally not set ("team/project/key"). A key is never logged or sent to a page.
  */
 const API = "https://api.vercel.com";
 const HOSTS: Record<AppId, string> = { home: "home.wonderapps.biz", ark: "ark.wonderapps.biz", works: "works.wonderapps.biz", wise: "waysofwise.com", id: "id.wonderapps.biz", creator: "creator.wonderapps.biz", hub: "wonderapps.biz" };

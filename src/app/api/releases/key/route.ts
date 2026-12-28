@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const body = z.strictObject({
-  app: z.enum(Object.keys(APPS).filter((a) => a !== "hub") as [AppId, ...AppId[]]),
+  app: z.enum(Object.keys(APPS) as [AppId, ...AppId[]]),
   team: z.string().regex(/^team_[A-Za-z0-9]{10,60}$/),
   key: z.string().max(400),
 });
