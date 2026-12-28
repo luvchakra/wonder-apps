@@ -86,6 +86,8 @@ export const change = z.object({
   reasons: z.array(reason).max(40).default([]),
   /** What to look at before answering, one step per line. */
   check: text(4000).default(""),
+  /** What has to be done before going back to a version older than this one. */
+  warning: text(600).optional(),
   candidate: link.optional(),
   liveUrl: link.optional(),
   /** Where to put the version before this one back. */
@@ -131,7 +133,7 @@ export const isApp = (v: string): v is AppId => Object.hasOwn(APPS, v);
 /* ---------------------------------------------------------------- what the pipeline may send */
 
 const evidence = { suites: z.array(suite).max(12).default([]), note: text(1000).optional(), run: link.optional(), site: link.optional() };
-const about = { title: text(300).min(1), sha, tickets: ticketIds, fixes: ticketIds, reasons: z.array(reason).max(40).default([]), check: text(4000).default(""), data: dataChange };
+const about = { title: text(300).min(1), sha, tickets: ticketIds, fixes: ticketIds, reasons: z.array(reason).max(40).default([]), check: text(4000).default(""), warning: text(600).optional(), data: dataChange };
 const id = z.number().int().min(1);
 
 export const report = z.discriminatedUnion("action", [

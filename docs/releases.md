@@ -77,6 +77,8 @@ built, as before, because the tests need its address.
 - `Fixes HUB-<n>` closes that ticket once the change is live. `Refs HUB-<n>` only comments on it: use
   that when a person or a later test run still has to confirm it.
 - `Founder check:` followed by steps, one per line, shows them on the change request as "Worth a look". It holds nothing.
+- `Rollback warning:` followed by one or two sentences, for a change after which going back needs something done first
+  (a setting outside the code, say). The Roll back panel shows it for every older version, and it must be ticked off first.
 - Ticket numbers only, never ticket text: the repository and its logs are public.
 
 ## When a person is asked

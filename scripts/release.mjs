@@ -71,8 +71,11 @@ export function buildState(statuses, name = "") {
 }
 
 /** The steps under "Founder check:" in a pull request, up to the next blank line. They are shown on the change request; the release goes live without waiting. */
-export function founderCheck(body) {
-  const m = /^[ \t>#*]*founder check:?\**[ \t]*:?[ \t]*(.*(?:\r?\n(?!\s*\r?\n)(?!\s*$).+)*)/im.exec(body);
+export const founderCheck = (body) => section(body, "founder check");
+/** What has to be done before going back to a version older than this one. It is shown, and must be ticked, before a rollback. */
+export const rollbackWarning = (body) => section(body, "rollback warning");
+function section(body, name) {
+  const m = new RegExp(String.raw`^[ \t>#*]*${name}:?\**[ \t]*:?[ \t]*(.*(?:\r?\n(?!\s*\r?\n)(?!\s*$).+)*)`, "im").exec(body);
   const text = (m?.[1] ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
   return /^(none|no|n\/a|-)?\.?$/i.test(text) ? "" : text;
 }
@@ -309,7 +312,8 @@ function dataOf(base, sha, before = base) {
 function about(prs) {
   const all = prs.map((p) => `${p.title}\n${p.body ?? ""}`).join("\n\n");
   const checks = prs.map((p) => ({ n: p.number, text: founderCheck(p.body ?? "") })).filter((c) => c.text);
-  return { ...ticketsIn(all), check: checks.map((c) => c.text).join("\n").slice(0, 4000), asked: checks.map((c) => ({ key: `pr-${c.n}`, text: "It was marked for you to look at." })) };
+  const warning = prs.map((p) => rollbackWarning(p.body ?? "")).filter(Boolean).join("\n").slice(0, 600);
+  return { ...ticketsIn(all), ...(warning && { warning }), check: checks.map((c) => c.text).join("\n").slice(0, 4000), asked: checks.map((c) => ({ key: `pr-${c.n}`, text: "It was marked for you to look at." })) };
 }
 
 /** A stage's outcome and its test reports, from the command line. A report that is missing counts as a failure. */

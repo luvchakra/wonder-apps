@@ -205,7 +205,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     // From a pull request: how its checks went, or whether it may be merged.
     case "checks":
     case "data": {
-      const facts = { title: r.title, sha: r.sha, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, data: r.data };
+      const facts = { title: r.title, sha: r.sha, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, warning: r.warning, data: r.data };
       const known = mine.find((c) => c.prs.some((p) => p.n === r.pr));
       // Merged already: the pipeline has it now, so a late report from the pull request changes nothing.
       if (known && known.state !== "proposed" && known.state !== "closed") return ok({ id: known.id, approved: true });
@@ -260,7 +260,7 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
       if (known) return ok({ id: known.id, skip: true });
       // A pipeline from before the switches runs its tests first whatever they say, so its releases are recorded that way.
       const settings = r.settings ? await settingsNow(app, mine) : undefined;
-      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, settings, shortSet: r.shortSet, late: undefined, asks: undefined, recheck: undefined };
+      const facts = { title: r.title, sha: r.sha, prs: r.prs, tickets: own(app, [...r.tickets, ...r.fixes]), fixes: own(app, r.fixes), reasons: r.reasons.filter(asksFirst), check: r.check, warning: r.warning, data: r.data, candidate: r.candidate, liveUrl: r.liveUrl, rollback: r.rollback, settings, shortSet: r.shortSet, late: undefined, asks: undefined, recheck: undefined };
       const back = bringsBack(changes, app, numbers).map((c) => versionName(c) || nameOf(c)).join(", ");
       const start = (c: Change): Change => {
         // A second run of the same version keeps the answer it was given, and so does a merged pull request.

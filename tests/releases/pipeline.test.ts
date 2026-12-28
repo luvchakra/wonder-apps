@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { buildState, dataChange, founderCheck, jobSuite, lastNightly, mayMerge, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
+import { buildState, dataChange, founderCheck, rollbackWarning, jobSuite, lastNightly, mayMerge, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
 
 test("tickets: every one mentioned, and only those it says it fixes", () => {
   assert.deepEqual(ticketsIn("Fixes HUB-12, HUB-13 and hub-14.\nRefs HUB-20. See PR-9 and SHA-256."), { tickets: ["hub-12", "hub-13", "hub-14", "hub-20"], fixes: ["hub-12", "hub-13", "hub-14"] });
@@ -24,6 +24,11 @@ test("founder check: its steps, and nothing when it says none", () => {
   assert.equal(founderCheck("## What\nx\n\nFounder check:\n1. Open /contact\n2. Send a message\n\nMore text"), "1. Open /contact\n2. Send a message");
   assert.equal(founderCheck("**Founder check:** look at the price"), "look at the price");
   for (const none of ["", "No heading", "Founder check: none", "Founder check:\n\nOther"]) assert.equal(founderCheck(none), "", none);
+});
+
+test("rollback warning: read like the founder check, beside it", () => {
+  const body = "Founder check: none\n\nRollback warning: Open sign-in\nin Settings first.\n\nMore";
+  assert.deepEqual([rollbackWarning(body), founderCheck(body), rollbackWarning("Rollback warning: none"), rollbackWarning("x")], ["Open sign-in\nin Settings first.", "", "", ""]);
 });
 
 test("a migration that removes or changes stored data is found; comments and function bodies don't count", () => {

@@ -65,7 +65,7 @@ export function AnswerForm({ id }: { id: number }) {
   );
 }
 
-export type Target = { id: number; version: string; title: string; when: string; /** Changes to stored data made since that the older version may not understand. */ risky: string[] };
+export type Target = { id: number; version: string; title: string; when: string; /** Changes to stored data made since that the older version may not understand. */ risky: string[]; /** What must be done before going back this far. */ first: string[] };
 
 /** Puts an earlier version back: choose it (the last one is chosen already), then confirm. After a rollback, `newer` goes back up the same way. */
 export function RollBack({ app, appName, now, targets, newer }: { app: string; appName: string; now: string; targets: Target[]; newer?: Pick<Target, "id" | "version" | "title"> }) {
@@ -74,6 +74,7 @@ export function RollBack({ app, appName, now, targets, newer }: { app: string; a
   const [open, setOpen] = useState<"back" | "forward" | null>(null);
   const [to, setTo] = useState(targets[0]?.id);
   const [why, setWhy] = useState("");
+  const [done, setDone] = useState<number>();
   const t = targets.find((x) => x.id === to) ?? targets[0];
   if (!t && !newer) return null;
   const go = (id: number) => void send({ action: "rollback", app, to: id, note: why }, (r) => r.id && router.push(`/dashboard/tickets/changes/${r.id}`));
@@ -112,11 +113,18 @@ export function RollBack({ app, appName, now, targets, newer }: { app: string; a
       {t.risky.length ? (
         <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden /><span>{t.risky.join(" and ")} changed how data is stored in a way {t.version} may not understand. Going back could break the site further.</span></p>
       ) : null}
+      {t.first.length ? (
+        <div className="grid gap-2 rounded-xl border p-3" style={{ borderColor: "var(--d-warn)" }}>
+          <p className="flex gap-2 font-semibold" style={{ color: "#fff" }}><AlertTriangle className="mt-0.5 size-4 shrink-0" style={{ color: "var(--d-warn)" }} aria-hidden />Do this first</p>
+          {t.first.map((w) => <p key={w}>{w}</p>)}
+          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 shrink-0" checked={done === t.id} onChange={(e) => setDone(e.target.checked ? t.id : undefined)} />I have done this</label>
+        </div>
+      ) : null}
       <label className="grid gap-1.5">What went wrong (optional)
         <textarea rows={2} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} className={field} style={fieldStyle} />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={btn} style={solid} disabled={busy} onClick={() => go(t.id)}>{busy ? "Starting…" : `Roll back to ${t.version}`}</button>
+        <button type="button" className={btn} style={solid} disabled={busy || (t.first.length > 0 && done !== t.id)} onClick={() => go(t.id)}>{busy ? "Starting…" : `Roll back to ${t.version}`}</button>
         <button type="button" className={btn} style={outline} disabled={busy} onClick={() => setOpen(null)}>Cancel</button>
         {error}
       </div>

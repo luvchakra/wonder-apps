@@ -108,6 +108,12 @@ test("checks that hung twice are said once, and a new try starts afresh", async 
   assert.equal((await row(id)).told, undefined);
 });
 
+test("a release keeps what must be done before going back past it", async () => {
+  const { id } = await open({ warning: "Open sign-in first." });
+  assert.equal((await row(id)).warning, "Open sign-in first.");
+  assert.equal((await row((await open({ sha: sha("b"), prs: [{ n: 2, title: "B" }] })).id)).warning, undefined);
+});
+
 test("the version built last is the one that went live last, whatever its number", async () => {
   const early = await send({ action: "checks", pr: 1, title: "Opened first", sha: sha("9"), tickets: [], fixes: [], ...passed });
   const second = await open({ sha: sha("b"), prs: [{ n: 2, title: "Opened second" }] });
