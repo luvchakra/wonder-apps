@@ -191,6 +191,8 @@ A release may cost as little as this:
   The one gap: a hook called within 15 minutes after a merge that was skipped. An app that uses a hook puts its own
   check before this one.
   A skipped build still counts towards the daily number of deployments.
+- If hosting skips a build whose release had already started ("Canceled by Ignored Build Step"), the release script tells
+  the portal, and the change waits for the next release instead of standing there as an empty one.
 - **`/api/version` is a file made with the build**, so asking for it runs nothing. `release.mjs` watches the build on
   GitHub and asks the live address only once it is done, every 10 seconds.
 - **The live check opens each page once**, on a phone, without pictures, video, fonts or pages fetched ahead.

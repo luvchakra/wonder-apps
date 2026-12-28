@@ -93,6 +93,30 @@ test("a tested change goes live by itself, gets a version number, closes what it
   assert.equal((await open()).skip, true, "the same version built again releases nothing");
 });
 
+test("the version built last is the one that went live last, whatever its number", async () => {
+  const early = await send({ action: "checks", pr: 1, title: "Opened first", sha: sha("9"), tickets: [], fixes: [], ...passed });
+  const second = await open({ sha: sha("b"), prs: [{ n: 2, title: "Opened second" }] });
+  await tested(second.id);
+  await live(second.id);
+  const first = await open();
+  assert.equal(first.id, early.id);
+  await tested(first.id);
+  await live(first.id);
+  Object.assign(releases[1].data, { liveAt: "2026-01-01T00:00:00Z" });
+  assert.equal((await send({ action: "base" }) as unknown as { built: string }).built, sha("a"));
+});
+
+test("a release that turns out to build nothing goes back to waiting for the next one", async () => {
+  const { id } = await open();
+  assert.equal((await send({ action: "merged", sha: sha("a"), prs: [], unbuilt: true })).started, false);
+  const c = await row(id);
+  assert.deepEqual([c.state, c.unbuilt, c.group, c.stages.golive, c.stages.test], ["proposed", true, undefined, undefined, undefined]);
+  const next = await open({ sha: sha("b"), prs: [{ n: 1, title: "A change" }, { n: 2, title: "B" }] });
+  await tested(next.id);
+  assert.equal((await live(next.id)).release, 1);
+  assert.equal(ticket("home-1").status, "done");
+});
+
 test("nothing goes live without passing both test stages", async () => {
   const { id } = await open();
   assert.equal((await send({ action: "gate", id })).status, 409);

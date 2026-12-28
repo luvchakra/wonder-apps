@@ -250,7 +250,7 @@ export function existing(all: ChangeRow[], app: AppId, versionSha: string, prs: 
 }
 
 /** Went live later first. Not by number: a pull request opened long ago can go live after newer ones. */
-const byLive = (a: ChangeRow, b: ChangeRow) => Date.parse(b.liveAt ?? b.createdAt) - Date.parse(a.liveAt ?? a.createdAt);
+export const byLive = (a: ChangeRow, b: ChangeRow) => Date.parse(b.liveAt ?? b.createdAt) - Date.parse(a.liveAt ?? a.createdAt);
 /** The version visitors get: the last one that reached the live address, whatever its live check said. */
 export const serving = (all: ChangeRow[], app: AppId) => [...all].sort(byLive).find((c) => c.app === app && c.stages.golive?.status === "passed" && c.release && c.state !== "rolledback");
 export const nextRelease = (all: ChangeRow[], app: AppId) => Math.max(0, ...all.filter((c) => c.app === app).map((c) => c.release ?? 0)) + 1;
