@@ -6,7 +6,7 @@ import { Check, Copy, X } from "lucide-react";
 import { btn, field, fieldStyle, outline, soft, solid, useRecord, useSave } from "@/components/dashboard/plans/client";
 import { IMAGE_TYPES, MAX_IMAGE } from "@/lib/plans/schema";
 import { blockedByThis, blockersOf, openBlockersOf, relatedTo } from "@/lib/plans/ticket-links";
-import { commentsOf, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, sortTickets, STATUS, statusText, ticketNumber, ticketText, TYPE, type Activity, type Ticket } from "@/lib/plans/tickets";
+import { commentsOf, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, sortTickets, STATUS, statusText, ticketNumber, TYPE, type Activity, type Ticket } from "@/lib/plans/tickets";
 
 type App = { id: string; name: string };
 type Status = keyof typeof STATUS;
@@ -74,8 +74,8 @@ export function NewTicketForm({ apps }: { apps: App[] }) {
   );
 }
 
-/** Copies the ticket as text, ready to paste into the app's own project. */
-function CopyTicket({ t, appName }: { t: Ticket; appName: string }) {
+/** Copies the ticket as a prompt that an AI in the app's own project can work from. The server writes it. */
+function CopyPrompt({ prompt }: { prompt: string }) {
   const [state, setState] = useState<"" | "copied" | "failed">("");
   return (
     <>
@@ -85,21 +85,21 @@ function CopyTicket({ t, appName }: { t: Ticket; appName: string }) {
         style={outline}
         onClick={async () => {
           try {
-            await navigator.clipboard.writeText(ticketText(t, appName));
+            await navigator.clipboard.writeText(prompt);
             setState("copied");
           } catch {
             setState("failed");
           }
         }}
       >
-        {state === "copied" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} Copy for developers
+        {state === "copied" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} Copy AI prompt
       </button>
-      <span role="status" className="text-sm" style={{ color: "var(--d-ink-2)" }}>{state === "copied" ? "Copied." : state === "failed" ? "The browser didn't allow copying." : ""}</span>
+      <span role="status" className="text-sm" style={{ color: "var(--d-ink-2)" }}>{state === "copied" ? "Copied. Paste it into Claude in the app's own project." : state === "failed" ? "The browser didn't allow copying." : ""}</span>
     </>
   );
 }
 
-export function TicketView({ ticket, appName }: { ticket: Ticket; appName: string }) {
+export function TicketView({ ticket, prompt }: { ticket: Ticket; prompt: string }) {
   const { busy, save, note } = useSave();
   const at = { collection: "issues" as const, id: ticket.id, version: ticket.version };
   const pick = "grid gap-1 text-xs";
@@ -136,7 +136,7 @@ export function TicketView({ ticket, appName }: { ticket: Ticket; appName: strin
       <Reminder ticket={ticket} />
       <TicketText ticket={ticket} />
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
-        <CopyTicket t={ticket} appName={appName} />
+        <CopyPrompt prompt={prompt} />
       </div>
     </>
   );

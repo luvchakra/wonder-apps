@@ -246,7 +246,9 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   `/dashboard/tickets/map` ("What blocks what") draws the chains and lists what to clear first.
 - A comment can carry one screenshot (PNG, JPEG or WebP, up to 1.4 MB; the page shrinks larger ones). It is
   stored in `private.ticket_files` (migration `0009`) and served only to a signed-in admin.
-- **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
+- **Copy AI prompt** copies the ticket as a complete prompt for an AI in that app's own project: the repository, what is wrong,
+  the next step, the last 12 comments, what not to do and when it is done (`src/lib/plans/ticket-prompt.ts`). Email addresses,
+  phone numbers and anything shaped like a key are taken out. It sends nothing.
 
 ## Releases (CI/CD) and change requests
 

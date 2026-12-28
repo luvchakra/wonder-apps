@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addComment, addTicket, saveEdit } from "../../src/lib/plans/store";
-import { describeChange, nextNumber, remindersDue, sortTickets, ticketId, ticketText, type Ticket } from "../../src/lib/plans/tickets";
+import { describeChange, nextNumber, remindersDue, sortTickets, ticketId, type Ticket } from "../../src/lib/plans/tickets";
 import { captureLogs, json, scriptedFetch } from "../careers/helpers";
 
 const ME = "a@example.invalid";
@@ -92,11 +92,6 @@ test("open tickets come first, then urgent ones, then the most recently changed"
   assert.deepEqual(sortTickets(l).map((t) => t.id), ["urgent", "new", "old", "done"]);
   assert.deepEqual(sortTickets([ticket({ id: "parked", pri: 0, parked: true }), ticket({ id: "plain" }), ticket({ id: "minor", severity: 2 }), ticket({ id: "major", severity: 1 })]).map((t) => t.id), ["major", "minor", "plain", "parked"]);
   assert.deepEqual(sortTickets([ticket({ id: "none" }), ticket({ id: "later", due: "2027-02-01" }), ticket({ id: "soon", due: "2027-01-01" })], "due").map((t) => t.id), ["soon", "later", "none"]);
-});
-
-test("the copied text has the number, app and comments, and no email address", () => {
-  const text = ticketText(ticket({ type: "feature", severity: 0, next: "Start", fix: "Do it", activity: [{ at: "2026-12-24T00:00:00Z", by: ME, kind: "comment", text: "Note" }, { at: "2026-12-24T00:00:00Z", by: ME, kind: "change", text: "Ticket created" }] }), "App");
-  assert.equal(text, "APP-01: T\n\nApp: App\nType: Feature request\nPriority: Normal\nSeverity: Critical\nStatus: To do\n\nNext step:\nStart\n\nDetails:\nDo it\n\nComments:\n- Note");
 });
 
 test("a reminder is up from its day until it is cleared or the ticket is closed, parked or not", () => {
