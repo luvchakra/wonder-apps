@@ -126,6 +126,24 @@ metric. Metrics that read a table the role can't see show as "couldn't be read".
 - Metrics that need data a product doesn't store (AI cost on WonderHome, region on WonderID, and so on) were left out
   rather than guessed. Each module header states what it assumes.
 
+### Test accounts
+
+No number may include our own or test accounts (founder's decision, 2026-12-28). The rule is the same for every app and
+works inside the app's own database, so no query here has to remember it:
+
+1. The app's own migration makes the view `wonderapps_dashboard.left_out` (`id text`, `kind text`): the ids of every
+   person who is staff or an administrator, uses a reserved test domain, matches a pattern in the private table
+   `wonderapps_dashboard.own_addresses`, or is in `excluded_accounts`; and every household, business or tenant that is demo
+   or sandbox, or has no member left who counts. Patterns are typed into the live database, never into a repository.
+2. `leave-out-own-accounts.sql` then makes the dashboard's role blind to those rows, in every table it can read. Run it
+   again whenever the app's `<slug>-readonly.sql` was run.
+3. `new_members_by_source` uses the same view, so New members and the new-account emails follow the same rule.
+
+The portal asks each app how many tables are still counted whole (`left_out_check`). Until that is none, the app's numbers
+say "Includes test accounts", also in the newsletter. From the first day that is none, earlier days are no longer drawn in
+the trends, because they were counted with those accounts (`src/lib/dashboard/own-accounts.ts`); the stored rows stay.
+WonderWorks' monthly AI limit stays the whole bill. YouTube and Instagram count views themselves; ours can't be told apart.
+
 ## Access
 
 Sign-in is a **one-time emailed link** or **Google**, with no passwords. Both check the same allow-list.
@@ -506,7 +524,8 @@ it has a page and a card on Home but never adds to the totals across products.
   "Tool use, day by day" on the page reads these totals live, one line per tool and day.
 - Never sent or stored: file names, sizes or contents, IP addresses, identifiers, cookies, the address a visitor
   came from (only its kind, such as Google). So it counts visits, not different people.
-- Left out: automated browsers, robots, the portal and anyone signed in to it.
+- Left out: automated browsers, robots, the portal, and any browser that has been signed in to it, also after signing out
+  (a cookie set by `src/proxy.ts`). Open the portal once on each of our own devices.
 - The numbers are collected with the products' every four hours and on Refresh. Days before the first count are
   unknown, not zero, and comparisons start once the whole earlier period was counted.
 - The privacy page says all this. Change it first, with the founder's yes, before counting anything more.

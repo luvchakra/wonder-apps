@@ -73,7 +73,7 @@ test.describe("the key setting", () => {
   });
 
   test("shows an admin no key and never a key value", async ({ page, context }) => {
-    await context.setExtraHTTPHeaders({ cookie: `__Host-wa_session=${makeSessionToken("e2e@example.invalid")}` });
+    await context.setExtraHTTPHeaders({ cookie: `__Host-wa_session=${makeSessionToken("e2e@example.invalid")}; __Host-wa_own=1` });
     await page.goto("/dashboard/careers");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("Current key")).toBeVisible();

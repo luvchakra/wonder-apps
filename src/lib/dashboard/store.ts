@@ -4,6 +4,7 @@ import { restRpc } from "@/lib/content/supabase";
 import { dashboardConfig } from "./config";
 import { collectSnapshot } from "./db";
 import { demoEnabled, demoSnapshot } from "./demo";
+import { sinceLeftOut } from "./own-accounts";
 import { reported } from "./registry";
 import type { AppSnapshot, Window } from "./types";
 import { lastCalendarMonth, lastCompleteWeek, lastDays, zonedDate } from "./window";
@@ -253,6 +254,7 @@ export async function readStatHistory(period: StoredPeriod = "7d", days = 180): 
     for (const [k, v] of Object.entries(r.stats ?? {})) out[k] = typeof v === "number" && Number.isFinite(v) ? v : null;
     (values[r.product_slug] ??= {})[r.captured_on] = out;
   }
+  for (const slug of Object.keys(values)) values[slug] = sinceLeftOut(values[slug]);
   const list = [...set].sort();
   return { days: list, values, state: list.length ? "ok" : "empty" };
 }

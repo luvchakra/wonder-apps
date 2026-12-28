@@ -58,6 +58,7 @@ after(async () => {
 test("messages become daily totals, and the dashboard's numbers", async () => {
   const { POST } = await import("../../src/app/api/usage/route");
   const { collectSnapshot } = await import("../../src/lib/dashboard/db");
+  const { cookieNames } = await import("../../src/lib/dashboard/config");
   const { wonderapps } = await import("../../src/lib/dashboard/apps/wonderapps");
   const { lastDays } = await import("../../src/lib/dashboard/window");
   const w = lastDays(30, "Asia/Kolkata");
@@ -79,6 +80,8 @@ test("messages become daily totals, and the dashboard's numbers", async () => {
   ] as const)
     assert.equal((await send(body, ua)).status, 204);
   await send({ kind: "view", page: "/" }, PHONE, "cross-site");
+  // A browser that has been signed in to the portal is ours, also after signing out.
+  await POST(new NextRequest("https://wonderapps.biz/api/usage", { method: "POST", body: JSON.stringify({ kind: "view", page: "/", source: "Google" }), headers: { "user-agent": PHONE, "sec-fetch-site": "same-origin", cookie: `${cookieNames().own}=1` } }));
 
   const s = await collectSnapshot(wonderapps, w);
   const value = (id: string) => (s.results[id] as { value: number }).value;

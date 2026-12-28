@@ -198,3 +198,5 @@ BEGIN
     EXECUTE format('CREATE POLICY wonderapps_dashboard_read ON public.%I FOR SELECT TO wonderapps_dashboard USING (true)', t);
   END LOOP;
 END $$;
+
+-- Now run docs/dashboard/leave-out-own-accounts.sql: without it, our own and test accounts are counted again.

@@ -324,3 +324,5 @@ CREATE POLICY wonderapps_dashboard_read ON platform.subscriptions FOR SELECT TO 
 GRANT SELECT (business_id, environment, currency, status, amount, tax_amount, refunded_amount, paid_at) ON platform.billing_payments TO wonderapps_dashboard;
 DROP POLICY IF EXISTS wonderapps_dashboard_read ON platform.billing_payments;
 CREATE POLICY wonderapps_dashboard_read ON platform.billing_payments FOR SELECT TO wonderapps_dashboard USING (true);
+
+-- Now run docs/dashboard/leave-out-own-accounts.sql: without it, our own and test accounts are counted again.

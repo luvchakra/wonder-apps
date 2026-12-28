@@ -2,6 +2,7 @@ import "server-only";
 import { Pool, types } from "pg";
 import { restRpc } from "@/lib/content/supabase";
 import { demoEnabled, demoSnapshot } from "./demo";
+import { OWN_ACCOUNTS } from "./own-accounts";
 import { addDays, daysIn, zonedDate } from "./window";
 import type { AppDashboard, AppSnapshot, MetricDef, MetricResult, SiteUsage, Window } from "./types";
 
@@ -14,6 +15,8 @@ const g = globalThis as unknown as { __waPools?: Map<string, Pool> };
 const pools = (g.__waPools ??= new Map());
 
 const STATEMENT_TIMEOUT = "8s";
+/** Made by docs/dashboard/leave-out-own-accounts.sql in each app's database. */
+const OWN_ACCOUNTS_SQL = "SELECT count(*)::numeric AS value FROM wonderapps_dashboard.left_out_check";
 const CONCURRENCY = 3;
 
 /**
@@ -200,6 +203,9 @@ async function snapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> {
     }),
   );
   const failed = Object.values(results).filter((r) => r.kind === "error").length;
+  const left = await readTotals(app, OWN_ACCOUNTS_SQL);
+  // How many tables still count our own and test accounts. Nothing is stored when the app has no such list yet.
+  if (typeof left !== "string") results[OWN_ACCOUNTS] = { id: OWN_ACCOUNTS, kind: "stat", value: num(left[0]?.value), prev: null };
   // It answered the probe and then nothing else: that is an unreachable product, not 36 bad metrics.
   if (failed > 0 && failed === app.metrics.length)
     return { slug: app.slug, status: "unreachable", note: "The database stopped answering while it was being read.", results: {}, fetchedAt };
