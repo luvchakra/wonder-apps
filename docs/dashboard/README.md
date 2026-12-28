@@ -139,7 +139,11 @@ works inside the app's own database, so no query here has to remember it:
    again whenever the app's `<slug>-readonly.sql` was run.
 3. `new_members_by_source` uses the same view, so New members and the new-account emails follow the same rule.
 
-The portal asks each app how many tables are still counted whole (`left_out_check`). Until that is none, the app's numbers
+A row is hidden when any person, account or parent row it points to is left out, so what our people did in a real
+household is hidden while the household stays. A row that points to nobody is hidden too, and its
+table is listed until someone writes down what it is (`left_out_marks`, explained at the top of the script).
+
+The portal asks each app how many tables still need such a decision (`left_out_check`). Until that is none, the app's numbers
 say "Includes test accounts", also in the newsletter. From the first day that is none, earlier days are no longer drawn in
 the trends, because they were counted with those accounts (`src/lib/dashboard/own-accounts.ts`); the stored rows stay.
 WonderWorks' monthly AI limit stays the whole bill. YouTube and Instagram count views themselves; ours can't be told apart.
