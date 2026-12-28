@@ -63,6 +63,34 @@ test("a rollback is live as soon as the site has switched, and the portal checks
   assert.deepEqual([of(1).state, of(2).state], ["past", "rolledback"]);
 });
 
+test("after a rollback the newer version can be put back as it was, and rolled back again", async () => {
+  const { rollBack } = await import("../../src/lib/releases/service");
+  assert.equal((await rollBack("hub", 2, "", "x")).ok, false, "nothing to put back before a rollback");
+  await rollBack("hub", 1, "", "x");
+  await Promise.all(later);
+  releases[2].created_at = releases[2].data.liveAt!;
+  calls.length = 0;
+  const r = await rollBack("hub", 2, "", "x");
+  assert.ok(r.ok);
+  await Promise.all(later);
+  assert.equal(live, "b");
+  assert.ok(calls.some((c) => c.includes("/promote/")) && !calls.some((c) => c.includes("/rollback/")), "forward again is a promotion");
+  assert.deepEqual([of(r.id).title, of(r.id).state, of(r.id).release, of(r.id).stages.live?.status], ["Forward to v2 from v1", "live", 2, "passed"]);
+  assert.deepEqual([of(1).state, of(2).state, of(3).state], ["past", "past", "past"]);
+  const again = await rollBack("hub", 1, "", "x");
+  assert.ok(again.ok);
+  await Promise.all(later);
+  assert.deepEqual([live, of(2).state], ["a", "rolledback"]);
+});
+
+test("once another release is live, the rolled-back version can't be put back over it", async () => {
+  const { rollBack } = await import("../../src/lib/releases/service");
+  await rollBack("hub", 1, "", "x");
+  await Promise.all(later);
+  releases.push(change("c", 3, "live", { liveAt: "2100-01-01T00:00:00Z" }));
+  assert.equal((await rollBack("hub", 2, "", "x")).ok, false);
+});
+
 test("an approval puts the version live at once, whatever the tests beside it do", async () => {
   const { answer } = await import("../../src/lib/releases/service");
   releases.push(change("c", undefined, "held", { stages: { golive: { status: "waiting", at } } }));

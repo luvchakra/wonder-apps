@@ -70,6 +70,8 @@ export type State = keyof typeof STATES;
 
 export const change = z.object({
   kind: z.enum(["change", "rollback"]).default("change"),
+  /** A rollback that was taken back: it puts the newer version on the live address again. */
+  forward: z.boolean().optional(),
   title: text(300),
   /** The app's version number (12 is v12), given when it reaches the live address. A rollback has the number it went back to. */
   release: z.number().int().min(1).optional(),
@@ -261,12 +263,24 @@ export function rollbackTargets(all: ChangeRow[], app: AppId): ChangeRow[] {
 /** What going back to `to` takes off the live site. */
 export const undoneBy = (all: ChangeRow[], to: ChangeRow) => all.filter((c) => c.app === to.app && c.kind === "change" && (c.release ?? 0) > to.release! && ["live", "past", "failed"].includes(c.state));
 
+/** After a rollback: the newest version it took off, which can be put back as it was. Nothing once another release is live. */
+export function forwardTarget(all: ChangeRow[], app: AppId): ChangeRow | undefined {
+  const now = serving(all, app);
+  if (now?.kind !== "rollback") return undefined;
+  return all.filter((c) => c.app === app && c.kind === "change" && c.state === "rolledback" && (c.release ?? 0) > now.release!).sort((a, b) => b.release! - a.release!)[0];
+}
+/** What putting `to` back brings to the live site again. */
+export const broughtBy = (all: ChangeRow[], to: ChangeRow) => {
+  const from = serving(all, to.app)?.release ?? 0;
+  return all.filter((c) => c.app === to.app && c.kind === "change" && c.state === "rolledback" && (c.release ?? 0) > from && c.release! <= to.release!);
+};
+
 /** The rolled-back releases a new one brings back. */
 export const bringsBack = (all: ChangeRow[], app: AppId, prs: number[]) => all.filter((c) => c.app === app && c.state === "rolledback" && c.prs.some((p) => prs.includes(p.n)));
 
 /** The rollback, if there was one since this version was built. It may contain what was just taken off the live site, so putting it out would undo the rollback. */
 export const overtaken = (all: ChangeRow[], c: ChangeRow) =>
-  all.find((x) => x.app === c.app && x.kind === "rollback" && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.stages.golive?.at ?? c.createdAt));
+  all.find((x) => x.app === c.app && x.kind === "rollback" && !x.forward && x.state !== "failed" && Date.parse(x.createdAt) > Date.parse(c.stages.test?.at ?? c.stages.golive?.at ?? c.createdAt));
 
 /* ---------------------------------------------------------------- what the pages show */
 

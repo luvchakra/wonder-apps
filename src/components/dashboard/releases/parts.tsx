@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CircleSlash, ShieldCheck, Split } from "lucide-react";
 import { Card, Fold } from "@/components/dashboard/parts";
 import { ticketNumber } from "@/lib/plans/tickets";
-import { APPS, beforeSwitches, changeNumber, changePath, DEFAULTS, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, waits, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
+import { APPS, beforeSwitches, changeNumber, changePath, DEFAULTS, forwardTarget, rollbackTargets, serving, settingsOf, STATES, testMode, undoneBy, versionName, waits, type AppId, type ChangeRow, type Group, type Settings } from "@/lib/releases/model";
 import type { ReleasesState, Setting } from "@/lib/releases/store";
 import { KeyForm, RollBack, TestSettings } from "./client";
 import { ChangeLink } from "./Flow";
@@ -48,7 +48,7 @@ export function GroupList({ groups, timeZone, showApp = false }: { groups: Group
     <ul>
       {groups.map((g) => {
         const l = g.releases.length ? g.releases : g.carried;
-        const back = g.releases.filter((c) => c.kind === "rollback").length;
+        const back = g.releases.filter((c) => c.kind === "rollback" && !c.forward).length;
         return (
           <li key={g.id} className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t py-3 text-sm first:border-t-0 " style={{ borderColor: "var(--d-line)", color: "var(--d-ink-2)" }}>
             <div className="min-w-0">
@@ -125,7 +125,7 @@ export function TestSettingsPanel({ app, changes, settings, timeZone }: { app: A
   return <>{note}<TestSettings app={app} now={settingsOf(settings, app)} shortSet={changes.find((c) => c.app === app && c.shortSet !== undefined)?.shortSet ?? false} changed={lines[0] ?? "Never changed."} history={lines} /></>;
 }
 
-/** The Roll back button for one app. Nothing until it has a key and an earlier version. */
+/** The Roll back button for one app, and after a rollback the way forward again. Nothing until it has a key and an earlier version. */
 export function RollbackPanel({ app, changes, last4, timeZone }: { app: AppId; changes: ChangeRow[]; last4?: string; timeZone: string }) {
   const now = serving(changes, app);
   if (!now) return null;
@@ -136,8 +136,9 @@ export function RollbackPanel({ app, changes, last4, timeZone }: { app: AppId; c
     when: zoned(t.liveAt ?? t.updatedAt, timeZone),
     risky: undoneBy(changes, t).filter((c) => c.data === "breaking").map(versionName).filter(Boolean),
   }));
-  if (!targets.length || !last4) return null;
-  return <RollBack key={now.id} app={app} appName={APPS[app]} now={versionName(now)} targets={targets} />;
+  const newer = forwardTarget(changes, app);
+  if (!last4 || (!targets.length && !newer)) return null;
+  return <RollBack key={now.id} app={app} appName={APPS[app]} now={versionName(now)} targets={targets} newer={newer && { id: newer.id, version: versionName(newer), title: newer.title }} />;
 }
 
 /** The hosting key behind the Roll back button. */

@@ -559,6 +559,22 @@ video {
 .fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px; border-right: 2px solid var(--d-ink-3); border-bottom: 2px solid var(--d-ink-3); transform: rotate(45deg); transition: transform 0.15s; }
 .fold[open] > summary::after { transform: rotate(-135deg); }
 @media (prefers-reduced-motion: reduce) { .fold > summary::after { transition: none; } }
+/* Releases: three levels that look different. An app is a raised card, blue while open; its sections are
+   separate darker rows inside; what a section holds lies in a well below its row, marked by a line. */
+.tree-app { background: #232326; border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px; box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.9); overflow: hidden; }
+.tree-app > summary { padding: 12px 18px; }
+.tree-app > summary:hover { background: rgba(255, 255, 255, 0.04); }
+.tree-app[open] { border-color: rgba(57, 135, 229, 0.55); }
+.tree-app[open] > summary { background: #1d3350; box-shadow: inset 4px 0 0 #3987e5; }
+.tree-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; background: #151517; }
+.tree-now { padding: 16px; border-radius: 12px; background: #1d1d20; }
+.tree-body > .fold { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: #1d1d20; overflow: hidden; }
+.tree-body > .fold > summary { padding: 8px 14px; }
+.tree-body > .fold > summary:hover { background: rgba(255, 255, 255, 0.04); }
+.tree-body > .fold[open] > summary { background: #2b2b30; }
+.tree-body > .fold > :not(summary) { margin: 12px 14px 14px; padding: 2px 0 2px 14px; border-left: 2px solid rgba(57, 135, 229, 0.6); }
+.tree summary:focus-visible { outline-offset: -2px; }
+@media (min-width: 640px) { .tree-body { padding: 14px 18px 18px; } }
 .dash-md-section > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 0; font-size: 15px; font-weight: 600; color: var(--d-ink); }
 .dash-md-section > summary::-webkit-details-marker { display: none; }
 .dash-md-section > summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--d-ink-3); border-bottom: 2px solid var(--d-ink-3); transform: rotate(-45deg); transition: transform 0.15s; }
