@@ -1,4 +1,4 @@
--- Keeps our own and test accounts out of every number on the founder dashboard. Version 2.
+-- Keeps our own and test accounts out of every number on the founder dashboard. Version 3.
 --
 -- One file for every app. Run it in the app's database as the owner (the `postgres` role), AFTER:
 --   1. docs/dashboard/<app>-readonly.sql, which makes the read-only role and its policies, and
@@ -9,7 +9,7 @@
 --
 -- How: each table the dashboard's role can read gets a second, RESTRICTIVE policy for that role alone,
 -- `wonderapps_dashboard_left_out`. It hides every row that belongs to someone in left_out, so no query has to remember
--- it. No other role is touched. At the end every table is read once as that role; if one can't be read, the whole step is
+-- it. No other role is touched. At the end every table is read once as that role; if one can't be read in 8 seconds, the whole step is
 -- undone and the error names the table. Safe to run again; run it again when the role can read a new table.
 --
 -- Whose row it is:
@@ -22,9 +22,10 @@
 -- Tables that link to each other in a circle: one link has to be left out. The last lines of the output name it ("note").
 --
 -- Afterwards `SELECT * FROM wonderapps_dashboard.left_out_check;` lists what still needs a decision. Empty = done; until
--- then the portal says "Includes test accounts" for this app. Two decisions can be written down, then run this again:
+-- then the portal says "Includes test accounts" for this app. Three decisions can be written down, then run this again:
 --   INSERT INTO wonderapps_dashboard.left_out_marks VALUES ('<schema>.<table>', 'no accounts');   -- nobody's data in it
 --   INSERT INTO wonderapps_dashboard.left_out_marks VALUES ('<schema>.<table>', 'empty is nobody'); -- show rows without a link
+--   INSERT INTO wonderapps_dashboard.left_out_marks VALUES ('<schema>.<table>', 'hidden is fine');  -- keep hiding them, stop listing
 -- A policy depends on the columns it names: to drop such a column, drop the policy first and run this again afterwards.
 
 DO $$
@@ -41,10 +42,18 @@ REVOKE ALL ON wonderapps_dashboard.left_out FROM PUBLIC;
 GRANT USAGE ON SCHEMA wonderapps_dashboard TO wonderapps_dashboard;
 GRANT SELECT (id) ON wonderapps_dashboard.left_out TO wonderapps_dashboard;
 
+-- Compiling such short queries takes longer than running them, and with too little memory a list of ids is read again for
+-- every row. Both hold for the dashboard's role alone, from its next connection.
+ALTER ROLE wonderapps_dashboard SET jit = off;
+ALTER ROLE wonderapps_dashboard SET work_mem = '32MB';
+
 CREATE TABLE IF NOT EXISTS wonderapps_dashboard.left_out_marks (
   table_name text PRIMARY KEY,
-  mark       text NOT NULL CHECK (mark IN ('no accounts', 'empty is nobody'))
+  mark       text NOT NULL
 );
+ALTER TABLE wonderapps_dashboard.left_out_marks DROP CONSTRAINT IF EXISTS left_out_marks_mark_check;
+ALTER TABLE wonderapps_dashboard.left_out_marks ADD CONSTRAINT left_out_marks_mark_check
+  CHECK (mark IN ('no accounts', 'empty is nobody', 'hidden is fine'));
 -- What this file worked out: the columns that say whose row it is, for tables where all of them may be empty.
 CREATE TABLE IF NOT EXISTS wonderapps_dashboard.left_out_links (
   table_name text PRIMARY KEY,
@@ -79,10 +88,12 @@ DECLARE
   own text[];
   rules text[];
   root boolean;
+  started timestamptz;
   has_account boolean;
   me constant text := current_setting('role');
   lent boolean := false;
 BEGIN
+  PERFORM set_config('jit', 'off', true), set_config('work_mem', '32MB', true);
   TRUNCATE wonderapps_dashboard.left_out_links, wonderapps_dashboard.left_out_skipped;
 
   -- Version 1 wrote its rule and its marks into the read policy itself.
@@ -176,9 +187,10 @@ BEGIN
     ELSIF has_account THEN SELECT array_agg(x) INTO own FROM unnest(own) x WHERE x = ANY (accounts);
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = t.oid AND a.attname = ANY (own) AND a.attnotnull)
-       AND NOT EXISTS (SELECT 1 FROM wonderapps_dashboard.left_out_marks m WHERE m.table_name = t.full_name) THEN
+       AND NOT EXISTS (SELECT 1 FROM wonderapps_dashboard.left_out_marks m WHERE m.table_name = t.full_name AND m.mark = 'empty is nobody') THEN
       rules := rules || (SELECT '(' || string_agg(format('%I IS NOT NULL', x), ' OR ') || ')' FROM unnest(own) x);
-      INSERT INTO wonderapps_dashboard.left_out_links VALUES (t.full_name, own);
+      INSERT INTO wonderapps_dashboard.left_out_links
+      SELECT t.full_name, own WHERE NOT EXISTS (SELECT 1 FROM wonderapps_dashboard.left_out_marks m WHERE m.table_name = t.full_name);
     END IF;
 
     EXECUTE format('CREATE POLICY wonderapps_dashboard_left_out ON %I.%I AS RESTRICTIVE FOR SELECT TO wonderapps_dashboard USING (%s)',
@@ -199,6 +211,15 @@ BEGIN
     $view$;
   END IF;
 
+  -- Fresh statistics, or the planner can choose a way that takes longer than the role is allowed.
+  FOR t IN
+    SELECT n.nspname AS s, c.relname AS r
+    FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE p.polname = 'wonderapps_dashboard_read'
+  LOOP
+    EXECUTE format('ANALYZE %I.%I', t.s, t.r);
+  END LOOP;
+
   -- Read every table and view once as the dashboard's role. If one can't be read, nothing of the above stays.
   BEGIN
     SET LOCAL ROLE wonderapps_dashboard;
@@ -215,11 +236,15 @@ BEGIN
       AND has_any_column_privilege('wonderapps_dashboard', c.oid, 'SELECT')
     ORDER BY 1, 2
   LOOP
+    started := clock_timestamp();
     BEGIN
       EXECUTE format('SELECT count(*) FROM %I.%I', t.s, t.r);
     EXCEPTION WHEN OTHERS THEN
       RAISE EXCEPTION 'The dashboard could not read %.%: %. Nothing was changed.', t.s, t.r, SQLERRM;
     END;
+    IF clock_timestamp() - started > interval '8 seconds' THEN
+      RAISE EXCEPTION 'Reading %.% takes the dashboard more than 8 seconds, its limit. Nothing was changed.', t.s, t.r;
+    END IF;
   END LOOP;
   PERFORM set_config('role', me, true);
   IF lent THEN EXECUTE format('REVOKE wonderapps_dashboard FROM %I', current_user); END IF;
