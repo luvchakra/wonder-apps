@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { degrees, PDFDocument, rgb } from "@cantoo/pdf-lib";
-import { expect, test as base, type BrowserContext, type ConsoleMessage, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type ConsoleMessage, type Locator, type Page, type Route } from "@playwright/test";
 import { unzipSync, zipSync } from "fflate";
 import { FILES_HOST } from "../src/content/files-host";
 import jsQR from "jsqr";
@@ -15,9 +15,11 @@ import { parentOf, tools } from "../src/content/tools";
  * Uses every free tool in a real browser and checks the files it saves. Each test also fails if a tool
  * page logs an error or sends anything anywhere: the site promises that files never leave the browser.
  */
-const test = base.extend<{ quiet: void }>({
+const test = base.extend<{ quiet: void; expected: RegExp | null }>({
+  /** Errors that a test causes on purpose. */
+  expected: [null, { option: true }],
   quiet: [
-    async ({ context, baseURL }, use) => {
+    async ({ context, baseURL, expected }, use) => {
       const problems: string[] = [];
       context.on("weberror", (e) => problems.push(e.error().message));
       // The Hindi text reader mentions two settings it no longer has; that is not a fault.
@@ -36,13 +38,14 @@ const test = base.extend<{ quiet: void }>({
           const tool = document.querySelector(".tool");
           if (!tool?.querySelector("[data-busy]:not([hidden])")) return;
           const open = tool.querySelector(":is(.go, .save):not([data-stop]):enabled");
-          if (open) console.error(`“${open.textContent}” can be pressed while the tool works`);
+          // Before its script is here, the tool's buttons are only out of sight.
+          if (open && tool.hasAttribute("data-ready")) console.error(`“${open.textContent}” can be pressed while the tool works`);
           const seen = [...tool.querySelectorAll("*")].find((part) => !part.closest("[data-busy]") && part.checkVisibility({ visibilityProperty: true }));
           if (seen) console.error(`${seen.outerHTML.slice(0, 80)} shows while the tool works`);
         }).observe(document, { subtree: true, childList: true, attributes: true });
       });
       await use();
-      expect(problems).toEqual([]);
+      expect(problems.filter((problem) => !expected?.test(problem))).toEqual([]);
     },
     { auto: true },
   ],
@@ -1424,4 +1427,49 @@ test("gives the keyboard its place back after the work", async ({ context }) => 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Download 1-40kb.jpg" })).toBeVisible();
   await expect(page.locator("[data-target]")).toBeFocused();
+});
+
+test.describe("on a poor connection", () => {
+  /** Holds or drops the scripts that arrive once the page itself has started. */
+  const later = async (context: BrowserContext, act: (route: Route) => Promise<void>) => {
+    const page = await context.newPage();
+    let started = false;
+    await context.route("**/_next/static/**/*.js", (route) => (started ? act(route) : route.continue()));
+    // The tool's own script is asked for after the page's scripts have run.
+    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => void fetch("/started")));
+    await context.route("**/started", (route) => {
+      started = true;
+      return route.fulfill({ body: "" });
+    });
+    await page.goto("/tools/compress-image", { waitUntil: "commit" });
+    return page;
+  };
+
+  test("a file picked before the tool is there shows the bar, and is worked on", async ({ context }) => {
+    const photo = save("1.jpg", await picture(context, 600, 600));
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    const page = await later(context, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.waitForTimeout(1000);
+    await expect(page.locator(".tool")).not.toHaveAttribute("data-ready");
+    await give(page, photo);
+    await expect(page.getByRole("progressbar")).toBeVisible();
+    arrive();
+    await status(page).filter({ hasText: "Done" }).waitFor();
+  });
+
+  test.describe(() => {
+    test.use({ expected: /Failed to load|ERR_FAILED/ });
+    test("a tool that never arrives says so", async ({ context }) => {
+      const photo = save("1.jpg", await picture(context, 600, 600));
+      const page = await later(context, (route) => route.abort());
+      await give(page, photo);
+      await expect(status(page)).toHaveText("This tool could not load. Check your connection, then refresh the page.");
+      await expect(page.locator("[data-drop]")).toBeVisible();
+      await expect(page.getByRole("progressbar")).toBeHidden();
+    });
+  });
 });

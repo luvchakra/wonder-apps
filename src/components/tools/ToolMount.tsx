@@ -32,12 +32,42 @@ export function ToolMount({ tool, kind, children }: { tool: ToolPage["tool"]; ki
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    void mounts[tool]().then((mount) => {
-      // Effects run twice in development; listeners must be added once.
-      if (root.dataset.ready || !root.isConnected) return;
-      mount(root);
-      root.dataset.ready = "true";
-    });
+    // A file can be picked before the script is here, on a slow line. The tool takes it once it starts (`onFiles`);
+    // until then the bar shows that the pick was noticed.
+    const input = root.querySelector<HTMLInputElement>("[data-drop] input[type=file]");
+    const busy = root.querySelector<HTMLElement>("[data-busy]");
+    const wait = (on: boolean) => {
+      if (!busy) return;
+      root.toggleAttribute("data-working", on);
+      busy.querySelector("[role=progressbar]")?.toggleAttribute("data-unknown", on);
+      busy.hidden = !on;
+    };
+    const picked = () => {
+      if (!root.dataset.ready && !root.dataset.failed && input?.files?.length) wait(true);
+    };
+    input?.addEventListener("change", picked);
+    picked();
+    const load = mounts[tool];
+    load()
+      .catch(() => new Promise((done) => setTimeout(done, 1500)).then(load))
+      .then((mount) => {
+        // Effects run twice in development; listeners must be added once.
+        if (root.dataset.ready || !root.isConnected) return;
+        wait(false);
+        mount(root);
+        root.dataset.ready = "true";
+      })
+      .catch((error) => {
+        console.error(error);
+        if (root.dataset.ready || !root.isConnected) return;
+        wait(false);
+        root.dataset.failed = "true";
+        const status = root.querySelector<HTMLElement>("[data-status]");
+        if (!status) return;
+        status.textContent = "This tool could not load. Check your connection, then refresh the page.";
+        status.dataset.kind = "error";
+      });
+    return () => input?.removeEventListener("change", picked);
   }, [tool]);
   return (
     <div ref={ref} className="tool" data-kind={kind}>
