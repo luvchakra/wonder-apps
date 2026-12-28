@@ -33,6 +33,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  // The picture library stays out of the server functions: hosting resizes pictures itself, and the library was 45 of
+  // each function's 53 MB, stored again with every release (docs/operations.md, Usage).
+  outputFileTracingExcludes: { "/*": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"] },
   async headers() {
     return [
       { source: "/((?!api/).*)", headers: securityHeaders },
