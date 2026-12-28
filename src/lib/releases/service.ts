@@ -7,7 +7,7 @@ import { countSent, routesFor } from "@/lib/emails/store";
 import { addComment, readPlans, saveEdit } from "@/lib/plans/store";
 import { alertKind, buildAlert } from "./alert-email";
 import { hostingFor, liveVersion, probe, promote, rebuild, switchTo } from "./hosting";
-import { broughtBy, forwardTarget, APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, LATE_MS, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, waits, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
+import { broughtBy, byLive, forwardTarget, APPS, asksFirst, besideFailed, bringsBack, changeNumber, DEFAULTS, existing, groupFor, isMoving, isStale, LATE_MS, logged, MERGED_MS, nameOf, nextRelease, openReasons, overtaken, replacedBy, resultText, rollbackTargets, serving, settingsOf, STAGE, STALE_MS, START_MS, testsBeside, testsHold, undoneBy, versionName, waits, withLate, withStage, type AppId, type Change, type ChangeRow, type Report, type Settings, type Stage } from "./model";
 import { addChange, readChange, readReleases, readSettings, updateChange } from "./store";
 
 /**
@@ -198,8 +198,9 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
 
   switch (r.action) {
     case "base":
-      // `built` is the newest version that hosting built, also when it was rolled back since: hosting compares with that one.
-      return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null, built: mine.filter((c) => c.kind === "change" && ["live", "past", "rolledback"].includes(c.state)).sort((a, b) => b.id - a.id)[0]?.sha ?? null, holds: (await settingsNow(app, mine)).holds });
+      // `built` is the version hosting built last, also when it was rolled back since: hosting compares with that one.
+      // By when it went live, not by number: a pull request opened earlier can go live later.
+      return ok({ sha: mine.find((c) => c.state === "live")?.sha ?? null, built: mine.filter((c) => c.kind === "change" && ["live", "past", "rolledback"].includes(c.state)).sort(byLive)[0]?.sha ?? null, holds: (await settingsNow(app, mine)).holds });
 
     // From a pull request: how its checks went, or whether it may be merged.
     case "checks":
@@ -235,8 +236,11 @@ export async function handleReport(app: AppId, r: Report, now = new Date()): Pro
     case "merged": {
       const numbers = r.prs.map((p) => p.n);
       const at = now.toISOString();
-      for (const c of mine.filter((x) => x.state === "proposed" && !x.mergedAt && x.prs.some((p) => numbers.includes(p.n)))) await updateChange(c.id, (x) => (x.state === "proposed" ? logged({ ...x, mergedAt: at, unbuilt: r.unbuilt }, now, r.unbuilt ? "Merged. It changes nothing on the site, so it has no release of its own and goes out with the next one." : "Merged. Its release should start in a few minutes.") : null));
-      return ok({ started: mine.some((c) => c.sha === r.sha && c.state !== "proposed" && c.state !== "approved"), approved: mine.some((c) => c.sha === r.sha && c.state === "approved"), holds: (await settingsNow(app, mine)).holds, unbuilt: r.unbuilt || mine.some((c) => c.unbuilt && c.prs.some((p) => numbers.includes(p.n))) });
+      const NOTHING = "It changes nothing on the site, so it has no release of its own and goes out with the next one.";
+      // Its release had started before hosting said that there is nothing to build: it isn't a release after all.
+      if (r.unbuilt) for (const c of mine.filter((x) => x.sha === r.sha && x.kind === "change" && x.state === "running")) await updateChange(c.id, (x) => (x.state === "running" ? logged({ ...x, state: "proposed", mergedAt: at, unbuilt: true, group: undefined, stages: x.stages.checks ? { checks: x.stages.checks } : {} }, now, `Hosting built nothing for it. ${NOTHING}`) : null));
+      for (const c of mine.filter((x) => x.state === "proposed" && !x.mergedAt && x.prs.some((p) => numbers.includes(p.n)))) await updateChange(c.id, (x) => (x.state === "proposed" ? logged({ ...x, mergedAt: at, unbuilt: r.unbuilt }, now, r.unbuilt ? `Merged. ${NOTHING}` : "Merged. Its release should start in a few minutes.") : null));
+      return ok({ started: !r.unbuilt && mine.some((c) => c.sha === r.sha && c.state !== "proposed" && c.state !== "approved"), approved: mine.some((c) => c.sha === r.sha && c.state === "approved"), holds: (await settingsNow(app, mine)).holds, unbuilt: r.unbuilt || mine.some((c) => c.unbuilt && c.prs.some((p) => numbers.includes(p.n))) });
     }
 
     case "open": {

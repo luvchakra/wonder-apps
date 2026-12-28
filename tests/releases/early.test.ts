@@ -70,6 +70,12 @@ test("a build dropped for a newer one is no failure", async () => {
   assert.match(r.out, /GO=false/);
 });
 
+test("hosting's own rule found nothing to build after the release had started: the portal takes it back", async () => {
+  const r = await run("await-live", { statuses: [["success", "Canceled by Ignored Build Step"]], portal: { merged: { started: false } } });
+  assert.deepEqual([r.code, r.seen], [0, ["merged"]], r.out);
+  assert.match(r.out, /GO=false/);
+});
+
 test("a release that starts at the merge leaves versions whose tests come first to the built signal", async () => {
   const early = await run("open", { portal: { base: { holds: true } }, env: { EARLY: "true" } });
   assert.deepEqual(early.seen, ["base", "starts release-start b"]);

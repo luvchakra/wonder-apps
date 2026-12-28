@@ -57,13 +57,15 @@ export const pullsIn = (titles) => unique([...titles.matchAll(/\(#(\d+)\)$|^Merg
 
 /**
  * How far hosting is with this commit, from its statuses: "built" when it is done or held until the release gate
- * opens, "failed", "canceled" (a newer commit took its place) or "building". A repository that feeds several
+ * opens, "failed", "skipped" (its own rule says there is nothing to build), "canceled" (a newer commit took its place) or
+ * "building". A repository that feeds several
  * Vercel projects names the right status in VERCEL_STATUS.
  */
 export function buildState(statuses, name = "") {
   const mine = statuses.filter((s) => (name ? s.context === name : s.context.startsWith("Vercel")));
   const is = (state, re) => mine.some((s) => state.includes(s.state) && re.test(s.description ?? ""));
   if (is(["success"], /completed/i) || is(["pending"], /waiting for checks/i)) return "built";
+  if (is(["success", "failure", "error"], /ignored build step/i)) return "skipped";
   if (is(["success", "failure", "error"], /cancell?ed/i)) return "canceled";
   return is(["failure", "error"], /(?:)/) ? "failed" : "building";
 }
@@ -547,6 +549,11 @@ const commands = {
       if (build === "failed") {
         await commands.stage("candidate", "failure", "--note", "Vercel couldn't build this version.");
         return;
+      }
+      if (build === "skipped") {
+        console.log("Hosting builds nothing for this merge, so it has no release of its own.");
+        await portal({ action: "merged", sha, prs: [], unbuilt: true });
+        return output("GO", false);
       }
       if (build === "canceled") {
         console.log("Hosting dropped this build for a newer one, which carries its changes.");
