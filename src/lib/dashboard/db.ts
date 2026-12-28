@@ -14,7 +14,8 @@ types.setTypeParser(1700, (v) => Number(v));
 const g = globalThis as unknown as { __waPools?: Map<string, Pool> };
 const pools = (g.__waPools ??= new Map());
 
-const STATEMENT_TIMEOUT = "8s";
+/** Compiling such short queries takes longer than running them, and a list of ids that doesn't fit in memory is read again for every row. */
+const SETTINGS = "SET LOCAL statement_timeout = '8s'; SET LOCAL jit = off; SET LOCAL work_mem = '32MB'";
 /** Made by docs/dashboard/leave-out-own-accounts.sql in each app's database. */
 const OWN_ACCOUNTS_SQL = "SELECT count(*)::numeric AS value FROM wonderapps_dashboard.left_out_check";
 const CONCURRENCY = 3;
@@ -126,7 +127,7 @@ async function runMetric(pool: Pool, def: MetricDef, w: Window): Promise<MetricR
   }
   try {
     await client.query("BEGIN READ ONLY");
-    await client.query(`SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`);
+    await client.query(SETTINGS);
     const sql = def.sql ?? "";
     const { rows } = await client.query(sql, paramsFor(sql, w));
     return shape(def, rows, w);
@@ -159,7 +160,7 @@ export async function readTotals(app: Pick<AppDashboard, "slug" | "envVar">, sql
   }
   try {
     await client.query("BEGIN READ ONLY");
-    await client.query(`SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`);
+    await client.query(SETTINGS);
     return (await client.query(sql)).rows;
   } catch (e) {
     return (e as { code?: string } | null)?.code === "42P01" ? "not_recorded" : clean(e instanceof Error ? e.message : "query failed");
