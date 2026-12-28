@@ -9,7 +9,7 @@ import { recordAll } from "@/lib/progress/record";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /** The dashboard's Refresh button: collect every period for every product and every build tracker now, store it as today's numbers. */
 export async function POST(req: Request) {

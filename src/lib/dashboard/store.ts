@@ -133,23 +133,30 @@ export type CollectResult = {
 
 const RANK: Record<AppSnapshot["status"], number> = { ok: 0, partial: 1, not_configured: 2, unreachable: 3 };
 
+/** How long one product may take for all its periods. The routes that collect may run for 120 seconds. */
+const APP_BUDGET_MS = 90_000;
+
 /**
  * Collects the given periods for every product from the product databases and stores them as
  * today's rows (a later collection on the same day overwrites them). Products run in parallel,
- * each on its own small pool; periods run one after another within a product.
+ * each on its own small pool; periods run one after another within a product. Each product is stored
+ * as soon as it has been read, and one that is too slow counts as not reached: it keeps its last
+ * numbers and never costs the others theirs.
  */
-export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS): Promise<CollectResult> {
+export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS, { collect = collectSnapshot, budgetMs = APP_BUDGET_MS } = {}): Promise<CollectResult> {
   const t0 = Date.now();
   const now = new Date();
   const tz = dashboardConfig.timeZone();
   const capturedOn = zonedDate(now, tz);
   const windows = Object.fromEntries(periods.map((p) => [p, windowForPeriod(p, tz, now)])) as Record<StoredPeriod, Window>;
+  const key = writeKey();
+  const refused = demoEnabled() ? "Demo mode: nothing is stored." : key ? undefined : "PROGRESS_WRITE_KEY is not set, so the numbers can't be stored.";
 
   const perApp = await Promise.all(
     reported.map(async (a) => {
       const out: [StoredPeriod, AppSnapshot][] = [];
       for (const p of periods) {
-        const snap = await collectSnapshot(a, windows[p]);
+        const snap = await inTime(collect(a, windows[p]), t0 + budgetMs - Date.now(), a.slug);
         out.push([p, snap]);
         // An unconfigured or unreachable product won't answer for the next period either.
         if (snap.status === "not_configured" || snap.status === "unreachable") {
@@ -157,32 +164,27 @@ export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS):
           break;
         }
       }
-      return { slug: a.slug, out };
+      const ms = Date.now() - t0;
+      if (ms > budgetMs / 3) console.warn(`[dashboard] ${a.slug} took ${Math.round(ms / 1000)} s to read`);
+      let stored = 0;
+      let storeError = refused;
+      if (!refused) {
+        try {
+          stored = await restRpc<number>("record_dashboard_snapshot", { write_key: key, payload: { rows: out.map(([p, snap]) => toPayload(a.slug, p, capturedOn, windows[p], snap)) } });
+        } catch (e) {
+          storeError = e instanceof Error ? e.message.slice(0, 200) : "store failed";
+        }
+      }
+      return { slug: a.slug, out, stored, storeError };
     }),
   );
 
   const collected: CollectResult["periods"] = {};
-  const rows: Row[] = [];
   for (const { slug, out } of perApp) {
     for (const [p, snap] of out) {
-      const w = windows[p];
-      const c = (collected[p] ??= { snaps: {}, w, asOf: null, capturedOn });
+      const c = (collected[p] ??= { snaps: {}, w: windows[p], asOf: null, capturedOn });
       c.snaps[slug] = snap;
       if (!c.asOf || snap.fetchedAt < c.asOf) c.asOf = snap.fetchedAt;
-      rows.push({
-        product_slug: slug,
-        period: p,
-        captured_on: capturedOn,
-        window_start: w.start.toISOString(),
-        window_end: w.end.toISOString(),
-        window_prev_start: w.prevStart.toISOString(),
-        window_tz: w.tz,
-        window_days: w.days,
-        status: snap.status,
-        note: snap.note ?? null,
-        results: snap.results,
-        fetched_at: snap.fetchedAt,
-      });
     }
   }
 
@@ -191,31 +193,34 @@ export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS):
     return { slug, status: worst.status, note: worst.note };
   });
 
-  let stored = 0;
-  let storeError: string | undefined;
-  const key = writeKey();
-  if (demoEnabled()) storeError = "Demo mode: nothing is stored.";
-  else if (!key) storeError = "PROGRESS_WRITE_KEY is not set, so the numbers can't be stored.";
-  else {
-    try {
-      stored = await restRpc<number>("record_dashboard_snapshot", { write_key: key, payload: { rows: rows.map(toPayload) } });
-    } catch (e) {
-      storeError = e instanceof Error ? e.message.slice(0, 200) : "store failed";
-    }
-  }
+  const stored = perApp.reduce((n, a) => n + a.stored, 0);
+  const storeError = perApp.find((a) => a.storeError)?.storeError;
   if (storeError) console.error("[dashboard] collection not stored:", storeError);
   return { ok: !storeError, stored, products, storeError, ms: Date.now() - t0, periods: collected };
 }
 
-const toPayload = (r: Row) => ({
-  product_slug: r.product_slug,
-  period: r.period,
-  captured_on: r.captured_on,
-  window: { start: r.window_start, end: r.window_end, prev_start: r.window_prev_start, tz: r.window_tz, days: r.window_days },
-  status: r.status,
-  note: r.note,
-  results: r.results,
-  fetched_at: r.fetched_at,
+/** The product's numbers, or "not reached" once its time is up. */
+async function inTime(work: Promise<AppSnapshot>, ms: number, slug: string): Promise<AppSnapshot> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<AppSnapshot>((done) => {
+    timer = setTimeout(() => done({ slug, status: "unreachable", note: "Reading it took too long.", results: {}, fetchedAt: new Date().toISOString() }), Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const toPayload = (slug: string, period: StoredPeriod, captured_on: string, w: Window, snap: AppSnapshot) => ({
+  product_slug: slug,
+  period,
+  captured_on,
+  window: { start: w.start.toISOString(), end: w.end.toISOString(), prev_start: w.prevStart.toISOString(), tz: w.tz, days: w.days },
+  status: snap.status,
+  note: snap.note ?? null,
+  results: snap.results,
+  fetched_at: snap.fetchedAt,
 });
 
 /* --- history ------------------------------------------------------------- */
