@@ -116,6 +116,22 @@ test("running it again, or the app's own role script again, changes nothing", as
   assert.deepEqual(await seen(), EXPECTED);
 });
 
+test("the rules read the ids through a function that only the dashboard may run, and never the view itself", async () => {
+  await db.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_visitor') THEN CREATE ROLE app_visitor; END IF; END $$;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA wonderapps_dashboard GRANT EXECUTE ON FUNCTIONS TO app_visitor;
+    DROP FUNCTION wonderapps_dashboard.left_out_ids() CASCADE`);
+  await db.query(script);
+  assert.deepEqual(await seen(), EXPECTED);
+  // Naming the view would plan its whole query again at every table and link.
+  const r = await db.query(`SELECT
+    (SELECT count(*)::int FROM pg_policies WHERE policyname = 'wonderapps_dashboard_left_out' AND qual ~ 'left_out o') AS by_view,
+    (SELECT count(*)::int FROM pg_policies WHERE policyname = 'wonderapps_dashboard_left_out' AND qual ~ 'left_out_ids') > 0 AS by_function,
+    has_function_privilege('app_visitor', 'wonderapps_dashboard.left_out_ids()', 'EXECUTE') AS visitor,
+    has_function_privilege('wonderapps_dashboard', 'wonderapps_dashboard.left_out_ids()', 'EXECUTE') AS dashboard,
+    has_column_privilege('wonderapps_dashboard', 'wonderapps_dashboard.left_out', 'kind', 'SELECT') AS kind`);
+  assert.deepEqual(r.rows[0], { by_view: 0, by_function: true, visitor: false, dashboard: true, kind: false });
+});
+
 test("a link that had to be cut because it closes a circle is named", async () => {
   const cut = await db.query("SELECT table_name, link FROM wonderapps_dashboard.left_out_skipped");
   assert.deepEqual(cut.rows, [{ table_name: "app.left_ring", link: "right_id" }]);
@@ -155,7 +171,7 @@ test("an owner that is not a superuser can run it, and doesn't keep the dashboar
   await db.query("GRANT wonderapps_dashboard TO app_owner WITH ADMIN TRUE, SET FALSE, INHERIT FALSE");
   await db.query(`ALTER SCHEMA wonderapps_dashboard OWNER TO app_owner; ALTER SCHEMA app OWNER TO app_owner; ALTER SCHEMA core OWNER TO app_owner;
     ALTER VIEW wonderapps_dashboard.left_out OWNER TO app_owner; ALTER VIEW wonderapps_dashboard.left_out_check OWNER TO app_owner;
-    ALTER FUNCTION wonderapps_dashboard.left_out_unlinked() OWNER TO app_owner;
+    ALTER FUNCTION wonderapps_dashboard.left_out_unlinked() OWNER TO app_owner; ALTER FUNCTION wonderapps_dashboard.left_out_ids() OWNER TO app_owner;
     ALTER TABLE wonderapps_dashboard.left_out_marks OWNER TO app_owner; ALTER TABLE wonderapps_dashboard.left_out_links OWNER TO app_owner;
     ALTER TABLE wonderapps_dashboard.left_out_skipped OWNER TO app_owner; GRANT TEMPORARY ON DATABASE one_app TO app_owner`);
   for (const t of TABLES) await db.query(`ALTER TABLE ${t} OWNER TO app_owner`);
