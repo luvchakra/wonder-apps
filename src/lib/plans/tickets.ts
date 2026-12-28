@@ -74,8 +74,7 @@ export function describeChange(before: Ticket, patch: Partial<Ticket>): string {
 export const remindersDue = (l: Ticket[], today: string) =>
   sortTickets(l.filter((t) => t.status !== "done" && t.remind && t.remind <= today)).sort((a, b) => a.remind!.localeCompare(b.remind!));
 
-export const SORTS = { priority: "Priority", severity: "Severity", due: "Due date", updated: "Last changed", number: "Number" } as const;
-export type Sort = keyof typeof SORTS;
+export type Sort = "priority" | "severity" | "due" | "updated" | "number";
 
 const sev = (t: Ticket) => t.severity ?? 3;
 const newest = (a: Ticket, b: Ticket) => b.updatedAt.localeCompare(a.updatedAt);
@@ -90,21 +89,6 @@ const rank = (t: Ticket) => (t.status === "done" ? 2 : t.parked ? 1 : 0);
 
 /** Open first, then parked, then done; within each, the chosen order. */
 export const sortTickets = (l: Ticket[], by: Sort = "priority") => [...l].sort((a, b) => rank(a) - rank(b) || BY[by](a, b) || a.id.localeCompare(b.id, "en", { numeric: true }));
-
-/** The ticket as plain text, to hand to the app's developers. Names nobody. */
-export function ticketText(t: Ticket, appName: string): string {
-  const comments = commentsOf(t);
-  return [
-    `${ticketNumber(t.id)}: ${t.title}`,
-    [`App: ${appName}`, t.type && `Type: ${TYPE[t.type]}`, `Priority: ${PRIORITY[priorityOf(t)]}`, t.severity !== undefined && `Severity: ${severityOf(t)}`, t.area && `Area: ${t.area}`, t.due && `Due: ${t.due}`, `Status: ${statusText(t)}`, t.blockedBy?.length && `Blocked by: ${numbers(t.blockedBy)}`, t.related?.length && `Related to: ${numbers(t.related)}`].filter(Boolean).join("\n"),
-    t.why && `Problem and why it matters:\n${t.why}`,
-    t.next && `Next step:\n${t.next}`,
-    t.fix && `Details:\n${t.fix}`,
-    comments.length && `Comments:\n${comments.map((c) => `- ${c.text}${c.file ? " (has a screenshot)" : ""}`).join("\n")}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
 
 /** The tickets for a page that lists them: how many comments each has, without the comments and the history, which are most of the data. */
 export const forList = (l: Ticket[]): Ticket[] => l.map((t) => ({ ...t, activity: (t.activity ?? []).filter((a) => a.kind === "comment").map((a) => ({ at: a.at, by: "", kind: a.kind, text: "" })) }));

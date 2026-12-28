@@ -241,6 +241,11 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   refuses a change it can't record; a change made straight in the database must add its own entry.
 - The top of the list page sums up where things stand (`src/lib/plans/ticket-summary.ts`), always from the
   stored tickets: in words, by status for each app, what needs the founder, and what is critical and open.
+- Every column of the list sorts and filters (`src/lib/plans/ticket-lists.ts`, `list.tsx`): from its heading on a
+  wide screen, under "Filter and sort" on a phone. A new column is one entry in `COLUMNS`. The view is in the
+  page's address; the search words are not, because they can quote a ticket.
+- A saved list is a `lists` plan record: a name, the view's address (`query`) and the search words (`q`). It is the
+  same on every device, and opens in the tab it was saved in. Deleting one sets `removed`.
 - The Kanban board (`board.tsx`) has a column per status, plus Parked. An empty "Dependent on" column is hidden. Moving a card saves the status (or
   `parked`) like any other edit, so it is in the audit history. Dragging works with a mouse, and each card also has a menu.
 - `remind` (`YYYY-MM-DD`, set on the ticket) brings a ticket back, parked ones included. From that day in India it is
@@ -251,7 +256,9 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   `/dashboard/tickets/map` ("What blocks what") draws the chains and lists what to clear first.
 - A comment can carry one screenshot (PNG, JPEG or WebP, up to 1.4 MB; the page shrinks larger ones). It is
   stored in `private.ticket_files` (migration `0009`) and served only to a signed-in admin.
-- **Copy for developers** copies the ticket as plain text to paste into that app's own project. It sends nothing.
+- **Copy AI prompt** copies the ticket as a complete prompt for an AI in that app's own project: the repository, what is wrong,
+  the next step, the last 12 comments, what not to do and when it is done (`src/lib/plans/ticket-prompt.ts`). Email addresses,
+  phone numbers and anything shaped like a key are taken out. It sends nothing.
 
 ## Releases (CI/CD) and change requests
 

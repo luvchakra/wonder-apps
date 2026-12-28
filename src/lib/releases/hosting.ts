@@ -9,7 +9,7 @@ import { readKeys, saveKey } from "./store";
  * itself, normally not set ("team/project/key"). A key is never logged or sent to a page.
  */
 const API = "https://api.vercel.com";
-const HOSTS: Record<AppId, string> = { home: "home.wonderapps.biz", ark: "ark.wonderapps.biz", works: "works.wonderapps.biz", wise: "waysofwise.com", id: "id.wonderapps.biz", creator: "creator.wonderapps.biz", hub: "wonderapps.biz" };
+export const HOSTS: Record<AppId, string> = { home: "home.wonderapps.biz", ark: "ark.wonderapps.biz", works: "works.wonderapps.biz", wise: "waysofwise.com", id: "id.wonderapps.biz", creator: "creator.wonderapps.biz", hub: "wonderapps.biz" };
 /** Where an app says which version is live, when it isn't /api/version. */
 const VERSION_PATHS: Partial<Record<AppId, string>> = { id: "/.well-known/version.json" };
 

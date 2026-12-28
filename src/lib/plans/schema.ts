@@ -41,6 +41,8 @@ export const COLLECTIONS = {
   ready: z.looseObject({ cells: z.array(z.object({ s: text(10), t: text(500) })) }),
   keys: z.looseObject({ items: z.array(z.object({ n: text(200), g: text(80), s: text(20) })) }),
   log: z.looseObject({ at: date, text: text(4000) }),
+  /** A named view of the ticket list: its filters and order as the page's address has them, and the search words. */
+  lists: z.looseObject({ name: text(60), query: text(1000), q: text(200), removed: z.boolean().optional() }),
 } as const;
 
 export type Collection = keyof typeof COLLECTIONS;
@@ -48,6 +50,7 @@ export type RecordOf<C extends Collection> = z.infer<(typeof COLLECTIONS)[C]> & 
 export type Plans = { [C in Collection]: RecordOf<C>[] };
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
+const listName = z.string().trim().min(1).max(60);
 const base = { id, version: z.number().int().min(1) };
 const some = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape).partial().refine((p) => Object.keys(p).length > 0, "Nothing to change.");
 
@@ -61,6 +64,7 @@ export const edit = z.discriminatedUnion("collection", [
   z.strictObject({ ...base, collection: z.literal("prices"), patch: some({ amount: text(100).min(1), detail: text(2000), note: text(4000), status: approval }) }),
   z.strictObject({ ...base, collection: z.literal("documents"), patch: some({ title: text(200).min(1), markdown: text(150_000).min(1) }) }),
   z.strictObject({ ...base, collection: z.literal("firms"), patch: some({ mark: z.enum(["", "keep", "skip"]), note: text(2000) }) }),
+  z.strictObject({ ...base, collection: z.literal("lists"), patch: some({ name: listName, query: text(1000), q: text(200), removed: z.boolean() }) }),
 ]);
 export type Edit = z.infer<typeof edit>;
 
@@ -69,6 +73,8 @@ export type NewTask = z.infer<typeof newTask>;
 
 export const newTicket = z.strictObject({ title: z.string().trim().min(1).max(300), app: z.string().regex(/^[a-z]{1,30}$/), type, pri, severity, who: owner, next: text(1000), due: date, fix: text(4000), why: text(4000) });
 export type NewTicket = z.infer<typeof newTicket>;
+export const newList = z.strictObject({ name: listName, query: text(1000), q: text(200) });
+export type NewList = z.infer<typeof newList>;
 /** A screenshot, base64. The page shrinks it first; the limit keeps the request and the database row small. */
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const MAX_IMAGE = 1_400_000;

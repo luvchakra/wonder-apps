@@ -10,7 +10,7 @@ const ISSUER = "https://token.actions.githubusercontent.com";
 export const AUDIENCE = "https://wonderapps.biz/releases";
 /** The account that owns every app. Its number can't be taken over by renaming, as a name could. */
 const OWNER_ID = "5313722";
-const REPOS: Record<string, AppId> = {
+export const REPOS: Record<string, AppId> = {
   "wonder-apps": "hub",
   "wonder-home": "home",
   "wonder-jobs": "works",

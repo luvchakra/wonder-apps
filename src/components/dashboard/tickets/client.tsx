@@ -1,14 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Copy, X } from "lucide-react";
 import { btn, field, fieldStyle, outline, soft, solid, useRecord, useSave } from "@/components/dashboard/plans/client";
 import { IMAGE_TYPES, MAX_IMAGE } from "@/lib/plans/schema";
 import { blockedByThis, blockersOf, openBlockersOf, relatedTo } from "@/lib/plans/ticket-links";
-import { STANDS, standOf } from "@/lib/plans/ticket-summary";
-import { commentsOf, DEPENDS, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, severityOf, SORTS, sortTickets, STATUS, statusText, ticketNumber, ticketText, TYPE, type Activity, type Sort, type Ticket } from "@/lib/plans/tickets";
+import { commentsOf, historyOf, OWNER, PRIORITY, priorityOf, SEVERITY, sortTickets, STATUS, statusText, ticketNumber, TYPE, type Activity, type Ticket } from "@/lib/plans/tickets";
 
 type App = { id: string; name: string };
 type Status = keyof typeof STATUS;
@@ -21,132 +19,6 @@ export const Dot = ({ status }: { status: Status }) => <span className="size-2 s
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 export const options = (o: Record<string, string> | readonly string[]) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
-
-/* "active" is open without the parked ones. */
-const FILTERS = [["open", "Open"], ["active", "Not parked"], ["todo", STANDS.todo], ["doing", STANDS.doing], ["waiting", STANDS.waiting], ...Object.entries(DEPENDS), ["blocked", "Blocked"], ["parked", STANDS.parked], ["done", STANDS.done], ["all", "All"]] as const;
-const inFilter = (t: Ticket, f: string, all: Ticket[]) => (f === "all" ? true : f === "blocked" ? openBlockersOf(t, all).length > 0 : f === "open" ? t.status !== "done" : f === "active" ? t.status !== "done" && !t.parked : standOf(t) === f);
-
-/** The list. Filters and order live in the address, so coming back from a ticket keeps them; the search text doesn't, because it can quote a ticket. */
-/** Rows shown before "Show all". */
-const FIRST = 15;
-
-export function TicketList({ tickets, apps, only }: { tickets: Ticket[]; apps: App[]; /** Shows this app alone; its blockers may still be another app's. */ only?: string }) {
-  const router = useRouter();
-  const params = useSearchParams();
-  const [q, setQ] = useState("");
-  const [all, setAll] = useState(false);
-  const get = (key: string) => params.get(key) ?? "";
-  const status = FILTERS.some(([k]) => k === get("status")) ? get("status") : "open";
-  const sort = (Object.hasOwn(SORTS, get("sort")) ? get("sort") : "priority") as Sort;
-  const put = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    window.history.replaceState(null, "", next.size ? `?${next}` : window.location.pathname);
-  };
-  const name = (id: string) => apps.find((a) => a.id === id)?.name ?? id;
-  const needle = q.trim().toLowerCase();
-  const found = tickets.filter(
-    (t) =>
-      (!(only ?? get("app")) || t.app === (only ?? get("app"))) &&
-      (!get("owner") || t.who === get("owner") || (t.who === "both" && ["you", "claude"].includes(get("owner")))) &&
-      (!get("priority") || String(priorityOf(t)) === get("priority")) &&
-      (!get("severity") || String(t.severity) === get("severity")) &&
-      (!needle || [t.id, t.title, t.next, t.fix, t.why, t.area].join(" ").toLowerCase().includes(needle)),
-  );
-  const rows = sortTickets(found.filter((t) => inFilter(t, status, tickets)), sort);
-  const shown = all ? rows : rows.slice(0, FIRST);
-  const pick = (key: string, label: string, all: string, choices: ReactNode) => (
-    <select aria-label={label} value={get(key)} onChange={(e) => put(key, e.target.value)} className={select} style={fieldStyle}>
-      <option value="">{all}</option>
-      {choices}
-    </select>
-  );
-  return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="Search tickets" placeholder="Search by number or words" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} max-w-xs`} style={fieldStyle} />
-        {only ? null : (
-          <select aria-label="App" value={get("app")} onChange={(e) => router.push(e.target.value ? `/dashboard/tickets?app=${e.target.value}` : "/dashboard/tickets")} className={select} style={fieldStyle}>
-            <option value="">All apps</option>
-            {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        )}
-        {pick("owner", "Owner", "All owners", options(OWNER))}
-        {pick("priority", "Priority", "All priorities", options(PRIORITY))}
-        {pick("severity", "Severity", "All severities", options(SEVERITY))}
-        <select aria-label="Sort by" value={sort} onChange={(e) => put("sort", e.target.value === "priority" ? "" : e.target.value)} className={select} style={fieldStyle}>
-          {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>Sort: {v}</option>)}
-        </select>
-      </div>
-      <div role="group" aria-label="Status" className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
-        {FILTERS.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={status === k} onClick={() => put("status", k === "open" ? "" : k)} className="min-h-10 shrink-0 rounded-full px-3.5 text-sm tabular-nums" style={status === k ? solid : { background: "var(--d-card-2)", color: "var(--d-ink-2)" }}>
-            {label} {found.filter((t) => inFilter(t, k, tickets)).length}
-          </button>
-        ))}
-      </div>
-      <div className="hidden overflow-x-auto lg:block" role="region" aria-label="Ticket list" tabIndex={0}>
-        <table className="w-full min-w-[1040px] text-left text-sm" style={{ color: "var(--d-ink-2)" }}>
-          <thead>
-            <tr className="text-xs" style={soft}>
-              {["Number", "Ticket", "App", "Type", "Priority", "Severity", "Status", "Owner", "Due", "Comments", "Changed"].map((h) => <th key={h} scope="col" className="py-2 pr-3 font-medium">{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((t) => (
-              <tr key={t.id} className="border-t align-top transition-colors hover:bg-white/5" style={{ borderColor: "var(--d-line)" }}>
-                <td className="whitespace-nowrap py-3 pr-3 text-xs font-medium tabular-nums">{ticketNumber(t.id)}</td>
-                <td className="min-w-64 py-3 pr-3">
-                  <Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="font-medium underline-offset-2 hover:underline" style={{ color: "#fff" }}>{t.title}</Link>
-                  {t.next && t.status !== "done" ? <span className="mt-0.5 line-clamp-2 text-xs" style={soft}>Next: {t.next}</span> : null}
-                  <Blocked t={t} all={tickets} />
-                  <RemindOn t={t} />
-                </td>
-                <td className="py-3 pr-3">{name(t.app)}</td>
-                <td className="py-3 pr-3">{t.type ? TYPE[t.type] : "Not set"}</td>
-                <td className="py-3 pr-3" style={priorityOf(t) === 0 ? { color: "#fff", fontWeight: 500 } : undefined}>{PRIORITY[priorityOf(t)]}</td>
-                <td className="py-3 pr-3" style={t.severity === 0 ? { color: "#fff", fontWeight: 500 } : undefined}>{severityOf(t)}</td>
-                <td className="whitespace-nowrap py-3 pr-3"><StatusOf t={t} /></td>
-                <td className="py-3 pr-3">{OWNER[t.who]}</td>
-                <td className="whitespace-nowrap py-3 pr-3 tabular-nums">{t.due ? day(t.due) : "None"}</td>
-                <td className="py-3 pr-3 tabular-nums">{commentsOf(t).length}</td>
-                <td className="whitespace-nowrap py-3 tabular-nums">{day(t.updatedAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="lg:hidden">
-        {shown.map((t) => (
-          <li key={t.id} className="border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
-            <Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="grid gap-1 py-3">
-              <span className="flex items-center justify-between gap-3 text-xs" style={{ color: "var(--d-ink-2)" }}>
-                <span className="font-medium tabular-nums">{ticketNumber(t.id)}</span>
-                <StatusOf t={t} />
-              </span>
-              <span className="text-sm font-medium" style={{ color: "#fff" }}>{t.title}</span>
-              <span className="text-xs" style={soft}>
-                {[!only && name(t.app), t.type && TYPE[t.type], `${PRIORITY[priorityOf(t)]} priority`, t.severity !== undefined && `${severityOf(t)} severity`, OWNER[t.who], t.due && `Due ${day(t.due)}`].filter(Boolean).join(" · ")}
-              </span>
-              <Blocked t={t} all={tickets} />
-              <RemindOn t={t} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {rows.length > shown.length ? <button type="button" onClick={() => setAll(true)} className={`${btn} mt-3`} style={outline}>Show all {rows.length}</button> : null}
-      {rows.length ? null : <p className="py-3 text-sm" style={soft}>No tickets match.</p>}
-    </>
-  );
-}
-
-const Blocked = ({ t, all }: { t: Ticket; all: Ticket[] }) => {
-  const by = openBlockersOf(t, all);
-  return by.length ? <span className="mt-0.5 block text-xs" style={{ color: "var(--d-ink-2)" }}>Blocked by {by.map((b) => ticketNumber(b.id)).join(", ")}</span> : null;
-};
-
-const RemindOn = ({ t }: { t: Ticket }) => (t.remind && t.status !== "done" ? <span className="mt-0.5 block text-xs" style={{ color: "var(--d-ink-2)" }}>Reminder on {day(t.remind)}</span> : null);
 
 export const StatusOf = ({ t }: { t: Ticket }) => (
   <span className="inline-flex items-center gap-2 text-xs"><Dot status={t.status} />{statusText(t)}</span>
@@ -202,8 +74,8 @@ export function NewTicketForm({ apps }: { apps: App[] }) {
   );
 }
 
-/** Copies the ticket as text, ready to paste into the app's own project. */
-function CopyTicket({ t, appName }: { t: Ticket; appName: string }) {
+/** Copies the ticket as a prompt that an AI in the app's own project can work from. The server writes it. */
+function CopyPrompt({ prompt }: { prompt: string }) {
   const [state, setState] = useState<"" | "copied" | "failed">("");
   return (
     <>
@@ -213,21 +85,21 @@ function CopyTicket({ t, appName }: { t: Ticket; appName: string }) {
         style={outline}
         onClick={async () => {
           try {
-            await navigator.clipboard.writeText(ticketText(t, appName));
+            await navigator.clipboard.writeText(prompt);
             setState("copied");
           } catch {
             setState("failed");
           }
         }}
       >
-        {state === "copied" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} Copy for developers
+        {state === "copied" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} Copy AI prompt
       </button>
-      <span role="status" className="text-sm" style={{ color: "var(--d-ink-2)" }}>{state === "copied" ? "Copied." : state === "failed" ? "The browser didn't allow copying." : ""}</span>
+      <span role="status" className="text-sm" style={{ color: "var(--d-ink-2)" }}>{state === "copied" ? "Copied. Paste it into Claude in the app's own project." : state === "failed" ? "The browser didn't allow copying." : ""}</span>
     </>
   );
 }
 
-export function TicketView({ ticket, appName }: { ticket: Ticket; appName: string }) {
+export function TicketView({ ticket, prompt }: { ticket: Ticket; prompt: string }) {
   const { busy, save, note } = useSave();
   const at = { collection: "issues" as const, id: ticket.id, version: ticket.version };
   const pick = "grid gap-1 text-xs";
@@ -264,7 +136,7 @@ export function TicketView({ ticket, appName }: { ticket: Ticket; appName: strin
       <Reminder ticket={ticket} />
       <TicketText ticket={ticket} />
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t pt-4" style={{ borderColor: "var(--d-line)" }}>
-        <CopyTicket t={ticket} appName={appName} />
+        <CopyPrompt prompt={prompt} />
       </div>
     </>
   );
@@ -336,9 +208,10 @@ function TicketText({ ticket }: { ticket: Ticket }) {
   );
 }
 
-function Entries({ list }: { list: Activity[] }) {
+/** Newest first. A long list scrolls in its own box, so the page stays short. */
+function Entries({ list, label }: { list: Activity[]; label: string }) {
   return (
-    <ul>
+    <ul aria-label={label} tabIndex={list.length ? 0 : undefined} className="max-h-[28rem] overflow-y-auto pr-3 [scrollbar-gutter:stable] [scrollbar-width:thin]">
       {[...list].reverse().map((a, i) => (
         <li key={`${a.at}-${list.length - i}`} className="border-t py-3 text-sm" style={{ borderColor: "var(--d-line)" }}>
           <p className="break-words text-xs" style={soft}>{a.by} · {when(a.at)}</p>
@@ -470,7 +343,7 @@ export function TicketComments({ ticket }: { ticket: Ticket }) {
           {note}
         </div>
       </form>
-      <Entries list={commentsOf(ticket)} />
+      <Entries label="Comments" list={commentsOf(ticket)} />
     </>
   );
 }
@@ -479,7 +352,7 @@ export function TicketComments({ ticket }: { ticket: Ticket }) {
 export function TicketHistory({ ticket }: { ticket: Ticket }) {
   return (
     <>
-      <Entries list={historyOf(ticket)} />
+      <Entries label="Audit history" list={historyOf(ticket)} />
       <p className="mt-2 text-xs" style={soft}>Last changed {when(ticket.updatedAt)} by {ticket.updatedBy}.</p>
     </>
   );
