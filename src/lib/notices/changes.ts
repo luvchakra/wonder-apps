@@ -1,6 +1,7 @@
 import { SOURCES, type MemberRow } from "@/lib/marketing/members";
-import { pageName } from "@/lib/usage/events";
 import type { SiteUsage } from "@/lib/dashboard/types";
+import { addDays } from "@/lib/dashboard/window";
+import { isToolRow, toolUses, type ToolUse, type UseRow } from "@/lib/usage/uses";
 
 /** Daily totals: `day|what was counted` → how many. Nothing here can describe a person. */
 export type Counts = Record<string, number>;
@@ -17,12 +18,17 @@ export function memberCounts(rows: MemberRow[], from: string): Counts {
   return c;
 }
 
-/** Files opened in a tool and results saved from it, per tool. */
+/** Every step of using a tool. Rows without a detail keep the short key they always had. */
 export function toolCounts(rows: SiteUsage["rows"], from: string): Counts {
   const c: Counts = {};
-  for (const r of rows) if (r.day >= from && (r.kind === "file" || r.kind === "done")) add(c, `${r.day}|${r.kind}|${r.name}`, r.n);
+  for (const r of rows) if (r.day >= from && isToolRow(r)) add(c, `${r.day}|${r.kind}|${r.name}${r.detail ? `|${r.detail}` : ""}`, r.n);
   return c;
 }
+
+const asRow = ([key, n]: [string, number]): UseRow => {
+  const [day, kind, name, ...detail] = key.split("|");
+  return { day, kind, name, detail: detail.join("|"), n };
+};
 
 export const sameCounts = (a: Counts, b: Counts) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, n]) => b[k] === n);
 
@@ -63,11 +69,15 @@ export function newAccounts(seen: Counts, now: Counts, from: string): Added[] {
   return grouped(out);
 }
 
-/** Tool uses since the last check. */
-export const newToolUses = (seen: Counts, now: Counts, from: string): Added[] =>
-  grouped(
-    rises(seen, now, from).map(([k, n]) => {
-      const [, kind, page] = k.split("|");
-      return { what: `${pageName(page)}: ${kind === "file" ? "file opened" : "result saved"}`, n };
-    }),
-  );
+export type ToolNews = ToolUse & { today: number; week: number; weekSaved: number };
+
+/** Tools used since the last check, with how often each was used today and in the last seven days. */
+export function newToolUses(seen: Counts, now: Counts, from: string, today: string): ToolNews[] {
+  const week = toolUses(Object.entries(now).map(asRow)).filter((u) => u.day >= addDays(today, -6) && u.day <= today);
+  // The day is left out, so a use just before midnight and one just after are one entry.
+  return toolUses(rises(seen, now, from).map((r) => ({ ...asRow(r), day: "" }))).map((u) => {
+    const same = week.filter((x) => x.tool === u.tool);
+    const sum = (l: ToolUse[], k: "uses" | "saved") => l.reduce((s, x) => s + x[k], 0);
+    return { ...u, today: sum(same.filter((x) => x.day === today), "uses"), week: sum(same, "uses"), weekSaved: sum(same, "saved") };
+  });
+}

@@ -3,6 +3,8 @@ import { after, before, mock, test } from "node:test";
 import nodemailer from "nodemailer";
 import pg from "pg";
 import { newAccounts, newToolUses } from "@/lib/notices/changes";
+import { toolUseEmail } from "@/lib/notices/email";
+import { origin, outcome, toolUses } from "@/lib/usage/uses";
 
 test("a source that becomes known later is no new account", () => {
   assert.deepEqual(newAccounts({ "2026-12-27|unknown|": 1 }, { "2026-12-27|youtube|ww-p1": 1 }, "2026-12-20"), []);
@@ -14,8 +16,32 @@ test("a deleted account doesn't hide one that joined on another day, and old day
   assert.deepEqual(newAccounts({}, { "2026-12-01|google|": 5 }, "2026-12-20"), []);
 });
 
-test("tool use is named by tool and step", () => {
-  assert.deepEqual(newToolUses({ "2026-12-27|file|/tools/merge-pdf": 1 }, { "2026-12-27|file|/tools/merge-pdf": 3, "2026-12-27|done|/tools/merge-pdf": 1 }, "2026-12-20").map((x) => [x.what.split(": ")[1], x.n]), [["file opened", 2], ["result saved", 1]]);
+test("tool use says how far it got, where it came from and how often the tool is used", () => {
+  const day = "2026-12-27";
+  const merge = "/tools/merge-pdf";
+  const seen = { [`${day}|file|${merge}`]: 1, "2026-12-24|done|/tools/merge-pdf|Phone|": 2, "2026-12-20|file|/tools/merge-pdf": 9 };
+  const now = { ...seen, [`${day}|file|${merge}|Phone|Google`]: 1, [`${day}|next|${merge}|/tools/split-pdf`]: 1, [`${day}|click|wonderworks|${merge}`]: 1 };
+  const news = newToolUses(seen, now, "2026-12-20", day);
+  assert.equal(news.length, 1);
+  assert.deepEqual([news[0].today, news[0].week, news[0].weekSaved], [2, 4, 2]);
+  const { text, html } = toolUseEmail({ news, since: new Date("2026-12-27T17:20:00Z"), now: new Date("2026-12-27T17:35:00Z"), timeZone: "Asia/Kolkata", origin: "https://example.test" });
+  assert.match(text, /Opened a file\. No result saved yet\. On a phone, came from Google\./);
+  assert.match(text, /before this: Split PDF/);
+  assert.match(text, /Then opened: WonderWorks\./);
+  assert.match(text, /used 2 times today and 4 times in the last 7 days\. A result was saved 2 times/);
+  assert.match(text, /Between 10:50 pm and 11:05 pm, 27 Dec, India time/);
+  assert.match(html, /<li>Opened a file/);
+  // A click or a page alone is no use of a tool.
+  assert.deepEqual(newToolUses(seen, { ...seen, [`${day}|click|wonderworks|${merge}`]: 1 }, "2026-12-20", day), []);
+});
+
+test("a file that a tool can't handle is an error, not a finished use", () => {
+  const [use] = toolUses([
+    { day: "2026-12-27", kind: "file", name: "/tools/merge-pdf", detail: "Computer|", n: 1 },
+    { day: "2026-12-27", kind: "failed", name: "/tools/merge-pdf", detail: "Computer|", n: 1 },
+  ]);
+  assert.equal(outcome(use.groups[0]), "Opened a file. The tool showed an error. No result saved yet.");
+  assert.equal(origin(use.groups[0]), "On a computer.");
 });
 
 type Sent = { to: string[]; subject: string; html: string; messageId: string };

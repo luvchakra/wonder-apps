@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     newsletterWeekly: async () => (await deliver("weekly", to, { test: true })).result.ok,
     newsletterMonthly: async () => (await deliver("monthly", to, { test: true })).result.ok,
     newAccount: () => send(newAccountsEmail("Sample app", { added: [{ what: "YouTube", n: 1 }], now, timeZone, origin })),
-    toolUse: () => send(toolUseEmail({ added: [{ what: "Sample tool: file opened", n: 1 }], now, timeZone, origin })),
+    toolUse: () => send(toolUseEmail({ news: [{ day: "", tool: "Sample tool", uses: 1, saved: 1, failed: 0, groups: [{ device: "Phone", source: "Google", opened: 1, saved: 1, failed: 0 }], after: ["Another tool"], apps: ["WonderWorks"], today: 3, week: 9, weekSaved: 4 }], since: new Date(now.getTime() - 20 * 60_000), now, timeZone, origin })),
     collectionAlert: () => alertOnProblems({ ok: false, stored: 0, ms: 0, periods: {}, products: [{ slug: "sample", status: "unreachable", note: "this is only a test" }] }, { sample: "Sample product" }, to),
     progressAlert: () => alertOnProgress([{ slug: "sample", ok: false, error: "this is only a test" }], { sample: "Sample product" }, to),
   };
