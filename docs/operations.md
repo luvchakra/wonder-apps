@@ -29,7 +29,8 @@ function calls in a **moving window of 30 days**. Over it, every site in the acc
 - Storage: every release that is kept stores its functions, and the free plan allows 10 GB per account. The usage check
   can't read it; see Functions Storage on the account's Usage page. `scripts/function-size.mjs` (part of `npm run check` and CI)
   fails when a function is over 25 MB. Until 2026-12-28 the picture library "sharp" made each 53 MB; `outputFileTracingExcludes`
-  keeps it out, and a release went from 370 to 53 MB.
+  keeps it out, and what hosting stores
+  for a release went from 44 to 10 MB.
 - Keep it low: pages are built once and rebuilt at most hourly (`CONTENT_REVALIDATE`); public links are `QuietLink`;
   a page that needs only something from its address reads that in the browser (`/contact`); `/api/version` is static;
   open dashboard tabs stop refreshing after 15 minutes; batch small
