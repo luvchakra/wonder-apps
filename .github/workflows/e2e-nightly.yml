@@ -4,6 +4,7 @@
 # Run it by hand: Actions → "E2E nightly" → Run workflow (optionally list spec files), or
 #   gh workflow run e2e-nightly.yml -f specs="e2e/contact.spec.ts e2e/tracker.spec.ts"
 name: E2E nightly
+run-name: ${{ inputs.specs && 'E2E, chosen specs' || 'E2E nightly' }} # a full run on main lets pull requests merge again after a red night
 
 on:
   schedule:

@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { buildState, dataChange, founderCheck, jobSuite, mayMerge, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
+import { buildState, dataChange, founderCheck, jobSuite, lastNightly, mayMerge, pullsIn, readSuite, skipsBuild, ticketsIn } from "../../scripts/release.mjs";
 
 test("tickets: every one mentioned, and only those it says it fixes", () => {
   assert.deepEqual(ticketsIn("Fixes HUB-12, HUB-13 and hub-14.\nRefs HUB-20. See PR-9 and SHA-256."), { tickets: ["hub-12", "hub-13", "hub-14", "hub-20"], fixes: ["hub-12", "hub-13", "hub-14"] });
@@ -136,6 +136,13 @@ test("a build is made when it is done or held for the gate; a dropped one isn't 
   assert.equal(says("error", "Deployment was canceled"), "canceled");
   assert.equal(says("failure", "Deployment has failed", "Vercel – live"), "building");
   assert.equal(buildState([{ context: "Release gate", state: "success", description: "completed" }]), "building");
+});
+
+test("after a red night a full run by hand lets merges go on; one of a few specs doesn't", () => {
+  const night = (conclusion: string, display_title = "E2E nightly") => ({ conclusion, display_title });
+  assert.equal(lastNightly([night("success"), night("failure")]), "success");
+  assert.equal(lastNightly([night("success", "E2E, chosen specs"), night("cancelled"), night("failure")]), "failure");
+  assert.equal(lastNightly([]), undefined);
 });
 
 test("only the owner's own green pull request merges by itself", () => {

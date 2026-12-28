@@ -195,6 +195,9 @@ export function jobSuite(needs) {
   return { name: "Checks", passed: l.length - bad.length, failed: bad.length, problems: bad.map(([name, j]) => ({ title: name, error: `The ${name} check ended as ${j.result}.` })) };
 }
 
+/** How the last full nightly run on main ended. One started by hand after a fix counts; one of only some specs (see its run-name) doesn't. */
+export const lastNightly = (runs) => runs.find((r) => ["success", "failure"].includes(r.conclusion) && !/chosen specs/i.test(r.display_title ?? ""))?.conclusion;
+
 /** Why a pull request isn't merged by itself, or nothing when it may be. Only the owner's own, from this repository, all green. */
 export function mayMerge(pr, needs, data, nightly, repository) {
   if (pr.draft || pr.state !== "open" || pr.base.ref !== "main") return "it is a draft, closed, or not for main.";
@@ -369,8 +372,8 @@ const commands = {
     await report("finished", Object.fromEntries(Object.entries(needs).map(([n, j]) => [n === "Stored data" ? "stored-data" : n, j])));
 
     const now = await github(`pulls/${pr.number}`);
-    const { workflow_runs: nightly } = env.NIGHTLY ? await github(`actions/workflows/${env.NIGHTLY}/runs?event=schedule&status=completed&per_page=1`) : { workflow_runs: [] };
-    const why = mayMerge(now, needs, dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha).data, nightly[0]?.conclusion, env.GITHUB_REPOSITORY);
+    const { workflow_runs: nightly } = env.NIGHTLY ? await github(`actions/workflows/${env.NIGHTLY}/runs?branch=main&status=completed&per_page=20`) : { workflow_runs: [] };
+    const why = mayMerge(now, needs, dataOf(git("merge-base", pr.base.sha, pr.head.sha), pr.head.sha).data, lastNightly(nightly), env.GITHUB_REPOSITORY);
     if (why) return console.log(`::notice::Not merged by itself: ${why}`);
     const merged = await github(`pulls/${pr.number}/merge`, { sha: pr.head.sha, merge_method: env.MERGE_METHOD || "squash", ...(env.MERGE_METHOD !== "merge" && { commit_title: `${now.title} (#${pr.number})` }) }, "PUT").catch((e) => console.log(`::notice::Not merged by itself, a conflict with main or a newer commit is likely: ${e.message}`));
     if (!merged) return;

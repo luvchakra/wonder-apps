@@ -54,7 +54,7 @@ migration `0017`) and applies from the next release. A change request keeps the 
   A check that failed, was skipped or is missing means no merge.
   Anything the founder must see first (public numbers, legal text) is opened as a draft.
 - It isn't merged by itself, and must be merged by hand, when it changes the database (its migration may have to
-  run first), when it conflicts with main, or when the last nightly run failed. Its "Merge" job says why.
+  run first), when it conflicts with main, or when the last nightly run failed (once the fix is on `main`, run the whole nightly by hand there: a full green run lets merges go on). Its "Merge" job says why.
 - A pull request uses three machines: `checks`, `Stored data` and `Merge`, which waits for the other two. The
   account has twenty for all its repositories together, and waiting for one was the slowest step.
 - No turns: each thread merges when it is ready. Releases queue by themselves, and if several wait the newest
