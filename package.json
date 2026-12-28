@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && node scripts/function-size.mjs",
     "indexnow": "node scripts/indexnow.mjs",
     "progress": "node scripts/build-progress-doc.mjs",
     "decks": "node scripts/build-decks.mjs",

@@ -59,7 +59,7 @@ jobs:
             fi
           }
           declare -A pids
-          npm run build > build.log 2>&1 & pids[build]=$!
+          (npm run build && node scripts/function-size.mjs) > build.log 2>&1 & pids[build]=$!
           npm test > unit.log 2>&1 & pids[unit]=$!
           lint > lint.log 2>&1 & pids[lint]=$!
           bad=0
