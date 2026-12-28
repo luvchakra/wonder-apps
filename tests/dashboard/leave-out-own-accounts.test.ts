@@ -166,6 +166,17 @@ test("if the dashboard could no longer read a table, nothing is changed and the 
   await db.query(script);
 });
 
+test("it stops when the app's own view reads the function this file makes, before the two can call each other", async () => {
+  const before = await seen();
+  const { rows } = await db.query("SELECT pg_get_viewdef('wonderapps_dashboard.left_out'::regclass) AS body");
+  await db.query(`CREATE VIEW wonderapps_dashboard.between AS SELECT id FROM wonderapps_dashboard.left_out_ids() id;
+    CREATE OR REPLACE VIEW wonderapps_dashboard.left_out AS SELECT id, 'any'::text AS kind FROM wonderapps_dashboard.between`);
+  await assert.rejects(db.query(script), /left_out reads left_out_ids\(\)/);
+  await db.query(`CREATE OR REPLACE VIEW wonderapps_dashboard.left_out AS ${rows[0].body}; DROP VIEW wonderapps_dashboard.between`);
+  await db.query(script);
+  assert.deepEqual(await seen(), before);
+});
+
 test("an owner that is not a superuser can run it, and doesn't keep the dashboard's role", async () => {
   await db.query(`CREATE ROLE app_owner CREATEROLE; CREATE SCHEMA mine; GRANT ALL ON SCHEMA mine TO app_owner`);
   await db.query("GRANT wonderapps_dashboard TO app_owner WITH ADMIN TRUE, SET FALSE, INHERIT FALSE");

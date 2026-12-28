@@ -33,6 +33,18 @@ BEGIN
   IF to_regclass('wonderapps_dashboard.left_out') IS NULL THEN
     RAISE EXCEPTION 'Make the view wonderapps_dashboard.left_out (id text, kind text) first';
   END IF;
+  -- This file makes left_out_ids() from the view. A view that reads that function would make the two call each other without end.
+  IF EXISTS (
+    WITH RECURSIVE uses AS (
+      SELECT 'wonderapps_dashboard.left_out'::regclass::oid AS view
+      UNION
+      SELECT d.refobjid FROM uses u JOIN pg_rewrite w ON w.ev_class = u.view
+      JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = w.oid AND d.refclassid = 'pg_class'::regclass)
+    SELECT 1 FROM uses u JOIN pg_rewrite w ON w.ev_class = u.view
+    JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = w.oid AND d.refclassid = 'pg_proc'::regclass
+    WHERE d.refobjid = to_regprocedure('wonderapps_dashboard.left_out_ids()')) THEN
+    RAISE EXCEPTION 'The view wonderapps_dashboard.left_out reads left_out_ids(), a function this file makes from that view. Put the query itself back in the view, drop your function and run this again. Nothing was changed.';
+  END IF;
   IF EXISTS (SELECT 1 FROM wonderapps_dashboard.left_out WHERE id IS NULL) THEN
     RAISE EXCEPTION 'wonderapps_dashboard.left_out has a row without an id: every number would become zero';
   END IF;
