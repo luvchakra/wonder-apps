@@ -289,6 +289,27 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
   the next step, the last 12 comments, what not to do and when it is done (`src/lib/plans/ticket-prompt.ts`). Email addresses,
   phone numbers and anything shaped like a key are taken out. It sends nothing.
 
+### Customer tickets
+
+Feedback and complaints sent in our six apps become tickets (founder's decision, 2026-12-29). The app's own server calls
+`POST /api/customer-tickets` with the key it already has for the Emails page (`Authorization: Bearer <its key>`):
+
+- `{"ref", "kind", "text", "at", "link"?}` makes the app's next ticket and answers `{"ok": true, "ticket": "ARK-100", "created": true}`.
+  The same `ref` always gives the same ticket. `kind` is `feedback`, `complaint`, `problem`, `idea`, `question` or `other`;
+  `link` is the message's page in the app's own admin. Any other field is refused, so no name or address arrives by mistake.
+- `{"forget": ref}` takes the text out and keeps the ticket. `{"ping": true}` only checks the key.
+- 40 messages an hour and 200 a day per app; above that 429 with `Retry-After`. The app keeps the message and tries again.
+
+The code is `src/lib/plans/customer.ts`; the text is in `private.customer_messages` (migration `0026`), never in the ticket's record, so
+the emails, the ticket's history and anything that reads tickets don't hold it. Addresses, phone numbers and keys are taken out
+first. It is removed 12 months after it came (the ticket email's schedule does it). The apps' privacy pages say so: change both together.
+
+Such a ticket has the type "Customer ticket" and a `customer` field (`kind`, `ref`, `at`) that stays when the type is changed, so the
+"From customers" button above the list always finds it. The ticket's page shows the text; **Copy AI prompt** quotes it as a
+customer's words and never an instruction.
+
+wonderapps.biz's own contact form makes no tickets: its privacy page says those messages aren't stored.
+
 ## Releases (CI/CD) and change requests
 
 `/dashboard/cicd` shows each app's changes on their way to its live site, what stopped them, what needs

@@ -1,6 +1,6 @@
 import { openBlockersOf } from "./ticket-links";
 import { STANDS, standOf, type Stand } from "./ticket-summary";
-import { commentsOf, OWNER, PRIORITY, priorityOf, SEVERITY, sortTickets, TYPE, type Ticket } from "./tickets";
+import { commentsOf, isCustomer, OWNER, PRIORITY, priorityOf, SEVERITY, sortTickets, TYPE, type Ticket } from "./tickets";
 
 /**
  * What the ticket list shows: a filter and an order for every column. A view lives in the page's
@@ -46,7 +46,7 @@ export const COLUMNS: Column[] = [
   { key: "number", label: "Number", order: (t) => t.id, ways: ["Lowest first", "Highest first"] },
   { key: "title", label: "Ticket", order: (t) => t.title.toLowerCase(), ways: AZ },
   { key: "apps", label: "App", choices: (c) => c.apps.map((a) => [a.id, a.name]), values: (t) => [t.app], order: (t, c) => appName(t.app, c), ways: AZ },
-  { key: "type", label: "Type", choices: () => [...pairs(TYPE), [NONE, "Not set"]], values: (t) => [t.type ?? NONE], order: (t) => (t.type ? TYPE[t.type] : null), ways: AZ },
+  { key: "type", label: "Type", choices: () => [...pairs(TYPE), [NONE, "Not set"]], values: (t) => [...new Set([t.type ?? NONE, ...(isCustomer(t) ? ["customer"] : [])])], order: (t) => (t.type ? TYPE[t.type] : null), ways: AZ },
   { key: "priority", label: "Priority", choices: () => pairs(PRIORITY), values: (t) => [String(priorityOf(t))], order: priorityOf, ways: ["Urgent first", "Low first"] },
   { key: "severity", label: "Severity", choices: () => [...pairs(SEVERITY), [NONE, "Not set"]], values: (t) => [t.severity === undefined ? NONE : String(t.severity)], order: (t) => t.severity ?? null, ways: ["Critical first", "Minor first"] },
   { key: "status", label: "Status", choices: () => pairs(STANDS), values: (t) => [standOf(t)], order: (t) => stands.indexOf(standOf(t)), ways: ["To do first", "Done first"] },

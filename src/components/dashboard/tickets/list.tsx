@@ -8,7 +8,7 @@ import { btn, field, fieldStyle, outline, soft, solid, useSave } from "@/compone
 import type { RecordOf } from "@/lib/plans/schema";
 import { openBlockersOf } from "@/lib/plans/ticket-links";
 import { COLUMNS, filterTickets, inStatus, inWords, parseView, QUICK, sortView, toggle, viewQuery, without, type Column, type View } from "@/lib/plans/ticket-lists";
-import { commentsOf, OWNER, PRIORITY, priorityOf, severityOf, ticketNumber, TYPE, type Ticket } from "@/lib/plans/tickets";
+import { commentsOf, isCustomer, OWNER, PRIORITY, priorityOf, severityOf, ticketNumber, TYPE, type Ticket } from "@/lib/plans/tickets";
 import { day, StatusOf } from "./client";
 
 type App = { id: string; name: string };
@@ -25,7 +25,7 @@ const quiet = { background: "var(--d-card-2)", color: "var(--d-ink-2)" };
  * the search words don't, because they can quote a ticket. `only` shows one app alone; a ticket's
  * blockers may still be another app's.
  */
-export function TicketList({ tickets, apps, only, lists, today }: { tickets: Ticket[]; apps: App[]; only?: string; lists: Saved[]; today: string }) {
+export function TicketList({ tickets, apps, only, lists, today, said }: { tickets: Ticket[]; apps: App[]; only?: string; lists: Saved[]; today: string; /** The start of what each customer wrote, by ticket */ said: Record<string, string> }) {
   const router = useRouter();
   const inBar = useSearchParams().toString();
   // The address follows a moment after each press, so the list keeps its own copy and only takes over
@@ -62,6 +62,7 @@ export function TicketList({ tickets, apps, only, lists, today }: { tickets: Tic
   const words = inWords(view, ctx);
   const name = (id: string) => apps.find((a) => a.id === id)?.name ?? id;
   const controls = (c: Column) => <Controls col={c} view={view} go={go} q={q} setQ={setQ} ctx={ctx} count={(value) => filterTickets(tickets, { ...matched, picked: { ...matched.picked, [c.key]: [value] } }, q, ctx).length} />;
+  const customers = view.picked.type?.length === 1 && view.picked.type[0] === "customer";
   const narrowed = !!(words.length || q || view.picked.status[0] !== "open");
 
   function show(l: Saved) {
@@ -83,6 +84,7 @@ export function TicketList({ tickets, apps, only, lists, today }: { tickets: Tic
             const on = view.picked.status.length === 1 && view.picked.status[0] === k;
             return <button key={k} type="button" aria-pressed={on} onClick={() => go({ ...view, picked: { ...view.picked, status: [k] } })} className={pill} style={on ? solid : quiet}>{label} {beforeStatus.filter((t) => inStatus(t, [k], tickets)).length}</button>;
           })}
+          <button type="button" aria-pressed={customers} onClick={() => go({ ...view, picked: { ...view.picked, type: customers ? [] : ["customer"] } })} className={pill} style={customers ? solid : quiet}>From customers {filterTickets(tickets, { ...matched, picked: { ...matched.picked, type: ["customer"] } }, q, ctx).length}</button>
         </div>
       </div>
       <details className="mb-3 rounded-2xl min-[1360px]:hidden" style={{ background: "var(--d-card-2)" }}>
@@ -118,7 +120,7 @@ export function TicketList({ tickets, apps, only, lists, today }: { tickets: Tic
               <td className="whitespace-nowrap py-3 pr-3 text-xs font-medium tabular-nums">{ticketNumber(t.id)}</td>
               <td className="min-w-48 py-3 pr-3 [overflow-wrap:anywhere]">
                 <Link href={`/dashboard/tickets/${ticketNumber(t.id)}`} className="font-medium underline-offset-2 hover:underline" style={{ color: "#fff" }}>{t.title}</Link>
-                {t.next && t.status !== "done" ? <span className="mt-0.5 line-clamp-2 text-xs" style={soft}>Next: {t.next}</span> : null}
+                {isCustomer(t) ? <Customer said={said[t.id]} /> : t.next && t.status !== "done" ? <span className="mt-0.5 line-clamp-2 text-xs" style={soft}>Next: {t.next}</span> : null}
                 <Blocked t={t} all={tickets} />
                 <RemindOn t={t} />
               </td>
@@ -144,6 +146,7 @@ export function TicketList({ tickets, apps, only, lists, today }: { tickets: Tic
                 <StatusOf t={t} />
               </span>
               <span className="text-sm font-medium" style={{ color: "#fff" }}>{t.title}</span>
+              {isCustomer(t) ? <Customer said={said[t.id]} /> : null}
               <span className="text-xs" style={soft}>
                 {[!only && name(t.app), t.type && TYPE[t.type], `${PRIORITY[priorityOf(t)]} priority`, t.severity !== undefined && `${severityOf(t)} severity`, OWNER[t.who], t.due && `Due ${day(t.due)}`].filter(Boolean).join(" · ")}
               </span>
@@ -156,6 +159,16 @@ export function TicketList({ tickets, apps, only, lists, today }: { tickets: Tic
       {rows.length > shown.length ? <button type="button" onClick={() => setAll(true)} className={`${btn} mt-3`} style={outline}>Show all {rows.length}</button> : null}
       {rows.length ? null : <p className="py-3 text-sm" style={soft}>No tickets match.</p>}
     </>
+  );
+}
+
+/** The mark of a customer ticket, with the start of what the customer wrote. */
+function Customer({ said }: { said?: string }) {
+  return (
+    <span className="mt-0.5 line-clamp-2 text-xs [overflow-wrap:anywhere]" style={soft}>
+      <span className="mr-1.5 inline-block rounded-full px-2 py-0.5 font-medium" style={{ border: "1px solid var(--d-line)", color: "#fff" }}>Customer</span>
+      {said ? `“${said}${said.length === 160 ? "…" : ""}”` : null}
+    </span>
   );
 }
 
