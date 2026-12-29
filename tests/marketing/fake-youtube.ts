@@ -4,6 +4,8 @@ type Vid = { id: string; title: string; size: number; publishAt?: string; privac
 /** A stand-in for YouTube that keeps what it is sent, and breaks off when told to. */
 export class FakeYouTube {
   videos: Vid[] = [];
+  /** YouTube makes a video public at its time by itself. Null: it doesn't. */
+  clock: (() => number) | null = null;
   sessions = new Map<string, { meta: { snippet: { title: string }; status: { privacyStatus: string; publishAt?: string } }; size: number; got: number; video?: Vid }>();
   playlistItems: { playlistId: string; videoId: string }[] = [];
   captions: { videoId: string; language: string }[] = [];
@@ -26,7 +28,7 @@ export class FakeYouTube {
   private yes(body: unknown, headers: Record<string, string> = {}, status = 200): Answered {
     return { status, text: JSON.stringify(body), header: (h) => headers[h] ?? null };
   }
-  private view = (v: Vid) => ({ id: v.id, snippet: { title: v.title }, status: { privacyStatus: v.privacy, publishAt: v.publishAt }, fileDetails: { fileSize: String(v.size) } });
+  private view = (v: Vid) => ({ id: v.id, snippet: { title: v.title }, status: this.clock && v.publishAt && Date.parse(v.publishAt) <= this.clock() ? { privacyStatus: "public" } : { privacyStatus: v.privacy, publishAt: v.publishAt }, fileDetails: { fileSize: String(v.size) } });
 
   answer = async (c: Call): Promise<Answered> => {
     if (this.down) return { status: 0, text: "", header: () => null };
@@ -65,6 +67,13 @@ export class FakeYouTube {
         if (q.has("videoId")) return this.yes({ items: this.playlistItems.filter((i) => i.videoId === q.get("videoId") && i.playlistId === q.get("playlistId")) });
         return this.noList ? this.no(404, "playlistNotFound") : this.yes({ items: this.videos.map((v) => ({ contentDetails: { videoId: v.id } })) });
       case "GET videos": return this.yes({ items: this.videos.filter((v) => q.get("id")!.split(",").includes(v.id)).map(this.view) });
+      case "PUT videos": {
+        if (!spend(50)) return this.no(403, "quotaExceeded");
+        const b = JSON.parse(String(c.body));
+        const v = this.videos.find((x) => x.id === b.id)!;
+        Object.assign(v, { title: b.snippet.title, privacy: b.status.privacyStatus, publishAt: b.status.publishAt });
+        return this.yes(this.view(v));
+      }
       case "GET playlists": return this.yes({ items: [{ id: "PL1", snippet: { title: "For parents" } }] });
       case "GET captions": return this.yes({ items: this.captions.filter((x) => x.videoId === q.get("videoId")).map((x) => ({ snippet: { language: x.language, trackKind: "standard" } })) });
       case "POST up:thumbnails/set": if (!spend(50)) return this.no(403, "quotaExceeded"); this.pictures.push(q.get("videoId")!); return this.yes({});

@@ -67,22 +67,20 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
   );
 }
 
-/** Uploads go from the founder's own browser, or from the server's list of Google Drive files. The page gets the channels' names, never a key. */
+/** Uploads go from the founder's own browser, or by themselves from a linked Google Drive folder. The page gets the channels' names, never a key. */
 async function Upload({ m, q }: { m: Marketing; q: Awaited<Search> }) {
   const { email } = await requireSession();
   const mine = openKept((await cookies()).get(cookieNames().youtube)?.value, email);
-  // Without the server's list the page still uploads from this browser.
+  // Without the timetable the page still uploads from this browser.
   const server = await readQueue().catch(() => null);
   const kept = server ? together(mine, server.link) : mine;
-  const n = (k: string) => Math.min(Number(q[k]) || 0, 999);
   return (
     <Uploader
-      channels={kept.channels.map((c) => ({ id: c.id, title: c.title, held: heldChannel(m, c.id), waiting: server?.items.filter((i) => i.channel === c.id && (!i.videoId || i.go)).length ?? 0 }))}
+      channels={kept.channels.map((c) => ({ id: c.id, title: c.title, held: heldChannel(m, c.id), folder: server?.folders.find((f) => f.channel === c.id)?.name ?? "" }))}
       saved={mine.clients.length > 0}
       redirect={youtubeRedirectUri()}
       problem={typeof q.problem === "string" ? q.problem : undefined}
       chosen={typeof q.channel === "string" ? q.channel : undefined}
-      picked={q.from !== "drive" ? undefined : q.problem ? "problem" : { added: n("added"), again: n("again"), other: n("other") }}
       hours={{ from: m.controls.from, to: m.controls.to }}
     />
   );

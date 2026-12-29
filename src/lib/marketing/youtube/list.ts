@@ -4,8 +4,8 @@
  * clock the computer is set to.
  */
 export type Answer = "" | "yes" | "no";
-/** A picture or subtitles: the file itself in this browser's list, its Google Drive id in the server's. */
-export type Extra = { name: string; blob?: Blob; drive?: string };
+/** A picture or subtitles: the file itself in this browser's list, its place in Google Drive in the server's, or subtitles typed on the page. */
+export type Extra = { name: string; blob?: Blob; drive?: string; text?: string };
 export type Row = {
   /** The channel and the file's fingerprint: the same file can't be on a channel's list twice. */
   key: string;
@@ -37,8 +37,21 @@ export type Row = {
   videoId?: string;
   /** What was sent after the video itself. A text is why it failed. */
   sent?: { picture?: true | string; subtitles?: true | string; playlist?: true | string };
-  /** The server works on this one by itself until it is done or needs the founder. */
-  go?: boolean;
+  /** Upload at once and make it public, whatever the timetable says. */
+  now?: boolean;
+  /* Only on the server's list, which comes from the linked Google Drive folder: */
+  /** The time is one of the folder's posting times, given by the timetable. Without it the time is the founder's or the file's. */
+  slot?: boolean;
+  /** The time it was planned for and couldn't keep. */
+  late?: number;
+  /** Not to be posted, on the founder's word or because the channel has it already. */
+  skip?: boolean;
+  /** In a folder named "On hold": shown, but not sent. */
+  held?: boolean;
+  /** Everybody can see it: YouTube said so. */
+  live?: boolean;
+  /** What the founder changed on the page. The files no longer change it. */
+  own?: string[];
   /** Why this one didn't go, in one line. */
   problem?: string;
   /** The same file, or the same title, found on the channel. */
@@ -78,7 +91,7 @@ export function sayTime(at: number): string {
   const week = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${day}T00:00:00Z`).getUTCDay()];
   return `${week} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}, ${clock12(time)}`;
 }
-export const rowInstant = (r: Pick<Row, "day" | "time" | "hold">) => (r.hold ? null : instant(r.day, r.time));
+export const rowInstant = (r: Pick<Row, "day" | "time" | "hold" | "now">) => (r.hold || r.now ? null : instant(r.day, r.time));
 
 const dayAfter = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** Gives `count` times: every `every` days from `from`, at each of `times`. Times too close to now, and those already used on the channel, are left out. */
@@ -99,8 +112,8 @@ export const splitTags = (tags: string) => [...new Set(tags.split(/[,\n]/).map((
 /** YouTube counts the commas, and quotes around a tag with a space in it. */
 const tagsLength = (tags: string[]) => tags.reduce((s, t) => s + t.length + (t.includes(" ") ? 2 : 0), Math.max(0, tags.length - 1));
 
-/** What has to be put right before this video can go, in plain words. Empty when it is ready. */
-export function missing(r: Row, now: number): string[] {
+/** What is wrong with everything but the time, in plain words. */
+export function gaps(r: Row): string[] {
   const why: string[] = [];
   const title = r.title.trim();
   if (!title) why.push("Add a title");
@@ -108,11 +121,6 @@ export function missing(r: Row, now: number): string[] {
   if (r.description.length > 5000) why.push(`The description is ${r.description.length - 5000} characters too long`);
   if (/[<>]/.test(title + r.description)) why.push("YouTube doesn't allow < or > in the title or description");
   if (tagsLength(splitTags(r.tags)) > 500) why.push("The tags are longer than 500 characters");
-  if (!r.hold) {
-    const at = instant(r.day, r.time);
-    if (at === null) why.push("Choose a date and time");
-    else if (at < now + LEAD_MS) why.push(at < now ? "That time has passed" : "That time is less than 15 minutes away");
-  }
   if (!r.kids) why.push("Say whether it is made for kids");
   if (!r.ai) why.push("Say whether it has realistic AI content");
   if (r.found?.same === "file") why.push("This file is already on the channel");
@@ -120,15 +128,25 @@ export function missing(r: Row, now: number): string[] {
   return why;
 }
 
-/** The body of the upload. Always private: only YouTube's own schedule makes it public. */
+/** What has to be put right before this video can go. Empty when it is ready. */
+export function missing(r: Row, now: number): string[] {
+  const why = gaps(r);
+  if (r.hold || r.now) return why;
+  const at = instant(r.day, r.time);
+  if (at === null) why.push("Choose a date and time");
+  else if (at < now + LEAD_MS) why.push(at < now ? "That time has passed" : "That time is less than 15 minutes away");
+  return why;
+}
+
+/** The body of the upload. Private until its time, unless the founder pressed Upload now. */
 export function metadata(r: Row) {
   const at = rowInstant(r);
-  if (!r.hold && at === null) throw new Error("A video without a time can't be scheduled.");
+  if (!r.hold && !r.now && at === null) throw new Error("A video without a time can't be scheduled.");
   const tags = splitTags(r.tags);
   return {
     snippet: { title: r.title.trim(), description: r.description.trim(), categoryId: r.category, ...(tags.length ? { tags } : {}) },
     status: {
-      privacyStatus: "private" as const,
+      privacyStatus: r.now ? ("public" as const) : ("private" as const),
       ...(at === null ? {} : { publishAt: new Date(at).toISOString() }),
       selfDeclaredMadeForKids: r.kids === "yes",
       containsSyntheticMedia: r.ai === "yes",
@@ -160,24 +178,26 @@ export const kindOf = (name: string): "video" | "picture" | "subtitles" | "text"
   : /\.(srt|vtt|sbv)$/i.test(name) ? "subtitles"
   : /\.txt$/i.test(name) ? "text" : null;
 
-const ROLE = /[-_ .]+(description|desc|details|title|text|cover|thumbnail|thumb|picture|captions?|subtitles?|subs?)$/;
-const LANG = /[-_ .]+(en|hi)$/;
+/** A name without its ending, brackets, commas and the word YouTube: "Park, English (YouTube wide).mp4" is "park-english-wide". */
+const stem = (name: string) => base(name).split(/[\s()[\],_.-]+/).filter((w) => w && w !== "youtube").join("-");
+const ROLE = /-(description|desc|details|info|title|text|cover|thumbnail|thumb|picture|captions?|subtitles?|subs?)$/;
+const LANG = /-(en|hi|english|hindi)$/;
 /**
  * Which videos a picture, subtitles or text file belongs to: those with the same name, or whose name goes on
  * after it. "01-park-description.txt" is for "01-park-short.mp4" and "01-park-wide.mp4"; "01-park-wide-cover.jpg" only for the second.
  */
 export function belongsTo(name: string, videos: string[]): string[] {
-  let stem = base(name);
-  const fits = () => videos.filter((v) => { const b = base(v); return b === stem || (b.startsWith(stem) && /^[-_ .]/.test(b.slice(stem.length))); });
+  let s = stem(name);
+  const fits = () => (s ? videos.filter((v) => { const b = stem(v); return b === s || b.startsWith(`${s}-`); }) : []);
   if (fits().length) return fits();
-  for (let cut = stem.replace(ROLE, ""); cut !== stem; cut = stem.replace(ROLE, "")) stem = cut;
-  return fits().length || !LANG.test(stem) ? fits() : ((stem = stem.replace(LANG, "").replace(ROLE, "")), fits());
+  for (let cut = s.replace(ROLE, ""); cut !== s; cut = s.replace(ROLE, "")) s = cut;
+  return fits().length || !LANG.test(s) ? fits() : ((s = s.replace(LANG, "").replace(ROLE, "")), fits());
 }
-export const subtitleLanguage = (name: string) => LANG.exec(base(name).replace(ROLE, ""))?.[1] ?? LANG.exec(base(name))?.[1] ?? "en";
+export const subtitleLanguage = (name: string) => (LANG.exec(stem(name).replace(ROLE, ""))?.[1] ?? LANG.exec(stem(name))?.[1] ?? "en").slice(0, 2);
 
-export type Details = Partial<Pick<Row, "title" | "description" | "tags" | "playlist" | "day" | "time" | "kids" | "ai">>;
-const FIELDS: Record<string, "file" | "title" | "description" | "tags" | "playlist" | "day" | "time" | "kids" | "ai"> = {
-  file: "file", "file name": "file", filename: "file", video: "file", title: "title", description: "description", caption: "description", tags: "tags", playlist: "playlist",
+export type Details = Partial<Pick<Row, "title" | "description" | "tags" | "playlist" | "category" | "day" | "time" | "kids" | "ai">>;
+const FIELDS: Record<string, "file" | "title" | "description" | "tags" | "playlist" | "category" | "day" | "time" | "kids" | "ai"> = {
+  file: "file", "file name": "file", filename: "file", video: "file", title: "title", description: "description", caption: "description", tags: "tags", playlist: "playlist", category: "category",
   date: "day", day: "day", time: "time", kids: "kids", "made for kids": "kids", ai: "ai", "ai label": "ai", "ai content": "ai",
 };
 const yesNo = (v: string): Answer | null => (/^(yes|y|on|true)$/i.test(v) ? "yes" : /^(no|n|off|false)$/i.test(v) ? "no" : null);
@@ -209,6 +229,7 @@ function put(into: Details, field: string, raw: string, bad: (what: string) => v
   if (field === "day") { const d = readDay(v); if (d) into.day = d; else bad(`the date "${v}"`); }
   else if (field === "time") { const t = readTime(v); if (t) into.time = t; else bad(`the time "${v}"`); }
   else if (field === "kids" || field === "ai") { const a = yesNo(v); if (a) into[field] = a; else bad(`"${v}" for ${field === "kids" ? "made for kids" : "AI"}`); }
+  else if (field === "category") { const c = Object.entries(CATEGORIES).find(([, n]) => n.toLowerCase() === v.toLowerCase()); if (c) into.category = c[0]; else bad(`the category "${v}"`); }
   else if (field === "title" || field === "description" || field === "tags" || field === "playlist") into[field] = v;
 }
 
