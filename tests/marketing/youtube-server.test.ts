@@ -297,6 +297,7 @@ test("on hold: shown with its time, never sent, and released by moving it", asyn
   put("c.mp4", 1200, "held-0001"); put("c.txt", say("C", "2026-12-30", "11:00"), "held-0001");
   await run();
   assert.deepEqual([when(await by("a.mp4")), (await by("a.mp4")).held], ["2026-12-30 11:00", true]);
+  assert.match((await act("now", "a.mp4") as { error: string }).error, /on hold/);
   clock.now = instant("2026-12-30", "09:00")!;
   const r = await run();
   assert.deepEqual([r.sent, r.told, yt.begun], [0, [], 0]);
