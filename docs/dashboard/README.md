@@ -498,7 +498,7 @@ Instagram, after checking the controls, and records it here; the founder can als
 Many videos to a YouTube channel at once, each with its own words and its own date (founder's request, 2026-12-29). Code:
 `src/lib/marketing/youtube/`, `src/components/dashboard/marketing/upload.tsx`. Free: YouTube Data API v3, 100 uploads and 10,000 units a day.
 
-- Files go from the founder's browser straight to YouTube, never through this site or any storage of ours. That page alone may
+- **On this PC:** files go from the founder's browser straight to YouTube, never through this site or any storage of ours. That page alone may
   talk to `www.googleapis.com` (`next.config.ts`), and the browser takes that rule from the page it loaded, so the page reloads itself once when it is opened from the menu.
 - Every video is uploaded as **private with `publishAt`**, and YouTube makes it public. A time under 15 minutes away is refused, and an upload still
   running two minutes before its time is stopped, because YouTube publishes at once when a time has passed. All times are India time (`instant()` in `list.ts`), whatever the computer's clock.
@@ -508,8 +508,24 @@ Many videos to a YouTube channel at once, each with its own words and its own da
 - "Made for kids" and "Realistic AI content" are the owner's statements to YouTube: never give them a default. A text file with "(AI label on)" fills in the second, visibly.
 - The marketing pause and the channel's switch hold uploads (`heldChannel()`), asked again with every token. Hours only warn. Activities aren't changed by an upload.
 - Connecting: the founder's own Google client in Personal mode (no review, no seven-day limit; only the account that made it can use it). The client, its secret and
-  Google's lasting permission are kept only in an encrypted `HttpOnly` cookie in that browser (`connect.ts`), never in the database or a log. The page gets a token that ends within the hour.
+  Google's lasting permission are kept in an encrypted `HttpOnly` cookie in that browser (`connect.ts`), never in a log. The page gets a token that ends within the hour.
 - Tests use a stand-in for YouTube (`tests/marketing/fake-youtube.ts`); none reaches the real one.
+
+**In Google Drive, PC can be off** (founder's decision, 2026-12-29). The founder chooses files on Google's own page, fills in the details, and presses
+Upload; `run.ts` then copies them from Drive to YouTube in parts of 8 MB, at once and after that every two hours (`/api/cron/uploads`). No AI, nothing stored but the list.
+
+- Choosing uses Google's picker by redirect (`trigger_onepick`), with the one permission `drive.file`: only the files chosen can be read. Google allows no other permission
+  beside it, so it is a second consent with the same client and redirect address. The Google project needs YouTube Data API v3, Google Drive API and Google Picker API switched on.
+  In Personal mode only the account that made the client can use it: files in another account are shared with it first.
+- The list is in `private.marketing_records` under `activity-upload-…` (`queue.ts`; `store.ts` keeps them out of the activities), so no migration was needed: `v-<hash>` per
+  video (its id is the channel and the file's content), `link` (Google's permissions), `run` (who is working, holds, problems) and `claims`. The permissions and the addresses of begun
+  uploads are encrypted with the Connections vault in `sealed`, which the database leaves out of its history. Disconnecting the channel removes its permission here and at Google.
+- One run at a time (a lease in `run`, taken by version); a run stops itself after 225 seconds and the next goes on from the byte YouTube has.
+- A channel's daily limit holds it for three hours, used-up allowance until it starts again; the rest goes up by itself, soonest first. A video whose time comes first is not uploaded: it is
+  marked, and emailed with anything else that needs the founder (`uploads` in Emails).
+- Never twice, also between the two lists: the page claims a file (channel and size) before it begins and is refused when the server's list has it, and the server looks at the claims
+  before it begins. A claim ends with the upload, when the file is taken off the page's list, or after 7 days, as long as YouTube keeps a begun upload.
+- A started video can't be edited; "Take back" stops it unless it is being uploaded at that moment.
 
 ## Newsletters
 

@@ -10,7 +10,8 @@ import { APPS, isApp } from "@/lib/marketing/schema";
 import { readMarketingOnce, type Marketing } from "@/lib/marketing/store";
 import { readPlansOnce } from "@/lib/plans/store";
 import { readSends } from "@/lib/promotions/store";
-import { heldChannel, openKept, youtubeRedirectUri } from "@/lib/marketing/youtube/connect";
+import { heldChannel, openKept, together, youtubeRedirectUri } from "@/lib/marketing/youtube/connect";
+import { readQueue } from "@/lib/marketing/youtube/queue";
 import { calendarChoice } from "./calendar";
 import { AllMembers, Members } from "./members";
 import { Uploader } from "./upload";
@@ -66,17 +67,22 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
   );
 }
 
-/** Uploads go from the founder's own browser, with the connection it holds. The page gets the channels' names, never a key. */
+/** Uploads go from the founder's own browser, or from the server's list of Google Drive files. The page gets the channels' names, never a key. */
 async function Upload({ m, q }: { m: Marketing; q: Awaited<Search> }) {
   const { email } = await requireSession();
-  const kept = openKept((await cookies()).get(cookieNames().youtube)?.value, email);
+  const mine = openKept((await cookies()).get(cookieNames().youtube)?.value, email);
+  // Without the server's list the page still uploads from this browser.
+  const server = await readQueue().catch(() => null);
+  const kept = server ? together(mine, server.link) : mine;
+  const n = (k: string) => Math.min(Number(q[k]) || 0, 999);
   return (
     <Uploader
-      channels={kept.channels.map((c) => ({ id: c.id, title: c.title, held: heldChannel(m, c.id) }))}
-      saved={kept.clients.length > 0}
+      channels={kept.channels.map((c) => ({ id: c.id, title: c.title, held: heldChannel(m, c.id), waiting: server?.items.filter((i) => i.channel === c.id && (!i.videoId || i.go)).length ?? 0 }))}
+      saved={mine.clients.length > 0}
       redirect={youtubeRedirectUri()}
       problem={typeof q.problem === "string" ? q.problem : undefined}
       chosen={typeof q.channel === "string" ? q.channel : undefined}
+      picked={q.from !== "drive" ? undefined : q.problem ? "problem" : { added: n("added"), again: n("again"), other: n("other") }}
       hours={{ from: m.controls.from, to: m.controls.to }}
     />
   );

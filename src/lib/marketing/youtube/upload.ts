@@ -1,18 +1,22 @@
 import { allowanceBack, CUTOFF_MS, LEAD_MS, metadata, rowInstant, sayTime, type OnChannel, type Row } from "./list";
 
 /**
- * Sends one video from this browser straight to YouTube (Data API v3, resumable upload). No file
- * passes through our server. An upload that breaks off goes on from where YouTube has it, and the
+ * Sends one video to YouTube (Data API v3, resumable upload): from the browser that holds the file, or from the
+ * server in parts it reads from Google Drive (run.ts). No file is kept on our side. An upload that breaks off goes on from where YouTube has it, and the
  * answer to "did it arrive?" always comes from YouTube, never from a guess, so nothing goes up twice.
  */
-export type Call = { method: "GET" | "POST" | "PUT"; url: string; headers?: Record<string, string>; body?: Blob | string; onProgress?: (sent: number) => void; signal?: AbortSignal };
+export type Call = { method: "GET" | "POST" | "PUT"; url: string; headers?: Record<string, string>; body?: Blob | string; onProgress?: (sent: number) => void; signal?: AbortSignal; /** The answer is a file: give its bytes too. */ bytes?: boolean };
 /** Status 0: no answer came, whatever the reason. */
-export type Answered = { status: number; text: string; header: (name: string) => string | null };
+export type Answered = { status: number; text: string; header: (name: string) => string | null; blob?: Blob };
 export type Net = (c: Call) => Promise<Answered>;
 export type Deps = { net: Net; /** A current access token; `fresh` asks for a new one. */ token: (fresh?: boolean) => Promise<string>; now: () => number; wait: (ms: number, signal?: AbortSignal) => Promise<void> };
 
+/** Why the list stops. `limit`: the channel's own daily limit. `day`: the free allowance. `connect`: only the founder can mend it. `away`: no answer came. */
+export type Why = "limit" | "day" | "connect" | "away";
 /** Something that stops the whole list, not only this video. */
-export class Halt extends Error {}
+export class Halt extends Error {
+  constructor(message: string, readonly why: Why = "away") { super(message); }
+}
 /** Something wrong with this video alone. */
 export class Refused extends Error {
   constructor(message: string, readonly status = 0) { super(message); }
@@ -30,12 +34,12 @@ export function refusal(a: Answered, now: number): Halt | Refused {
   const e = (parse(a.text)?.error ?? {}) as { message?: unknown; errors?: { reason?: unknown }[]; details?: { reason?: unknown }[] };
   const reasons = [...(e.errors ?? []), ...(e.details ?? [])].map((x) => String(x?.reason ?? ""));
   const is = (...names: string[]) => names.some((n) => reasons.includes(n));
-  if (is("uploadLimitExceeded")) return new Halt("YouTube's daily upload limit for this channel is reached. It usually opens again within 24 hours.");
-  if (is("quotaExceeded", "dailyLimitExceeded")) return new Halt(`Today's free YouTube allowance is used up. It starts again at ${sayTime(allowanceBack(now))}.`);
-  if (is("accessNotConfigured", "SERVICE_DISABLED")) return new Halt("YouTube Data API v3 isn't switched on in your Google project yet. Switch it on, wait a minute and press Upload again.");
-  if (is("youtubeSignupRequired")) return new Halt("This Google account has no YouTube channel.");
-  if (is("rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED") || a.status === 429) return new Halt("YouTube isn't taking more uploads right now. If it says so again in an hour, the daily limit is reached and it opens again tomorrow.");
-  if (a.status === 401 || is("authError", "insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT")) return new Halt("YouTube no longer accepts the connection. Connect the channel again.");
+  if (is("uploadLimitExceeded")) return new Halt("YouTube's daily upload limit for this channel is reached. It usually opens again within 24 hours.", "limit");
+  if (is("quotaExceeded", "dailyLimitExceeded")) return new Halt(`Today's free YouTube allowance is used up. It starts again at ${sayTime(allowanceBack(now))}.`, "day");
+  if (is("accessNotConfigured", "SERVICE_DISABLED")) return new Halt("YouTube Data API v3 isn't switched on in your Google project yet. Switch it on, wait a minute and press Upload again.", "connect");
+  if (is("youtubeSignupRequired")) return new Halt("This Google account has no YouTube channel.", "connect");
+  if (is("rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED") || a.status === 429) return new Halt("YouTube isn't taking more uploads right now. If it says so again in an hour, the daily limit is reached and it opens again tomorrow.", "limit");
+  if (a.status === 401 || is("authError", "insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT")) return new Halt("YouTube no longer accepts the connection. Connect the channel again.", "connect");
   if (a.status === 0 || a.status >= 500) return new Halt("YouTube can't be reached. Check the internet connection, then press Upload again.");
   const plain: Record<string, string> = {
     invalidTitle: "YouTube doesn't accept this title", invalidDescription: "YouTube doesn't accept this description", invalidTags: "YouTube doesn't accept these tags",
@@ -101,7 +105,7 @@ export async function playlists(d: Deps): Promise<{ id: string; title: string }[
   return out;
 }
 
-type Video = { id: string; status?: { privacyStatus?: string; publishAt?: string } };
+export type Video = { id: string; status?: { privacyStatus?: string; publishAt?: string } };
 type State = { is: "complete"; video: Video } | { is: "part"; from: number } | { is: "gone" };
 
 const videoIn = (a: Answered): Video | null => {
@@ -109,6 +113,7 @@ const videoIn = (a: Answered): Video | null => {
   return v && typeof v.id === "string" ? (v as unknown as Video) : null;
 };
 
+const firstMissing = (a: Answered) => { const m = /^bytes=0-(\d+)$/.exec(a.header("Range") ?? ""); return m ? Number(m[1]) + 1 : 0; };
 /** How much of a begun upload YouTube has. Keeps asking through a bad connection, and gives up with a Halt, never with a guess. */
 export async function received(d: Deps, url: string, size: number, signal?: AbortSignal): Promise<State> {
   for (let tries = 0; ; tries++) {
@@ -118,10 +123,7 @@ export async function received(d: Deps, url: string, size: number, signal?: Abor
       const video = videoIn(a);
       if (video) return { is: "complete", video };
     }
-    if (a.status === 308) {
-      const m = /^bytes=0-(\d+)$/.exec(a.header("Range") ?? "");
-      return { is: "part", from: m ? Number(m[1]) + 1 : 0 };
-    }
+    if (a.status === 308) return { is: "part", from: firstMissing(a) };
     if (a.status === 404 || a.status === 410) return { is: "gone" };
     if (a.status >= 400 && a.status < 500 && a.status !== 408 && a.status !== 429) throw refusal(a, d.now());
     if (tries >= 5) throw new Halt("YouTube can't be reached. Check the internet connection, then press Upload again: it goes on from where it stopped.");
@@ -129,13 +131,17 @@ export async function received(d: Deps, url: string, size: number, signal?: Abor
   }
 }
 
+/** Where a video's bytes come from. `part` gives them from one byte on: all of them, or as many as the sender can hold. */
+export type Source = { size: number; type: string; part: (from: number, signal: AbortSignal) => Promise<Blob> };
+export const whole = (file: Blob): Source => ({ size: file.size, type: file.type, part: async (from) => file.slice(from) });
+
 const TOO_LATE = "Its time came before the upload was finished. Choose a later time.";
 
 /**
  * Uploads one video and returns it as YouTube has it. `save` keeps the upload's address before any byte is sent,
  * so that a closed page finds it again. `recheck` looks on the channel before a second start.
  */
-export async function sendVideo(d: Deps, row: Row, file: Blob, on: { save: (upload: Row["upload"]) => Promise<void>; recheck: () => Promise<void>; progress: (sent: number) => void }, signal: AbortSignal): Promise<Video> {
+export async function sendVideo(d: Deps, row: Row, file: Source, on: { save: (upload: Row["upload"]) => Promise<void>; recheck: () => Promise<void>; progress: (sent: number) => void }, signal: AbortSignal): Promise<Video> {
   const size = file.size;
   const type = file.type || "application/octet-stream";
   const at = rowInstant(row);
@@ -183,6 +189,8 @@ export async function sendVideo(d: Deps, row: Row, file: Blob, on: { save: (uplo
   for (let stuck = 0, best = from; ; ) {
     if (!url) await begin();
     on.progress(from);
+    const bytes = await file.part(from, signal);
+    if (signal.aborted) throw new Stopped();
     // Stops by itself shortly before the publish time.
     const cut = new AbortController();
     const stop = () => cut.abort();
@@ -191,8 +199,8 @@ export async function sendVideo(d: Deps, row: Row, file: Blob, on: { save: (uplo
     let a: Answered;
     try {
       a = await d.net({
-        method: "PUT", url: url!, body: file.slice(from), signal: cut.signal, onProgress: (n) => on.progress(from + n),
-        headers: { "Content-Type": type, ...(from ? { "Content-Range": `bytes ${from}-${size - 1}/${size}` } : {}) },
+        method: "PUT", url: url!, body: bytes, signal: cut.signal, onProgress: (n) => on.progress(from + n),
+        headers: { "Content-Type": type, ...(bytes.size < size ? { "Content-Range": `bytes ${from}-${from + bytes.size - 1}/${size}` } : {}) },
       });
     } finally {
       if (timer) clearTimeout(timer);
@@ -203,6 +211,9 @@ export async function sendVideo(d: Deps, row: Row, file: Blob, on: { save: (uplo
       if (v) return v;
     }
     if (signal.aborted) throw new Stopped();
+    // A part arrived; the next one follows at once.
+    const got = a.status === 308 ? firstMissing(a) : 0;
+    if (got > from && !late()) { from = best = got; stuck = 0; continue; }
     if (a.status >= 400 && a.status < 500 && ![404, 408, 410, 416, 429].includes(a.status)) {
       const why = refusal(a, d.now());
       // The address of a refused upload is of no more use.
@@ -243,7 +254,7 @@ export async function sendExtras(d: Deps, row: Row & { videoId: string }, lists:
     await save({ ...sent });
   }
   const id = encodeURIComponent(row.videoId);
-  await one("picture", !!row.picture, () => api(d, { method: "POST", url: `${UPLOAD}/thumbnails/set?videoId=${id}&uploadType=media`, body: row.picture!.blob, type: /png$/i.test(row.picture!.name) ? "image/png" : "image/jpeg" }, signal));
+  await one("picture", !!row.picture, () => api(d, { method: "POST", url: `${UPLOAD}/thumbnails/set?videoId=${id}&uploadType=media`, body: row.picture!.blob!, type: /png$/i.test(row.picture!.name) ? "image/png" : "image/jpeg" }, signal));
   await one("playlist", !!row.playlist, async () => {
     const list = lists.find((l) => l.title.trim().toLowerCase() === row.playlist.trim().toLowerCase());
     if (!list) throw new Refused(`There is no playlist called "${row.playlist}" on this channel`);
@@ -259,7 +270,7 @@ export async function sendExtras(d: Deps, row: Row & { videoId: string }, lists:
       if (there.items?.some((c) => c.snippet?.language === lang && c.snippet.trackKind !== "asr")) return;
     }
     const edge = `part-${row.print.slice(0, 24)}`;
-    const body = new Blob([`--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ snippet: { videoId: row.videoId, language: lang, name: "" } })}\r\n--${edge}\r\nContent-Type: application/octet-stream\r\n\r\n`, blob, `\r\n--${edge}--`]);
+    const body = new Blob([`--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ snippet: { videoId: row.videoId, language: lang, name: "" } })}\r\n--${edge}\r\nContent-Type: application/octet-stream\r\n\r\n`, blob!, `\r\n--${edge}--`]);
     await api(d, { method: "POST", url: `${UPLOAD}/captions?uploadType=multipart&part=snippet`, body, type: `multipart/related; boundary=${edge}` }, signal);
   });
   if (halt) throw halt;

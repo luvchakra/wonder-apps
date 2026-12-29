@@ -32,6 +32,8 @@ export type Marketing = {
   members: AppMembers[];
   unreadable: number;
 };
+/** Videos the server uploads (youtube/queue.ts) live beside the activities: that table takes this name without a change to the database. */
+export const UPLOADS = "activity-upload-";
 type Row = { id: string; data: Record<string, unknown>; version: number; updated_at: string };
 type Raw = { records: Row[]; days: Day[]; posts: { app: AppId; platform: Platform; post_id: string; data: Omit<Post, "id">; at: string }[]; readings: LastReading[] };
 
@@ -61,7 +63,7 @@ export function shape(raw: Raw): Omit<Marketing, "state"> {
     }),
   );
   const activities: StoredActivity[] = [];
-  for (const r of raw.records.filter((x) => x.id.startsWith("activity-"))) {
+  for (const r of raw.records.filter((x) => x.id.startsWith("activity-") && !x.id.startsWith(UPLOADS))) {
     const ok = activityShape.safeParse(r.data);
     if (ok.success) activities.push({ ...ok.data, id: r.id.slice("activity-".length), version: r.version });
     else unreadable++;
@@ -70,6 +72,16 @@ export function shape(raw: Raw): Omit<Marketing, "state"> {
   const posts = raw.posts.map((p) => ({ ...p.data, id: p.post_id, app: p.app, platform: p.platform, readAt: p.at }));
   return { controls, plan, accounts, activities, days: raw.days.map(({ app, platform, day, data }) => ({ app, platform, day, data })), posts, readings: raw.readings, members: [], unreadable };
 }
+
+/** The rules and every upload record in one read. Throws when the database doesn't answer: then nothing may be uploaded. */
+export async function readUploadRecords(): Promise<{ m: Marketing; records: Row[] }> {
+  if (!writeKey()) throw new Error("PROGRESS_WRITE_KEY isn't set");
+  const raw = await readRaw();
+  return { m: { state: "ok", ...shape(raw) }, records: raw.records.filter((r) => r.id.startsWith(UPLOADS)) };
+}
+/** The new version, or null when the record isn't at `version` any more. */
+export const saveUploadRecord = (id: string, patch: object, version: number, actor: string) =>
+  restRpc<number | null>("marketing_save", { write_key: writeKey(), p_id: `${UPLOADS}${id}`, p_patch: patch, p_version: version, p_actor: actor });
 
 /** The same read, once per page: what needs the founder and the tiles share it. */
 export const readMarketingOnce = cache(() => readMarketing());

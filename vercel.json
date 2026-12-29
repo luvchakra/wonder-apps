@@ -24,6 +24,11 @@
       "path": "/api/cron/notices",
       "requestMethod": "GET"
     },
+    "uploads": {
+      "schedule": "12 */2 * * *",
+      "path": "/api/cron/uploads",
+      "requestMethod": "GET"
+    },
     "tickets-morning": {
       "schedule": "0 8 * * *",
       "timezone": "Asia/Kolkata",

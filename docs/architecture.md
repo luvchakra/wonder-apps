@@ -46,6 +46,7 @@ src/app/
                             tracker and copies its progress files through record_progress_snapshot (PROGRESS_WRITE_KEY)
   api/cron/tickets/route.ts  08:00 and 18:00 India time (Vercel Schedules) → emails the
                             top tickets with their next steps (TICKET_EMAIL_TO)
+  api/cron/uploads/route.ts  every 2 hours (Vercel Schedules) → goes on with YouTube uploads from Google Drive
   api/cron/notices/route.ts  every 20 minutes (Vercel Schedules) → emails new accounts and
                             tool use (NOTICE_EMAIL_TO)
 src/lib/tracker-parsers.ts  deterministic markdown-table parsers, one per product;
