@@ -1,3 +1,5 @@
+import { storedKey } from "@/lib/app-key";
+
 /**
  * The dashboard's menu: one Shared tab, then one tab per app. Inside an app's tab are only the
  * modules that app uses. A page is chosen by its address and shows one app when `app` is in it
@@ -42,7 +44,7 @@ function app(slug: string, plan: string, marketing: string, name: string, short:
   const q = `?app=${plan}`;
   const m = `?app=${marketing}`;
   return {
-    key: slug, slug, plan, marketing, name, short, mark, connections, aka: [slug, plan, marketing],
+    key: slug, slug, plan, marketing, name, short, mark, connections, aka: [slug, storedKey(slug), plan, marketing],
     modules: [
       { label: "Overview", views: [{ label: "Summary", href: `${D}/${slug}` }, { label: "Users", href: `${D}/users${q}` }] },
       { label: "Tickets", views: [{ label: "List", href: `${D}/tickets${q}` }, { label: "Board", href: `${D}/tickets/board${q}` }] },
@@ -55,7 +57,7 @@ function app(slug: string, plan: string, marketing: string, name: string, short:
 }
 
 export const APP_TABS: AppTab[] = [
-  app("wonderjobs", "works", "wonderworks", "WonderWorks", "Works", "/brands/wonderworks/wonderworks-mark.webp", { careers: true }),
+  app("wonderworks", "works", "wonderworks", "WonderWorks", "Works", "/brands/wonderworks/wonderworks-mark.webp", { careers: true }),
   // It has no build tracker.
   app("waysofwise", "wise", "waysofwise", "The Ways of the Wise", "Wise", "/brands/waysofwise/mark.webp", { progress: false, connections: "Ways of Wise" }),
   app("wonderhome", "home", "wonderhome", "WonderHome", "Home", "/brands/wonderhome/mark.webp"),

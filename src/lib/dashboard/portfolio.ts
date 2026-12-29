@@ -30,7 +30,7 @@ export type PortfolioKeys = {
  */
 export const PORTFOLIO_KEYS: Record<string, PortfolioKeys> = {
   wonderhome: { users: "total-users", newUsers: "new-users", mau: "mau", paying: "paying-households", signups: "signups-per-day" },
-  wonderjobs: { users: "total-accounts", newUsers: "new-accounts", mau: "mau", signups: "signups-per-day" },
+  wonderworks: { users: "total-accounts", newUsers: "new-accounts", mau: "mau", signups: "signups-per-day" },
   wondercreator: { users: "total-creators", newUsers: "new-creators", mau: "mau", signups: "signups" },
   wonderark: { users: "user-seats", newUsers: "new-businesses", mau: "mau", paying: "paying-businesses", signups: "signups-per-day" },
   wonderid: { users: "total-users", newUsers: "new-tenants", mau: "mau", paying: "paid-tier-tenants", signups: "tenant-signups" },

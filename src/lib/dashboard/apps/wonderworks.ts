@@ -1,15 +1,15 @@
 import type { AppDashboard } from "../types";
 
 /**
- * WonderJobs founder-dashboard metrics.
+ * WonderWorks founder-dashboard metrics.
  *
  * Every query is fixed SQL (the only composition below is this module-load-time concatenation of
  * constant fragments; no runtime value is ever interpolated), uses only $1..$4, and returns
  * aggregates. The least-privilege database role these queries run as is created by
- * docs/dashboard/wonderjobs-readonly.sql.
+ * docs/dashboard/wonderworks-readonly.sql.
  *
  * How the data is read (see that file for the reasoning):
- *  - Almost all WonderJobs product state is one JSON document per account and store in
+ *  - Almost all WonderWorks product state is one JSON document per account and store in
  *    wonderjobs.app_state. The role has NO privilege on that table. It reads the views in the
  *    private schema `wonderapps_dashboard`, which expose only (opaque account id, timestamp,
  *    allow-listed category, number) rows.
@@ -54,9 +54,9 @@ const SOURCE_LABEL = `CASE WHEN r.source_id IN ('greenhouse','lever','ashby','re
             WHEN r.source_id LIKE 'ats\\_%' THEN 'custom ATS board'
             ELSE 'custom source' END`;
 
-export const wonderjobs: AppDashboard = {
-  slug: "wonderjobs",
-  envVar: "WONDERJOBS_DATABASE_URL",
+export const wonderworks: AppDashboard = {
+  slug: "wonderworks",
+  envVar: "WONDERWORKS_DATABASE_URL",
   focus:
     "Are new job seekers finishing Career setup, running a first search and preparing an application, and are they back in week two?",
   activeDefinition:
@@ -194,7 +194,7 @@ ORDER BY 1, 2`,
       kind: "stat", id: "searching-accounts", section: "engagement", label: "Accounts that ran a search", format: "int", headline: true,
       hint: "Distinct accounts that started a job search themselves in the window.",
       sql: `WITH ${PARAMS}
--- NOTE: WonderJobs keeps only the latest 40 runs per account, so a busy account's older runs may be gone.
+-- NOTE: WonderWorks keeps only the latest 40 runs per account, so a busy account's older runs may be gone.
 SELECT count(DISTINCT r.tenant_id) FILTER (WHERE r.created_at >= p.w_start AND r.created_at < p.w_end)::numeric AS value,
        count(DISTINCT r.tenant_id) FILTER (WHERE r.created_at >= p.p_start AND r.created_at < p.w_start)::numeric AS prev
 FROM wonderapps_dashboard.run_facts r, p
@@ -296,7 +296,7 @@ FROM wonderapps_dashboard.application_facts f, p`,
       kind: "breakdown", id: "resume-templates", section: "product", label: "Résumé Studio: templates used", format: "int",
       hint: "Résumés generated in the window, by template family (all versions of a template count together).",
       sql: `WITH ${PARAMS}
--- NOTE: WonderJobs keeps the latest 20 saved résumés per account.
+-- NOTE: WonderWorks keeps the latest 20 saved résumés per account.
 SELECT replace(s.template, '-', ' ') AS label, count(*)::numeric AS value
 FROM wonderapps_dashboard.resume_facts s, p
 WHERE s.created_at >= p.w_start AND s.created_at < p.w_end AND s.template IS NOT NULL
@@ -306,7 +306,7 @@ GROUP BY s.template ORDER BY 2 DESC LIMIT 12`,
       kind: "stat", id: "apply-sessions", section: "product", label: "Apply with Wonder sessions", format: "int",
       hint: "Sessions where Wonder began filling an employer form in the candidate's own browser, started in the window.",
       sql: `WITH ${PARAMS}
--- NOTE: WonderJobs keeps the latest 25 sessions per account.
+-- NOTE: WonderWorks keeps the latest 25 sessions per account.
 SELECT count(*) FILTER (WHERE x.started_at >= p.w_start AND x.started_at < p.w_end)::numeric AS value,
        count(*) FILTER (WHERE x.started_at >= p.p_start AND x.started_at < p.w_start)::numeric AS prev
 FROM wonderapps_dashboard.apply_session_facts x, p`,
@@ -352,12 +352,12 @@ GROUP BY c.plan ORDER BY 2 DESC LIMIT 12`,
     /* ------------------------------------------------------------------ ai */
     {
       kind: "series", id: "ai-calls-per-day", section: "ai", label: "AI calls per day", format: "int", stacked: true, style: "bars",
-      hint: "AI requests recorded in the window, split between WonderJobs AI and the candidate's own provider key.",
+      hint: "AI requests recorded in the window, split between WonderWorks AI and the candidate's own provider key.",
       sql: `WITH ${PARAMS}
 -- NOTE: calls are recorded by the browser (latest 500 per account); failed calls are not recorded.
 SELECT date_trunc('day', u.at AT TIME ZONE p.tz)::date AS day,
        count(*)::numeric AS value,
-       CASE u.provider WHEN 'wonderjobs' THEN 'WonderJobs AI' WHEN 'anthropic' THEN 'Anthropic key' WHEN 'openai' THEN 'OpenAI key' WHEN 'gemini' THEN 'Gemini key' ELSE 'Other' END AS series
+       CASE u.provider WHEN 'wonderjobs' THEN 'WonderWorks AI' WHEN 'anthropic' THEN 'Anthropic key' WHEN 'openai' THEN 'OpenAI key' WHEN 'gemini' THEN 'Gemini key' ELSE 'Other' END AS series
 FROM wonderapps_dashboard.ai_usage_facts u, p
 WHERE u.at >= p.w_start AND u.at < p.w_end
 GROUP BY 1, 3 ORDER BY 1, 3`,
@@ -372,7 +372,7 @@ FROM wonderapps_dashboard.ai_usage_facts u, p`,
     },
     {
       kind: "stat", id: "ai-cost", section: "ai", label: "AI spend on candidates' own keys (USD)", format: "usd", good: "neutral",
-      hint: "Estimated cost of calls made with a candidate's own provider key. WonderJobs AI calls record no cost, so Wonder's own AI bill is not in this number.",
+      hint: "Estimated cost of calls made with a candidate's own provider key. WonderWorks AI calls record no cost, so Wonder's own AI bill is not in this number.",
       sql: `WITH ${PARAMS}
 -- NOTE: cost_usd is null for platform-billed calls; this is NOT the founder's AI bill.
 SELECT COALESCE(sum(u.cost_usd) FILTER (WHERE u.at >= p.w_start AND u.at < p.w_end), 0)::numeric AS value,

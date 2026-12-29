@@ -12,8 +12,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "nume
 
 const TEST_TEXT: Record<Test["state"], string> = {
   connected: "Connected",
-  wrong_key: "Wrong key: WonderJobs refused it (401). Paste the key again or create a new one.",
-  unavailable: "Unavailable: WonderJobs didn't answer. Try again in a minute.",
+  wrong_key: "Wrong key: WonderWorks refused it (401). Paste the key again or create a new one.",
+  unavailable: "Unavailable: WonderWorks didn't answer. Try again in a minute.",
   not_configured: "No key to test yet.",
 };
 
@@ -60,7 +60,7 @@ export function CareersKeyForm({ initial }: { initial: KeyStatus }) {
           {status.source ? (
             <div className="flex flex-wrap gap-x-3">
               <dt style={{ color: "var(--d-ink-3)" }}>From</dt>
-              <dd>{status.source === "database" ? "Saved here" : "Environment fallback (WONDERJOBS_CAREERS_KEY)"}</dd>
+              <dd>{status.source === "database" ? "Saved here" : "Environment fallback (WONDERWORKS_CAREERS_KEY)"}</dd>
             </div>
           ) : null}
           {status.updatedAt && status.updatedBy ? (

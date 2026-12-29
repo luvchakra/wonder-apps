@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { makeSessionToken } from "../src/lib/dashboard/tokens";
 
 /**
- * The careers pages against a test server with no WonderJobs key and no database write key, so
- * nothing ever reaches WonderJobs: /careers shows its not-set-up state, and the status page and
- * the apply route are checked for what they do before forwarding. Mocked WonderJobs answers are
+ * The careers pages against a test server with no WonderWorks key and no database write key, so
+ * nothing ever reaches WonderWorks: /careers shows its not-set-up state, and the status page and
+ * the apply route are checked for what they do before forwarding. Mocked WonderWorks answers are
  * covered by the unit tests in tests/careers.
  */
 

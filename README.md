@@ -1,7 +1,7 @@
 # WonderApps
 
 Investor portfolio site for five independent AI-native startups: **WonderHome**,
-**WonderJobs**, **Wonder Creator**, **WonderArk** and **WonderID**. Each has its
+**WonderWorks**, **Wonder Creator**, **WonderArk** and **WonderID**. Each has its
 own deep-dive page, cited market figures and a downloadable investor deck.
 
 Next.js site with Apple-style presentation. Its copy and a daily history of every
@@ -131,4 +131,4 @@ npm run build                     # so the freshly written PDFs are served
 
 ## Pages
 
-`/` · `/startups/wonderhome` · `/startups/wonderjobs` · `/startups/wondercreator` · `/startups/wonderark` · `/startups/wonderid` · `/decks` · `/contact` · `/privacy` · `/terms` · `/cookies` · `/disclaimer` · `/accessibility` · `/security`
+`/` · `/startups/wonderhome` · `/startups/wonderworks` · `/startups/wondercreator` · `/startups/wonderark` · `/startups/wonderid` · `/decks` · `/contact` · `/privacy` · `/terms` · `/cookies` · `/disclaimer` · `/accessibility` · `/security`

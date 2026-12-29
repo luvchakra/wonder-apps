@@ -1,8 +1,8 @@
 -- =====================================================================================
--- WonderJobs: least-privilege, READ-ONLY role for the WonderApps founder dashboard
+-- WonderWorks: least-privilege, READ-ONLY role for the WonderApps founder dashboard
 -- =====================================================================================
 --
--- Run ONCE, in the WonderJobs Supabase project (SQL editor, as the `postgres` role -- the
+-- Run ONCE, in the WonderWorks Supabase project (SQL editor, as the `postgres` role -- the
 -- role that owns the `wonderjobs` tables). Safe to re-run: every statement is idempotent,
 -- and a re-run first revokes everything the role had and then grants exactly what is below.
 -- Run it again after applying migration 0007 (JobsLake) so the JobsLake grants are added.
@@ -11,7 +11,7 @@
 -- angle brackets, brackets included) with a long random password (`openssl rand -base64 36`).
 -- The script refuses to create the role while the placeholder is still there. Then build the
 -- connection string from the Supabase "Connect" page (pooler host; the user is
--- `wonderapps_dashboard.<project-ref>`) and set it in WonderApps as WONDERJOBS_DATABASE_URL.
+-- `wonderapps_dashboard.<project-ref>`) and set it in WonderApps as WONDERWORKS_DATABASE_URL.
 --
 -- WHAT THE ROLE CAN DO
 --   * LOGIN only. NOSUPERUSER, NOBYPASSRLS, no CREATEDB / CREATEROLE / REPLICATION.
@@ -25,7 +25,7 @@
 --     anything in `public`. It cannot execute `put_state` or the cron helper functions.
 --
 -- WHY VIEWS
---   WonderJobs keeps almost all product state as one JSON document per account and store in
+--   WonderWorks keeps almost all product state as one JSON document per account and store in
 --   `wonderjobs.app_state.state` (Career Profile with name / skills / work history, applications
 --   with drafted letters, runs with search text, ...). A column-level GRANT on that column would
 --   expose every candidate's profile and documents, so the role is NOT granted it. Instead this
@@ -64,7 +64,7 @@
 DO $$
 BEGIN
   IF to_regclass('wonderjobs.app_state') IS NULL THEN
-    RAISE EXCEPTION 'wonderjobs.app_state not found: run this in the WonderJobs database';
+    RAISE EXCEPTION 'wonderjobs.app_state not found: run this in the WonderWorks database';
   END IF;
   IF NOT (
     pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = 'wonderjobs.app_state'::regclass), 'MEMBER')

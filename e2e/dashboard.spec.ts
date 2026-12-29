@@ -287,7 +287,7 @@ test.describe("with a session", () => {
     await expect(who).toHaveValue("7d");
     const asked = page.waitForRequest((r) => r.url().endsWith("/api/dashboard/users") && r.postDataJSON().show === "active");
     await who.selectOption("active");
-    expect((await asked).postDataJSON()).toMatchObject({ app: "wonderjobs", show: "active", page: 1 });
+    expect((await asked).postDataJSON()).toMatchObject({ app: "wonderworks", show: "active", page: 1 });
   });
 
   test("a marketing change from another site is refused", async ({ request }) => {

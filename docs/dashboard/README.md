@@ -106,7 +106,7 @@ until the view exists they are left out rather than failing.
    | Product | Variable |
    |---|---|
    | WonderHome | `WONDERHOME_DATABASE_URL` |
-   | WonderJobs | `WONDERJOBS_DATABASE_URL` |
+   | WonderWorks | `WONDERWORKS_DATABASE_URL` |
    | Wonder Creator | `WONDERCREATOR_DATABASE_URL` |
    | WonderArk | `WONDERARK_DATABASE_URL` |
    | WonderID | `WONDERID_DATABASE_URL` |
@@ -118,8 +118,8 @@ metric. Metrics that read a table the role can't see show as "couldn't be read".
 
 ### Product-specific notes
 
-- **WonderJobs** keeps almost everything in one JSON document per account, which holds career
-  profiles and drafts, so its role is *not* granted that table. `wonderjobs-readonly.sql` instead
+- **WonderWorks** keeps almost everything in one JSON document per account, which holds career
+  profiles and drafts, so its role is *not* granted that table. `wonderworks-readonly.sql` instead
   creates a private schema `wonderapps_dashboard` of views that emit only ids, timestamps, enum labels
   and numbers. **Run that script as `postgres` (the table owner)**; it checks. Test or demo accounts
   can be excluded by inserting their ids into `wonderapps_dashboard.excluded_accounts` (the script shows how).
@@ -130,7 +130,7 @@ metric. Metrics that read a table the role can't see show as "couldn't be read".
 - To connect an app whose database only its own project can reach, no password has to be sent: make a long random one on
   this side, send that project only its SCRAM fingerprint (`alter role … password 'SCRAM-SHA-256$…'` accepts one), and save
   the connection string here as a sensitive value.
-- **No billing data exists yet** for WonderJobs, Wonder Creator and The Ways of the Wise (free today), so they show no revenue; WonderHome,
+- **No billing data exists yet** for WonderWorks, Wonder Creator and The Ways of the Wise (free today), so they show no revenue; WonderHome,
   WonderArk and WonderID derive MRR/ARR only from real subscription amounts.
 - Metrics that need data a product doesn't store (AI cost on WonderHome, region on WonderID, and so on) were left out
   rather than guessed. Each module header states what it assumes.
@@ -602,7 +602,7 @@ on GitHub.
 | Product | Files shown |
 |---|---|
 | WonderHome | `docs/PROGRESS.md`, `tracking/PROGRESS.md` |
-| WonderJobs | `docs/PROGRESS.md`, `docs/IMPLEMENTATION_TRACKER.md` |
+| WonderWorks | `docs/PROGRESS.md`, `docs/IMPLEMENTATION_TRACKER.md` |
 | Wonder Creator | `docs/progress.md` |
 | WonderArk | `docs/PROGRESS-TRACKER.md` |
 | WonderID | `docs/WonderID/progress/PROGRESS.md`, `docs/PROGRESS.md` |

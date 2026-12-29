@@ -63,7 +63,7 @@
     "tsx": "^4.23.15",
     "typescript": "^5"
   },
-  "description": "WonderApps — investor portfolio for WonderHome, WonderJobs, Wonder Creator, WonderArk and WonderID",
+  "description": "WonderApps — investor portfolio for WonderHome, WonderWorks, Wonder Creator, WonderArk and WonderID",
   "overrides": {
     "image-size": "^2.0.3"
   }

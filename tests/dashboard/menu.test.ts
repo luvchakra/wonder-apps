@@ -37,7 +37,7 @@ test("an app is known by each of its names, and WonderApps itself is the Shared 
 
 test("an app has only the modules it uses", () => {
   const has = (slug: string) => APP_TABS.find((t) => t.slug === slug)!.modules.flatMap((m) => m.views.map((v) => `${m.label}: ${v.label}`));
-  assert.ok(has("wonderjobs").includes("Settings: Careers"));
+  assert.ok(has("wonderworks").includes("Settings: Careers"));
   assert.ok(!has("wonderhome").includes("Settings: Careers"));
   assert.ok(!has("wonderid").some((x) => x.startsWith("Marketing")));
   assert.ok(!has("waysofwise").includes("Plan: Build progress"));

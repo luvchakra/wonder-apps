@@ -6,10 +6,10 @@ import { wonderark } from "./apps/wonderark";
 import { wondercreator } from "./apps/wondercreator";
 import { wonderhome } from "./apps/wonderhome";
 import { wonderid } from "./apps/wonderid";
-import { wonderjobs } from "./apps/wonderjobs";
+import { wonderworks } from "./apps/wonderworks";
 
 /** Portfolio order: the same order as the public site; The Ways of the Wise, which has no deck there, comes last. */
-export const apps: AppDashboard[] = [wonderhome, wonderjobs, wondercreator, wonderark, wonderid, waysofwise];
+export const apps: AppDashboard[] = [wonderhome, wonderworks, wondercreator, wonderark, wonderid, waysofwise];
 
 /** Everything with a dashboard page: this site's own usage first, then the products. Totals across products use `apps`. */
 export const reported: AppDashboard[] = [wonderapps, ...apps];

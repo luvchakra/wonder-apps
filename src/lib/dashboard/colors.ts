@@ -8,7 +8,7 @@ export const APP_COLORS: Record<string, string> = {
   // This site itself: the yellow of its free tools.
   wonderapps: "#c98500",
   wonderhome: "#199e70",
-  wonderjobs: "#9085e9",
+  wonderworks: "#9085e9",
   wondercreator: "#d55181",
   wonderark: "#3987e5",
   wonderid: "#d95926",

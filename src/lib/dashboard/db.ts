@@ -1,6 +1,7 @@
 import "server-only";
 import { Pool, types } from "pg";
 import { readSiteUsage } from "@/lib/usage/read";
+import { setting } from "@/lib/app-key";
 import { dbTls } from "./db-tls";
 import { demoEnabled, demoSnapshot } from "./demo";
 import { OWN_ACCOUNTS } from "./own-accounts";
@@ -37,11 +38,11 @@ export function assertReadOnlySql(sql: string, where: string) {
 }
 
 function poolFor(app: Pick<AppDashboard, "slug" | "envVar">): Pool | null {
-  const connection = process.env[app.envVar];
+  const connection = setting(app.envVar);
   if (!connection) return null;
   const existing = pools.get(app.slug);
   if (existing) return existing;
-  const { url, ssl } = dbTls(connection, process.env[`${app.envVar.replace(/_DATABASE_URL$/, "")}_DATABASE_CA`]);
+  const { url, ssl } = dbTls(connection, setting(`${app.envVar.replace(/_DATABASE_URL$/, "")}_DATABASE_CA`));
   const pool = new Pool({ connectionString: url, max: CONCURRENCY, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 6_000, query_timeout: QUERY_TIMEOUT_MS, keepAlive: true, ssl, application_name: "wonderapps-dashboard" });
   pool.on("error", () => {
     /* idle client errors must not crash the function */
