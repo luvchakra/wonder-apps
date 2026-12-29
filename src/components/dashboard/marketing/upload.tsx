@@ -1,53 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ExternalLink, FilePlus2, Loader2 } from "lucide-react";
 import { Card, Fold } from "@/components/dashboard/parts";
 import { btn, field, fieldStyle, outline, soft, solid } from "@/components/dashboard/plans/client";
 import { allRows, dropRows, fingerprint, keepRows, send, wait } from "@/lib/marketing/youtube/keep";
-import { belongsTo, CATEGORIES, DAY_UNITS, findOn, inIndia, kindOf, missing, newRow, readTable, readText, readTime, rowInstant, sameFile, sayTime, spread, subtitleLanguage, units, type Answer, type Details, type OnChannel, type Row } from "@/lib/marketing/youtube/list";
-import { Halt, onChannel, playlists, Refused, sendExtras, sendVideo, Stopped, wrongSchedule, type Deps } from "@/lib/marketing/youtube/upload";
-
-const bad = { color: "#ff9a8a" };
-const good = { color: "#7ddc9a" };
-const amber = { color: "#ffd479" };
-const ink2 = { color: "var(--d-ink-2)" };
-const API = "/api/dashboard/marketing/youtube";
-const studio = (id: string) => `https://studio.youtube.com/video/${id}/edit`;
-const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">{children}</a>;
-const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
-const many = (n: number, one = "video") => `${n} ${one}${n === 1 ? "" : "s"}`;
-
-async function post(body: object): Promise<{ ok: boolean; error?: string; note?: string; url?: string; token?: string; seconds?: number }> {
-  try {
-    const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return { ok: false, error: res.status === 401 ? "You were signed out. Sign in again in another tab, then press Upload." : "That didn't work. Try again.", ...(await res.json().catch(() => ({}))) };
-  } catch {
-    return { ok: false, error: "Network error. Try again." };
-  }
-}
-
-function Labelled({ name, hint, children }: { name: string; hint?: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className="min-w-0">
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{name}</label>
-      {children(id)}
-      {hint ? <p className="mt-1.5 text-xs" style={soft}>{hint}</p> : null}
-    </div>
-  );
-}
-const Choice = ({ name, value, onChange, options, first, disabled }: { name: string; value: string; onChange: (v: string) => void; options: [string, string][]; first?: string; disabled?: boolean }) => (
-  <Labelled name={name}>
-    {(id) => (
-      <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={field} style={fieldStyle}>
-        {first !== undefined ? <option value="">{first}</option> : null}
-        {options.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </select>
-    )}
-  </Labelled>
-);
+import { belongsTo, DAY_UNITS, failed, findOn, kindOf, missing, newRow, owed, readText, rowInstant, sayTime, subtitleLanguage, units, type OnChannel, type Row } from "@/lib/marketing/youtube/list";
+import { Halt, onChannel, playlists, Refused, sendExtras, sendVideo, Stopped, whole, wrongSchedule, type Deps } from "@/lib/marketing/youtube/upload";
+import { DriveList } from "./upload-drive";
+import { amber, bad, Bulk, Choice, ink2, Labelled, many, mb, Out, post, QUEUE, studio, VideoRow, type Now } from "./upload-parts";
 
 /* Connecting --------------------------------------------------------------------------------- */
 const PROBLEMS: Record<string, string> = {
@@ -80,12 +42,12 @@ function Connect({ redirect, saved, problem }: { redirect: string; saved: boolea
         <summary className="cursor-pointer text-sm font-medium">{saved ? "Use another Google account" : "Set it up once"}</summary>
         <ol className="mt-3 grid list-decimal gap-2 pl-5 text-sm" style={ink2}>
           <li>In a browser signed in to the Google account that owns the channel, open <Out href="https://console.cloud.google.com/auth/overview/personal">Google&apos;s page for personal use</Out>. Choose <b>Web application</b> and add this redirect address:<code className="mt-1 block select-all break-all rounded-lg px-3 py-2 text-xs" style={{ background: "var(--d-card-2)", color: "#fff" }}>{redirect}</code>Read and accept Google&apos;s terms, press <b>Continue</b>, and keep the box with the client ID and secret open.</li>
-          <li>In a new tab, open <Out href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</Out>, check that the same project is chosen at the top, and press <b>Enable</b>.</li>
+          <li>In a new tab, open <Out href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</Out>, check that the same project is chosen at the top, and press <b>Enable</b>. Do the same for <Out href="https://console.cloud.google.com/apis/library/drive.googleapis.com">Google Drive API</Out> and <Out href="https://console.cloud.google.com/apis/library/picker.googleapis.com">Google Picker API</Out>, so that uploads can also run with the PC off.</li>
           <li>Paste the two values here, connect, and choose the channel on Google&apos;s page.</li>
         </ol>
         <form className="mt-4 grid max-w-xl gap-4" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void go({ id, secret }); }}>
           <Labelled name="Client ID">{(x) => <input id={x} value={id} onChange={(e) => setId(e.target.value)} className={field} style={fieldStyle} spellCheck={false} />}</Labelled>
-          <Labelled name="Client secret" hint="Kept only in this browser, encrypted. Each browser is connected by itself.">{(x) => <input id={x} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} className={field} style={fieldStyle} />}</Labelled>
+          <Labelled name="Client secret" hint="Kept in this browser, encrypted. Each browser is connected by itself.">{(x) => <input id={x} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} className={field} style={fieldStyle} />}</Labelled>
           <div><button disabled={busy || !id.trim() || !secret.trim()} className={btn} style={saved ? outline : solid}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}Connect with Google</button></div>
         </form>
       </details>
@@ -93,96 +55,10 @@ function Connect({ redirect, saved, problem }: { redirect: string; saved: boolea
   );
 }
 
-/* One video ---------------------------------------------------------------------------------- */
-type Now = { key: string; sent: number } | null;
-const PART = { picture: "Thumbnail", subtitles: "Subtitles", playlist: "Playlist" };
-const failed = (r: Row) => Object.values(r.sent ?? {}).filter((x): x is string => typeof x === "string");
-const owed = (r: Row) => !!r.videoId && ((!!r.picture && r.sent?.picture !== true) || (!!r.subtitles && r.sent?.subtitles !== true) || (!!r.playlist && r.sent?.playlist !== true));
-
-function State({ r, now, here, sending }: { r: Row; now: number; here: boolean; sending: Now }) {
-  if (sending?.key === r.key) return <span style={ink2}>{r.videoId ? "Adding the extras" : `Uploading, ${Math.floor((sending.sent / Math.max(1, r.file.size)) * 100)}%`}</span>;
-  const at = rowInstant(r);
-  if (r.videoId) return r.problem || failed(r).length ? <span style={amber}>On YouTube, check it</span> : owed(r) ? <span style={amber}>On YouTube, extras to add</span> : <span style={good}>{r.hold ? "On YouTube, private" : at && at < now ? "Published" : "Scheduled"}</span>;
-  if (r.problem) return <span style={bad}>Not uploaded</span>;
-  const n = missing(r, now).length;
-  if (n) return <span style={amber}>{n === 1 ? "1 thing to add" : `${n} things to add`}</span>;
-  if (!here) return <span style={amber}>{r.upload ? "Stopped halfway. Add the file again" : "Add the file again"}</span>;
-  return <span style={ink2}>{r.upload ? "Stopped halfway" : "Ready"}</span>;
-}
-
-function VideoRow({ r, now, here, sending, lists, locked, change, remove }: { r: Row; now: number; here: boolean; sending: Now; lists: string[]; locked: boolean; change: (p: Partial<Row>) => void; remove: () => void }) {
-  const at = rowInstant(r);
-  const why = r.videoId ? [] : missing(r, now);
-  // Once an upload has begun, YouTube already has these words.
-  const fixed = locked || !!r.videoId || !!r.upload;
-  const text = (name: string, k: "title" | "tags", hint?: string) => <Labelled name={name} hint={hint}>{(id) => <input id={id} value={r[k]} disabled={fixed} onChange={(e) => change({ [k]: e.target.value })} className={field} style={fieldStyle} />}</Labelled>;
-  const attach = (name: string, k: "picture" | "subtitles", accept: string) => (
-    <Labelled name={name} hint={r[k] ? r[k]!.name : undefined}>
-      {(id) => <input id={id} type="file" accept={accept} disabled={locked || r.sent?.[k] === true} className="block w-full text-xs" onChange={(e) => {
-        const f = e.target.files?.[0];
-        if (f) change(k === "picture" ? { picture: { name: f.name, blob: f } } : { subtitles: { name: f.name, blob: f, lang: subtitleLanguage(f.name) } });
-        e.target.value = "";
-      }} />}
-    </Labelled>
-  );
-  return (
-    <li className="border-t" style={{ borderColor: "var(--d-line)" }}>
-      <details className="fold">
-        <summary className="text-sm">
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium" style={{ color: "#fff" }}>{r.title || r.file.name}</span>
-            <span className="block truncate text-xs" style={soft}>{r.hold ? "Stays private" : at ? sayTime(at) : "No date yet"} · {r.file.name}</span>
-          </span>
-          <span className="max-w-[45%] shrink-0 text-right text-xs"><State r={r} now={now} here={here} sending={sending} /></span>
-        </summary>
-        <div className="grid grid-cols-1 gap-4 pb-5 pt-2">
-          {r.problem ? <p role="alert" className="text-sm" style={bad}>{r.problem}</p> : null}
-          {(["picture", "subtitles", "playlist"] as const).filter((k) => typeof r.sent?.[k] === "string").map((k) => (
-            <p key={k} className="text-sm" style={amber}>
-              {PART[k]}: {r.sent![k]}.{" "}
-              <button type="button" disabled={locked} className="underline underline-offset-2" onClick={() => change({ [k]: k === "playlist" ? "" : undefined, sent: { ...r.sent, [k]: undefined } })}>Leave it out</button>
-            </p>
-          ))}
-          {why.length ? <ul className="grid gap-1 text-sm" style={amber}>{why.map((w) => <li key={w}>{w}.</li>)}</ul> : null}
-          {r.found && !r.videoId ? (
-            <div className="grid gap-2 text-sm">
-              <p style={ink2}><Out href={studio(r.found.id)}>See the one on the channel</Out></p>
-              {r.found.same === "title" ? <label className="flex items-start gap-2.5"><input type="checkbox" checked={r.again} disabled={fixed} onChange={(e) => change({ again: e.target.checked })} className="mt-0.5 size-4" />This is another video. Upload it too</label> : null}
-            </div>
-          ) : null}
-          {text("Title", "title", `${r.title.trim().length} of 100`)}
-          <Labelled name="Description">{(id) => <textarea id={id} rows={6} value={r.description} disabled={fixed} onChange={(e) => change({ description: e.target.value })} className={field} style={fieldStyle} />}</Labelled>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Labelled name="Date">{(id) => <input id={id} type="date" value={r.day} disabled={fixed || r.hold} onChange={(e) => change({ day: e.target.value })} className={field} style={{ ...fieldStyle, colorScheme: "dark" }} />}</Labelled>
-            <Labelled name="Time (IST)">{(id) => <input id={id} type="time" value={r.time} disabled={fixed || r.hold} onChange={(e) => change({ time: e.target.value })} className={field} style={{ ...fieldStyle, colorScheme: "dark" }} />}</Labelled>
-            <label className="flex items-center gap-2.5 text-sm sm:pt-7"><input type="checkbox" checked={r.hold} disabled={fixed} onChange={(e) => change({ hold: e.target.checked })} className="size-4" />Keep it private, no date</label>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Choice name="Made for kids?" value={r.kids} first="Choose" disabled={fixed} options={[["yes", "Yes"], ["no", "No"]]} onChange={(v) => change({ kids: v as Answer })} />
-            <Choice name="Realistic AI content?" value={r.ai} first="Choose" disabled={fixed} options={[["yes", "Yes"], ["no", "No"]]} onChange={(v) => change({ ai: v as Answer })} />
-            <Choice name="Playlist" value={r.playlist} first="None" disabled={locked || r.sent?.playlist === true} options={[...new Set([...lists, ...(r.playlist ? [r.playlist] : [])])].map((l) => [l, l])} onChange={(v) => change({ playlist: v })} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {text("Tags", "tags", "Separate them with commas.")}
-            <Choice name="Category" value={r.category} disabled={fixed} options={Object.entries(CATEGORIES)} onChange={(v) => change({ category: v })} />
-            {attach("Thumbnail", "picture", "image/jpeg,image/png")}
-            {attach("Subtitles", "subtitles", ".srt,.vtt,.sbv")}
-            {r.subtitles ? <Choice name="Subtitles are in" value={r.subtitles.lang} disabled={locked || r.sent?.subtitles === true} options={[["en", "English"], ["hi", "Hindi"]]} onChange={(lang) => change({ subtitles: { ...r.subtitles!, lang } })} /> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-sm">
-            {r.videoId ? <Out href={studio(r.videoId)}>Open in YouTube Studio</Out> : null}
-            <button type="button" disabled={locked} onClick={remove} className="underline underline-offset-2 disabled:opacity-50" style={soft}>{r.videoId ? "Take off this list (it stays on YouTube)" : "Remove from the list"}</button>
-          </div>
-          {r.upload && !r.videoId ? <p className="text-xs" style={soft}>Its upload has begun, so its details are fixed. To change them, remove it and add the file again.</p> : null}
-        </div>
-      </details>
-    </li>
-  );
-}
-
 /* The whole list ----------------------------------------------------------------------------- */
-export type UploadProps = { channels: { id: string; title: string; held: string | null }[]; saved: boolean; redirect: string; problem?: string; chosen?: string; hours: { from: string; to: string } };
+export type UploadProps = { channels: { id: string; title: string; held: string | null; /** On the server's list and not finished. */ waiting: number }[]; saved: boolean; redirect: string; problem?: string; chosen?: string; /** Back from choosing files in Google Drive. */ picked?: { added: number; again: number; other: number } | "problem"; hours: { from: string; to: string } };
 
+const chosen = { border: "1px solid #fff", color: "#fff", background: "var(--d-card-2)" };
 const never = () => () => {};
 const openedAlone = (path: string) => {
   const nav = performance.getEntriesByType("navigation")[0];
@@ -199,27 +75,35 @@ export function Uploader(p: UploadProps) {
   const [picked, setChannel] = useState(p.chosen ?? "");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [where, setWhere] = useState<"" | "pc" | "drive">(p.picked ? "drive" : "");
   const c = p.channels.find((x) => x.id === picked) ?? p.channels[0];
   if (!alone) return <p role="status" className="text-sm" style={soft}>Opening…</p>;
   if (!c) return <Card title="Connect your YouTube channel" hint="So that this page can upload to it. Only you can use the connection."><Connect redirect={p.redirect} saved={p.saved} problem={p.problem} /></Card>;
   const channel = c.id;
+  const drive = (where || (c.waiting ? "drive" : "pc")) === "drive";
+  const connecting = p.picked ? undefined : p.problem;
   return (
     <>
       <Card title="Channel">
         <div className="flex flex-wrap items-end gap-4">
           <div className="w-full max-w-xs"><Choice name="Upload to" value={channel} disabled={busy} options={p.channels.map((x) => [x.id, x.title])} onChange={setChannel} /></div>
           <button type="button" disabled={busy} className={btn} style={outline} onClick={async () => {
-            if (!window.confirm(`Disconnect ${c.title} from this page? Videos already on YouTube stay as they are.`)) return;
+            if (!window.confirm(`Disconnect ${c.title} from this page? Videos already on YouTube stay as they are.${c.waiting ? ` ${many(c.waiting)} on the Google Drive list will not go up.` : ""}`)) return;
             const r = await post({ action: "disconnect", channel });
             setMsg(r.note ?? r.error ?? "");
             if (r.ok) router.refresh();
           }}>Disconnect</button>
         </div>
         {msg ? <p role="status" className="mt-3 text-sm" style={ink2}>{msg}</p> : null}
-        <div className="mt-4"><Fold title="Connect another channel" open={!!p.problem}><Connect redirect={p.redirect} saved={p.saved} problem={p.problem} /></Fold></div>
+        <div className="mt-4"><Fold title="Connect another channel" open={!!connecting}><Connect redirect={p.redirect} saved={p.saved} problem={connecting} /></Fold></div>
       </Card>
       {c.held ? <p role="status" className="text-sm" style={amber}>{c.held}</p> : null}
-      <List key={channel} channel={channel} title={c.title} held={!!c.held} hours={p.hours} onBusy={setBusy} />
+      <div role="group" aria-label="Where the videos are" className="flex flex-wrap gap-3">
+        <button type="button" disabled={busy} aria-pressed={!drive} className={btn} style={drive ? outline : chosen} onClick={() => setWhere("pc")}>On this PC</button>
+        <button type="button" disabled={busy} aria-pressed={drive} className={btn} style={drive ? chosen : outline} onClick={() => setWhere("drive")}>In Google Drive, PC can be off</button>
+      </div>
+      {drive ? <DriveList key={`d${channel}`} channel={channel} title={c.title} held={!!c.held} hours={p.hours} picked={p.picked} problem={p.picked ? p.problem : undefined} />
+        : <List key={channel} channel={channel} title={c.title} held={!!c.held} hours={p.hours} onBusy={setBusy} />}
     </>
   );
 }
@@ -233,10 +117,6 @@ function List({ channel, title, held, hours, onBusy }: { channel: string; title:
   const [sending, setSending] = useState<Now>(null);
   const [running, setRunning] = useState(false);
   const [have, setHave] = useState<Set<string>>(new Set());
-  const [day, setDay] = useState(() => inIndia(Date.now() + 86_400_000).day);
-  const [times, setTimes] = useState("11:00, 18:00");
-  const [every, setEvery] = useState("1");
-  const [table, setTable] = useState("");
   const files = useRef(new Map<string, File>());
   const latest = useRef<Row[]>([]);
   const stop = useRef<AbortController | null>(null);
@@ -353,23 +233,6 @@ function List({ channel, title, held, hours, onBusy }: { channel: string; title:
     if (again) say(true, `${many(again)} ${again === 1 ? "was" : "were"} on the list already.`);
   }
 
-  async function fill() {
-    const t = readTable(table);
-    if (!t.ok) return setNote([{ ok: false, text: t.error }]);
-    setNote([]);
-    const changed: Row[] = [];
-    const lost: string[] = [];
-    for (const { file, details } of t.rows) {
-      const hits = latest.current.filter((r) => !r.videoId && !r.upload && sameFile(r.file.name, file));
-      if (!hits.length) lost.push(file);
-      for (const r of hits) changed.push({ ...r, ...(details as Details), problem: undefined, found: match({ ...r, ...details }) });
-    }
-    await put(changed);
-    if (changed.length) { say(true, `${many(changed.length)} filled in.`); setTable(""); }
-    if (t.unread.length) say(false, `Not understood: ${t.unread.join(", ")}.`);
-    if (lost.length) say(false, `Not on this list, so not used: ${lost.join(", ")}.`);
-  }
-
   const all = rows ?? [];
   const open = all.filter((r) => !r.videoId);
   const editable = open.filter((r) => !r.upload);
@@ -380,16 +243,8 @@ function List({ channel, title, held, hours, onBusy }: { channel: string; title:
   const waiting = (there ?? []).filter((v) => v.publishAt && v.publishAt > now).sort((a, b) => a.publishAt! - b.publishAt!);
   const need = units(ready);
 
-  async function dates() {
-    const list = editable.filter((r) => !r.hold);
-    const clocks = times.split(",").filter((t) => t.trim()).map(readTime);
-    const taken = new Set([...waiting.map((v) => v.publishAt!), ...open.filter((r) => r.upload).flatMap((r) => rowInstant(r) ?? [])]);
-    const slots = clocks.every((t) => t !== null) ? spread(list.length, day, clocks, Number(every), deps.now(), taken) : [];
-    if (slots.length < list.length) return setNote([{ ok: false, text: "Write the times like 11:00, 18:00, and choose a first day." }]);
-    await put(list.map((r, i) => ({ ...r, ...slots[i], problem: undefined })));
-    setNote([{ ok: true, text: list.length ? `${many(list.length)} dated, up to ${sayTime(rowInstant({ ...slots.at(-1)!, hold: false })!)}. Check them below.` : "There is nothing to date." }]);
-  }
-  const forAll = (patch: Partial<Row>) => void put(editable.map((r) => ({ ...r, ...patch })));
+  /** The server may send this file again: it is done here, or was never sent. */
+  const release = (r: Row) => void post({ action: "release", channel, size: r.file.size }, QUEUE);
 
   async function go() {
     setNote([]);
@@ -414,13 +269,17 @@ function List({ channel, title, held, hours, onBusy }: { channel: string; title:
           try {
             if (!r.videoId) {
               await deps.token();
-              const v = await sendVideo(deps, r, files.current.get(key)!, {
+              // The server's Google Drive list may hold the same file: only one of the two may send it.
+              const mine = await post({ action: "claim", channel, size: r.file.size }, QUEUE);
+              if (!mine.ok) throw mine.status === 409 ? new Refused(mine.error!) : new Halt(mine.error ?? "The list couldn't be checked.");
+              const v = await sendVideo(deps, r, whole(files.current.get(key)!), {
                 save: (upload) => change(key, { upload }),
                 recheck: async () => { await look(); if (latest.current.find((x) => x.key === key)?.found?.same === "file") throw new Refused("This file is already on the channel."); },
                 progress: (n) => setSending({ key, sent: n }),
               }, cut.signal);
               await change(key, { videoId: v.id, upload: undefined, found: undefined, problem: wrongSchedule(r, v) ?? undefined });
               sent++;
+              release(r);
               r = latest.current.find((x) => x.key === key)!;
             }
             if (owed(r)) await sendExtras(deps, { ...r, videoId: r.videoId! }, lists, (s) => change(key, { sent: s, problem: r.problem }), cut.signal);
@@ -456,38 +315,14 @@ function List({ channel, title, held, hours, onBusy }: { channel: string; title:
           <button type="button" disabled={running} className={btn} style={all.length ? outline : solid} onClick={() => picker.current?.click()}><FilePlus2 className="size-4" aria-hidden />Add files</button>
           <span className="text-sm" style={soft}>or drop them here</span>
         </div>
-        {editable.length ? (
-          <div className="mt-5">
-            <Fold title="Dates for the whole list" value="Spread them over days" open>
-              <div className="grid items-end gap-4 sm:grid-cols-4">
-                <Labelled name="First day">{(id) => <input id={id} type="date" value={day} onChange={(e) => setDay(e.target.value)} className={field} style={{ ...fieldStyle, colorScheme: "dark" }} />}</Labelled>
-                <Labelled name="Times each day (IST)">{(id) => <input id={id} value={times} onChange={(e) => setTimes(e.target.value)} className={field} style={fieldStyle} />}</Labelled>
-                <Choice name="Every" value={every} options={[["1", "day"], ["2", "2 days"], ["3", "3 days"], ["7", "week"]]} onChange={setEvery} />
-                <button type="button" disabled={running} className={`${btn} justify-self-start`} style={outline} onClick={() => void dates()}>Set the dates</button>
-              </div>
-            </Fold>
-            <Fold title="The same for all" value="Kids, AI, playlist, category" open>
-              <div className="grid gap-4 sm:grid-cols-4">
-                {([["Made for kids?", "kids", [["yes", "Yes"], ["no", "No"]]], ["Realistic AI content?", "ai", [["yes", "Yes"], ["no", "No"]]], ["Playlist", "playlist", lists.map((l) => [l.title, l.title])], ["Category", "category", Object.entries(CATEGORIES)]] as [string, "kids" | "ai" | "playlist" | "category", [string, string][]][]).map(([name, k, options]) => (
-                  <Choice key={k} name={name} disabled={running} first={k === "playlist" ? "None" : "Choose for all"} options={options} value={editable.every((r) => r[k] === editable[0][k]) ? editable[0][k] : ""} onChange={(v) => { if (v || k === "playlist") forAll({ [k]: v }); }} />
-                ))}
-              </div>
-              <p className="mt-2 text-xs" style={soft}>Made for kids and AI content are your statements to YouTube, so nothing goes up until you have chosen.</p>
-            </Fold>
-            <Fold title="Paste details from a sheet" value="For many videos">
-              <p className="mb-2 text-xs" style={soft}>Copy the cells with their first row. Columns: File, Title, Description, Tags, Playlist, Date, Time, Made for kids, AI. Only File is needed.</p>
-              <textarea aria-label="Cells from a sheet" rows={5} value={table} onChange={(e) => setTable(e.target.value)} className={field} style={fieldStyle} />
-              <button type="button" disabled={running || !table.trim()} className={`${btn} mt-3`} style={outline} onClick={() => void fill()}>Fill in the videos</button>
-            </Fold>
-          </div>
-        ) : null}
+        {editable.length ? <Bulk rows={editable} taken={[...waiting.map((v) => v.publishAt!), ...open.filter((r) => r.upload).flatMap((r) => rowInstant(r) ?? [])]} lists={lists} locked={running} now={deps.now} put={(l) => put(l.map((r) => ({ ...r, found: match(r) })))} say={setNote} /> : null}
       </Card>
       {all.length ? (
         <section className="dash-card px-5 py-5 sm:px-6" aria-label="List of videos">
           <div className="flex flex-wrap items-center gap-3">
             {running ? <button type="button" className={btn} style={outline} onClick={() => stop.current?.abort()}><Loader2 className="size-4 animate-spin" aria-hidden />Stop</button>
               : <button type="button" disabled={held || !ready.length} className={btn} style={solid} onClick={() => void go()}>{!ready.length ? "Upload" : ready.every((r) => r.videoId) ? "Add the missing parts" : `Upload ${many(ready.length)}`}</button>}
-            <p className="min-w-0 flex-1 text-sm" style={ink2}>
+            <p className="min-w-56 flex-1 text-sm" style={ink2}>
               {running ? "Keep this page open until the uploads are done. After that YouTube publishes them, even when the PC is off."
                 : dated.length ? `To ${title}. They go public by themselves${dated.length > 1 ? `, from ${sayTime(dated[0])} to ${sayTime(dated.at(-1)!)}` : ` on ${sayTime(dated[0])}`}.` : ready.length ? `To ${title}.` : open.some((r) => !missing(r, now).length) ? "Add the files again to go on. Nothing goes up twice." : open.length ? "Open each video below to see what it needs." : "Everything on this list is on YouTube."}
             </p>
@@ -498,7 +333,7 @@ function List({ channel, title, held, hours, onBusy }: { channel: string; title:
             {!running && clashes ? <p style={amber}>Two or more have the same date and time.</p> : null}
             {!running && (need > DAY_UNITS || ready.length > 100) ? <p style={amber}>This is more than YouTube&apos;s free allowance for one day. The page stops when it is used up; press Upload again the next day for the rest.</p> : null}
           </div>
-          <ul className="mt-4">{all.map((r) => <VideoRow key={r.key} r={r} now={now} here={have.has(r.key)} sending={sending} lists={lists.map((l) => l.title)} locked={running} change={(patch) => void change(r.key, { problem: r.videoId ? r.problem : undefined, ...patch, ...(patch.title === undefined ? {} : { found: match({ ...r, ...patch }) }) })} remove={() => { latest.current = latest.current.filter((x) => x.key !== r.key); setRows(latest.current); void dropRows([r.key]); }} />)}</ul>
+          <ul className="mt-4">{all.map((r) => <VideoRow key={r.key} r={r} now={now} here={have.has(r.key)} sending={sending} lists={lists.map((l) => l.title)} locked={running} leave={(k) => void change(r.key, { problem: r.problem, [k]: k === "playlist" ? "" : undefined, sent: { ...r.sent, [k]: undefined } })} change={(patch) => void change(r.key, { problem: r.videoId ? r.problem : undefined, ...patch, ...(patch.title === undefined ? {} : { found: match({ ...r, ...patch }) }) })} remove={() => { latest.current = latest.current.filter((x) => x.key !== r.key); setRows(latest.current); void dropRows([r.key]); if (!r.videoId) release(r); }} />)}</ul>
           {doneRows.length > 1 && !running ? <button type="button" className="mt-3 text-sm underline underline-offset-2" style={soft} onClick={() => { const keys = doneRows.map((r) => r.key); latest.current = latest.current.filter((r) => !keys.includes(r.key)); setRows(latest.current); void dropRows(keys); }}>Take the finished ones off this list</button> : null}
           <p className="mt-3 text-xs" style={soft}>{mb(all.reduce((s, r) => s + r.file.size, 0))} in all. The list is kept in this browser.</p>
         </section>

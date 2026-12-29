@@ -4,13 +4,16 @@
  * clock the computer is set to.
  */
 export type Answer = "" | "yes" | "no";
-export type Extra = { name: string; blob: Blob };
+/** A picture or subtitles: the file itself in this browser's list, its Google Drive id in the server's. */
+export type Extra = { name: string; blob?: Blob; drive?: string };
 export type Row = {
   /** The channel and the file's fingerprint: the same file can't be on a channel's list twice. */
   key: string;
   channel: string;
   print: string;
   file: { name: string; size: number };
+  /** Set on a video that the server takes from Google Drive. `check` is Drive's checksum of the content. */
+  drive?: { id: string; type: string; check: string };
   title: string;
   description: string;
   /** Separated by commas, as in YouTube Studio. */
@@ -34,6 +37,8 @@ export type Row = {
   videoId?: string;
   /** What was sent after the video itself. A text is why it failed. */
   sent?: { picture?: true | string; subtitles?: true | string; playlist?: true | string };
+  /** The server works on this one by itself until it is done or needs the founder. */
+  go?: boolean;
   /** Why this one didn't go, in one line. */
   problem?: string;
   /** The same file, or the same title, found on the channel. */
@@ -130,6 +135,10 @@ export function metadata(r: Row) {
     },
   };
 }
+
+/** On YouTube, with something still to add to it. */
+export const owed = (r: Row) => !!r.videoId && ((!!r.picture && r.sent?.picture !== true) || (!!r.subtitles && r.sent?.subtitles !== true) || (!!r.playlist && r.sent?.playlist !== true));
+export const failed = (r: Row) => Object.values(r.sent ?? {}).filter((x): x is string => typeof x === "string");
 
 /** YouTube's free allowance a day, besides 100 uploads: 50 for a picture, 50 for a playlist, 400 for subtitles, a little for checks. */
 export const DAY_UNITS = 10_000;

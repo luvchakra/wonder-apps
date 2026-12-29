@@ -10,8 +10,9 @@ Reference values and one-off steps. The rules that apply to every change are in 
 - Crons (`vercel.json`, UTC): progress every four hours from `01:10`; dashboard every four
   hours from `02:40` (one daily entry per run, told apart by `?run=`, because Hobby allows each once a day); newsletter
   weekly `Mon 03:30`; newsletter monthly `1st 03:45`.
-- Schedules (`vercel.json`, India time): ticket email `08:00` and `18:00` daily; notices (new accounts, tool use) every 20 minutes.
-  The free plan allows one run every 15 minutes at most and 5,000 runs a month for the whole account; these use about 4,400.
+- Schedules (`vercel.json`, India time): ticket email `08:00` and `18:00` daily; notices (new accounts, tool use) every 20 minutes;
+  uploads to YouTube every two hours at `:12`.
+  The free plan allows one run every 15 minutes at most and 5,000 runs a month for the whole account; these use about 4,750, so there is no room for an hourly one.
 
 ## Usage
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allowanceBack, belongsTo, cells, findOn, instant, inIndia, metadata, missing, newRow, readDay, readTable, readText, readTime, rowInstant, sayTime, spread, subtitleLanguage, type Row } from "../../src/lib/marketing/youtube/list";
-import { Halt, onChannel, received, Refused, sendExtras, sendVideo, Stopped, wrongSchedule, type Deps } from "../../src/lib/marketing/youtube/upload";
+import { Halt, onChannel, received, Refused, sendExtras, sendVideo, Stopped, whole, wrongSchedule, type Deps } from "../../src/lib/marketing/youtube/upload";
 import { FakeYouTube } from "./fake-youtube";
 
 const CH = "UC1234567890123456789012";
@@ -14,7 +14,7 @@ const rig = (yt = new FakeYouTube(), now = NOW) => {
   const saved: (Row["upload"])[] = [];
   let looked = 0;
   const on = { save: async (u: Row["upload"]) => { saved.push(u); }, recheck: async () => { looked++; }, progress: () => {} };
-  return { yt, d, clock, saved, on, looked: () => looked, go: (r = row(), signal = new AbortController().signal) => sendVideo(d, r, FILE, on, signal) };
+  return { yt, d, clock, saved, on, looked: () => looked, go: (r = row(), signal = new AbortController().signal) => sendVideo(d, r, whole(FILE), on, signal) };
 };
 
 test("times are India time, whatever the computer's clock", () => {
@@ -140,7 +140,7 @@ test("an address YouTube has forgotten is begun again only after a look at the c
   const r = rig();
   await r.go();
   r.yt.forgetSessions = true;
-  await assert.rejects(sendVideo(r.d, row({ upload: r.saved[0] }), FILE, { ...r.on, recheck: async () => { if (findOn(row(), await onChannel(r.d, CH))?.same === "file") throw new Refused("there"); } }, new AbortController().signal), /there/);
+  await assert.rejects(sendVideo(r.d, row({ upload: r.saved[0] }), whole(FILE), { ...r.on, recheck: async () => { if (findOn(row(), await onChannel(r.d, CH))?.same === "file") throw new Refused("there"); } }, new AbortController().signal), /there/);
   assert.equal(r.yt.videos.length, 1);
 });
 

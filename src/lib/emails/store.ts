@@ -41,6 +41,7 @@ const settings: Record<Exclude<OwnId, "promo-copy" | "sign-in">, () => string[]>
   weekly: dashboardConfig.recipients,
   monthly: dashboardConfig.recipients,
   releases: () => (dashboardConfig.ticketRecipients().length ? dashboardConfig.ticketRecipients() : dashboardConfig.allowedEmails()),
+  uploads: () => (dashboardConfig.ticketRecipients().length ? dashboardConfig.ticketRecipients() : dashboardConfig.allowedEmails()),
   collection: dashboardConfig.allowedEmails,
   progress: dashboardConfig.allowedEmails,
 };

@@ -5,7 +5,8 @@ import { clientIp, limited, noStore, sameOrigin } from "@/lib/dashboard/request-
 import { getSession } from "@/lib/dashboard/session";
 import { newNonce } from "@/lib/dashboard/tokens";
 import { readMarketing } from "@/lib/marketing/store";
-import { accessToken, ask, authorizeUrl, canKeep, GO_S, heldChannel, KEEP_S, openKept, revoke, sealKept, withClient, withoutChannel } from "@/lib/marketing/youtube/connect";
+import { accessToken, ask, authorizeUrl, canKeep, GO_S, heldChannel, KEEP_S, openKept, revoke, sealKept, together, withChannel, withClient, withoutChannel } from "@/lib/marketing/youtube/connect";
+import { readQueue, saveLink } from "@/lib/marketing/youtube/queue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,14 +29,37 @@ export async function POST(req: Request) {
   if (c.action === "token") {
     const held = heldChannel(await readMarketing(), c.channel);
     if (held) return reply({ ok: false, error: held }, 423);
-    const t = await accessToken(kept, c.channel);
+    // A channel that only the server holds works in every browser the founder is signed in to here.
+    const t = await accessToken(kept.channels.some((x) => x.id === c.channel) ? kept : ((await readQueue().catch(() => null))?.link ?? kept), c.channel);
     return t.ok ? reply({ ok: true, token: t.token, seconds: t.seconds }) : reply({ ok: false, error: t.error }, t.status);
   }
   if (c.action === "disconnect") {
-    const forgotten = await revoke(kept, c.channel);
+    const link = (await readQueue().catch(() => null))?.link;
+    // The server's copy goes first: if that can't be saved, nothing is said to be disconnected.
+    if (!link) return reply({ ok: false, error: "The database didn't answer, so nothing was disconnected. Try again." }, 502);
+    if (link.channels.some((x) => x.id === c.channel)) await saveLink((k) => withoutChannel(k, c.channel), session.email);
+    const forgotten = await revoke(together(kept, link), c.channel);
     const res = reply({ ok: true, note: forgotten ? "Disconnected." : "Disconnected here. Google didn't answer, so also remove the permission in your Google account." });
     setCookie(res, names.youtube, sealKept(withoutChannel(kept, c.channel), session.email), KEEP_S);
     return res;
+  }
+  if (c.action === "pick") {
+    // From here on the server uploads by itself, so it needs its own copy of the channel's connection.
+    const channel = kept.channels.find((x) => x.id === c.channel);
+    const client = kept.clients.find((x) => x.id === channel?.client);
+    try {
+      if (channel && client) await saveLink((k) => withChannel(withClient(k, client), channel), session.email);
+      const { link } = await readQueue();
+      const id = link.channels.find((x) => x.id === c.channel)?.client;
+      if (!id) return reply({ ok: false, error: "This channel isn't connected. Connect it again." }, 409);
+      const random = newNonce();
+      const res = reply({ ok: true, url: authorizeUrl(id, random, true) });
+      setCookie(res, names.youtubeGo, `drive.${c.channel}.${random}`, GO_S);
+      return res;
+    } catch {
+      console.error("[youtube] the server's connection wasn't saved");
+      return reply({ ok: false, error: "The database didn't save that. Try again." }, 502);
+    }
   }
   const next = c.client ? withClient(kept, c.client) : kept;
   if (!next.clients.length) return reply({ ok: false, error: "Paste the client ID and client secret first." }, 400);
