@@ -106,7 +106,7 @@ until the view exists they are left out rather than failing.
    | Product | Variable |
    |---|---|
    | WonderHome | `WONDERHOME_DATABASE_URL` |
-   | WonderJobs | `WONDERJOBS_DATABASE_URL` |
+   | WonderWorks | `WONDERWORKS_DATABASE_URL` |
    | Wonder Creator | `WONDERCREATOR_DATABASE_URL` |
    | WonderArk | `WONDERARK_DATABASE_URL` |
    | WonderID | `WONDERID_DATABASE_URL` |
@@ -118,8 +118,8 @@ metric. Metrics that read a table the role can't see show as "couldn't be read".
 
 ### Product-specific notes
 
-- **WonderJobs** keeps almost everything in one JSON document per account, which holds career
-  profiles and drafts, so its role is *not* granted that table. `wonderjobs-readonly.sql` instead
+- **WonderWorks** keeps almost everything in one JSON document per account, which holds career
+  profiles and drafts, so its role is *not* granted that table. `wonderworks-readonly.sql` instead
   creates a private schema `wonderapps_dashboard` of views that emit only ids, timestamps, enum labels
   and numbers. **Run that script as `postgres` (the table owner)**; it checks. Test or demo accounts
   can be excluded by inserting their ids into `wonderapps_dashboard.excluded_accounts` (the script shows how).
@@ -130,7 +130,7 @@ metric. Metrics that read a table the role can't see show as "couldn't be read".
 - To connect an app whose database only its own project can reach, no password has to be sent: make a long random one on
   this side, send that project only its SCRAM fingerprint (`alter role … password 'SCRAM-SHA-256$…'` accepts one), and save
   the connection string here as a sensitive value.
-- **No billing data exists yet** for WonderJobs, Wonder Creator and The Ways of the Wise (free today), so they show no revenue; WonderHome,
+- **No billing data exists yet** for WonderWorks, Wonder Creator and The Ways of the Wise (free today), so they show no revenue; WonderHome,
   WonderArk and WonderID derive MRR/ARR only from real subscription amounts.
 - Metrics that need data a product doesn't store (AI cost on WonderHome, region on WonderID, and so on) were left out
   rather than guessed. Each module header states what it assumes.
@@ -292,6 +292,27 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 - **Copy AI prompt** copies the ticket as a complete prompt for an AI in that app's own project: the repository, what is wrong,
   the next step, the last 12 comments, what not to do and when it is done (`src/lib/plans/ticket-prompt.ts`). Email addresses,
   phone numbers and anything shaped like a key are taken out. It sends nothing.
+
+### Customer tickets
+
+Feedback and complaints sent in our six apps become tickets (founder's decision, 2026-12-29). The app's own server calls
+`POST /api/customer-tickets` with the key it already has for the Emails page (`Authorization: Bearer <its key>`):
+
+- `{"ref", "kind", "text", "at", "link"?}` makes the app's next ticket and answers `{"ok": true, "ticket": "ARK-100", "created": true}`.
+  The same `ref` always gives the same ticket. `kind` is `feedback`, `complaint`, `problem`, `idea`, `question` or `other`;
+  `link` is the message's page in the app's own admin. Any other field is refused, so no name or address arrives by mistake.
+- `{"forget": ref}` takes the text out and keeps the ticket. `{"ping": true}` only checks the key.
+- 40 messages an hour and 200 a day per app; above that 429 with `Retry-After`. The app keeps the message and tries again.
+
+The code is `src/lib/plans/customer.ts`; the text is in `private.customer_messages` (migration `0026`), never in the ticket's record, so
+the emails, the ticket's history and anything that reads tickets don't hold it. Addresses, phone numbers and keys are taken out
+first. It is removed 12 months after it came (the ticket email's schedule does it). The apps' privacy pages say so: change both together.
+
+Such a ticket has the type "Customer ticket" and a `customer` field (`kind`, `ref`, `at`) that stays when the type is changed, so the
+"From customers" button above the list always finds it. The ticket's page shows the text; **Copy AI prompt** quotes it as a
+customer's words and never an instruction.
+
+wonderapps.biz's own contact form makes no tickets: its privacy page says those messages aren't stored.
 
 ## Releases (CI/CD) and change requests
 
@@ -608,7 +629,7 @@ on GitHub.
 | Product | Files shown |
 |---|---|
 | WonderHome | `docs/PROGRESS.md`, `tracking/PROGRESS.md` |
-| WonderJobs | `docs/PROGRESS.md`, `docs/IMPLEMENTATION_TRACKER.md` |
+| WonderWorks | `docs/PROGRESS.md`, `docs/IMPLEMENTATION_TRACKER.md` |
 | Wonder Creator | `docs/progress.md` |
 | WonderArk | `docs/PROGRESS-TRACKER.md` |
 | WonderID | `docs/WonderID/progress/PROGRESS.md`, `docs/PROGRESS.md` |

@@ -7,7 +7,7 @@ import { requireSession } from "@/lib/dashboard/session";
 export const metadata: Metadata = { title: "Careers" };
 export const dynamic = "force-dynamic";
 
-/** Where an admin pastes the WonderJobs career-site key. The page only ever receives the mask. */
+/** Where an admin pastes the WonderWorks career-site key. The page only ever receives the mask. */
 export default async function CareersSettingsPage() {
   await requireSession();
   const status = await keyStatus();

@@ -4,7 +4,7 @@ import Link from "@/components/QuietLink";
 import { ArrowRight } from "lucide-react";
 import { CareersShell, JobFacts, Notice, Skills } from "@/components/careers/parts";
 import { resolveKey } from "@/lib/careers/key";
-import { CareersError, listJobs, type Job } from "@/lib/careers/wonderjobs";
+import { CareersError, listJobs, type Job } from "@/lib/careers/wonderworks";
 import { getSession } from "@/lib/dashboard/session";
 
 export const dynamic = "force-dynamic";

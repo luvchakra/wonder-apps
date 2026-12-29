@@ -7,7 +7,7 @@
  *
  * Row shape is normalized across five differently-structured trackers:
  *   - WonderHome groups by backlog "modules" (docs/PROGRESS.md, generated)
- *   - WonderJobs groups by "epics" (docs/PROGRESS.md)
+ *   - WonderWorks groups by "epics" (docs/PROGRESS.md)
  *   - Wonder Creator groups by capability (docs/progress.md)
  *   - WonderArk groups by backlog documents (docs/PROGRESS-TRACKER.md, generated)
  *   - WonderID (formerly WonderAgent) groups by module "agents" (docs/PROGRESS.md, generated)

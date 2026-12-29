@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { keyStatus, setKey } from "@/lib/careers/key";
-import { forgetJobsMemo, JOBS_TAG, testConnection } from "@/lib/careers/wonderjobs";
+import { forgetJobsMemo, JOBS_TAG, testConnection } from "@/lib/careers/wonderworks";
 import { clientIp, limited, noStore, sameOrigin } from "@/lib/dashboard/request-guards";
 import { getSession } from "@/lib/dashboard/session";
 
@@ -15,7 +15,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("test") }),
 ]);
 
-/** Admin only: save, clear or test the WonderJobs career-site key. Responses carry the mask, never the key. */
+/** Admin only: save, clear or test the WonderWorks career-site key. Responses carry the mask, never the key. */
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ ok: false, error: "Not signed in." }, { status: 401, headers: noStore });

@@ -5,6 +5,7 @@ import { sendMail } from "@/lib/dashboard/mail";
 import { noStore } from "@/lib/dashboard/request-guards";
 import { zonedDate } from "@/lib/dashboard/window";
 import { countSent, routesFor } from "@/lib/emails/store";
+import { expireMessages } from "@/lib/plans/customer";
 import { readPlans } from "@/lib/plans/store";
 import { ticketToken } from "@/lib/plans/ticket-answer";
 import { buildTicketEmail, ticketsUnreadEmail, type Edition } from "@/lib/plans/ticket-email";
@@ -30,6 +31,7 @@ export async function GET(req: Request) {
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!same(given, secret)) return reply(401, { ok: false });
 
+  await expireMessages();
   const { to, off } = (await routesFor("tickets")).tickets;
   if (off) return reply(200, { ok: true, skipped: "switched off on /dashboard/emails" });
   if (!to.length) {

@@ -1,6 +1,7 @@
 import "server-only";
 import { SHOWN_FROM } from "@/lib/usage/read";
 import { cache } from "react";
+import { appKey, storedKey } from "@/lib/app-key";
 import { restRpc } from "@/lib/content/supabase";
 import { dashboardConfig } from "./config";
 import { collectSnapshot } from "./db";
@@ -81,7 +82,7 @@ export async function readStored(): Promise<StoreState> {
   if (!key) return { state: "no_key", periods: {} };
   let rows: Row[];
   try {
-    rows = await restRpc<Row[]>("dashboard_snapshots_latest", { write_key: key });
+    rows = (await restRpc<Row[]>("dashboard_snapshots_latest", { write_key: key })).map((r) => ({ ...r, product_slug: appKey(r.product_slug) }));
   } catch (e) {
     const error = e instanceof Error ? e.message.slice(0, 200) : "read failed";
     console.error("[dashboard] stored numbers unavailable:", error);
@@ -214,7 +215,7 @@ async function inTime(work: Promise<AppSnapshot>, ms: number, slug: string): Pro
 }
 
 const toPayload = (slug: string, period: StoredPeriod, captured_on: string, w: Window, snap: AppSnapshot) => ({
-  product_slug: slug,
+  product_slug: storedKey(slug),
   period,
   captured_on,
   window: { start: w.start.toISOString(), end: w.end.toISOString(), prev_start: w.prevStart.toISOString(), tz: w.tz, days: w.days },
@@ -258,7 +259,7 @@ export async function readStatHistory(period: StoredPeriod = "7d", days = 180): 
     set.add(r.captured_on);
     const out: Record<string, number | null> = {};
     for (const [k, v] of Object.entries(r.stats ?? {})) out[k] = typeof v === "number" && Number.isFinite(v) ? v : null;
-    (values[r.product_slug] ??= {})[r.captured_on] = out;
+    (values[appKey(r.product_slug)] ??= {})[r.captured_on] = out;
   }
   for (const slug of Object.keys(values)) values[slug] = sinceLeftOut(values[slug]);
   // The first days of this site's own count mixed in our visits (lib/usage/read.ts).

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { baseUrl, CareersError, createClient } from "../../src/lib/careers/wonderjobs";
+import { baseUrl, CareersError, createClient } from "../../src/lib/careers/wonderworks";
 import { captureLogs, job, json, KEY, scriptedFetch } from "./helpers";
 
 const BASE = "https://works.wonderapps.biz";

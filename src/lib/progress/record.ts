@@ -1,4 +1,5 @@
 import { TRACKER_SOURCES, type ParsedTracker } from "@/lib/tracker-parsers";
+import { storedKey } from "@/lib/app-key";
 import { restRpc } from "@/lib/content/supabase";
 import { scrub } from "@/lib/scrub";
 
@@ -22,7 +23,7 @@ export type RecordPayload = {
 export function payloadFor(slug: string, parsed: ParsedTracker, capturedOn: string, source: RecordPayload["source"], commit?: string): RecordPayload {
   if (!parsed.rows.length) throw new Error(`${slug}: tracker has no rows`);
   return {
-    product_slug: slug,
+    product_slug: storedKey(slug),
     captured_on: capturedOn,
     source,
     source_commit: commit ?? null,

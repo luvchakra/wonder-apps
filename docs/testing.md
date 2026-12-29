@@ -90,4 +90,4 @@ GitHub → Actions → **E2E nightly** → **Run workflow**, optionally with spe
 
 `npm test` runs `tests/**/*.test.ts` with Node's test runner (via tsx). `tests/stub-server-only.mjs`
 lets server modules load in Node. Every outside call is mocked with `scriptedFetch` (`tests/careers/helpers.ts`);
-unit tests never reach WonderJobs or the database. CI runs them in the `unit` job.
+unit tests never reach WonderWorks or the database. CI runs them in the `unit` job.

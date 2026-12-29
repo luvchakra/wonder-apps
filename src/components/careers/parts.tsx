@@ -1,5 +1,5 @@
 import Link from "@/components/QuietLink";
-import type { Job } from "@/lib/careers/wonderjobs";
+import type { Job } from "@/lib/careers/wonderworks";
 import { jobTypeLabel, salaryRange, workModeLabel } from "@/lib/careers/copy";
 
 /** The page shell every careers page shares: a light band that follows the reader's theme. */

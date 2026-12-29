@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { clientIp, limited, sameOrigin } from "@/lib/dashboard/request-guards";
 import { applicationSchema } from "@/lib/careers/validate";
-import { applyToJob, CareersError } from "@/lib/careers/wonderjobs";
+import { applyToJob, CareersError } from "@/lib/careers/wonderworks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ const noStore = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => NextResponse.json(body, { status, headers: { ...noStore, ...headers } });
 
 /**
- * The apply form posts here; this forwards to WonderJobs. Nothing is stored and the body is never
+ * The apply form posts here; this forwards to WonderWorks. Nothing is stored and the body is never
  * logged: the client logs only the job id, the status code and the time taken.
  */
 export async function POST(req: Request) {

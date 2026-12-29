@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/QuietLink";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import type { ApplicationStatus } from "@/lib/careers/wonderjobs";
+import type { ApplicationStatus } from "@/lib/careers/wonderworks";
 
 const NOT_FOUND = "We couldn't find that application. Use the link in your email.";
 

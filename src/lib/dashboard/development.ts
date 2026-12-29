@@ -1,5 +1,6 @@
 import { totalsFor, type PortfolioTotals } from "@/content/progress";
 import { getLatestProgress, getTrackerMeta } from "@/lib/content/load";
+import { currentName, storedKey } from "@/lib/app-key";
 import { restRpc } from "@/lib/content/supabase";
 import { fetchSourceFile } from "@/lib/github-source";
 
@@ -25,7 +26,7 @@ export const DEV_SOURCES: Record<string, { repo: string; docs: DevDoc[] }> = {
       { label: "Live progress log", repo: "wonder-home", path: "tracking/PROGRESS.md" },
     ],
   },
-  wonderjobs: {
+  wonderworks: {
     repo: "wonder-jobs",
     docs: [
       { label: "Progress by epic", repo: "wonder-jobs", path: "docs/PROGRESS.md" },
@@ -81,7 +82,7 @@ export async function recordDocuments(writeKey: string): Promise<DocResult[]> {
         try {
           const body = await fetchSourceFile(rawUrl(doc));
           if (!body.trim()) throw new Error("the file is empty");
-          await restRpc("record_progress_document", { write_key: writeKey, p_source: source, p_product: slug, p_body: body });
+          await restRpc("record_progress_document", { write_key: writeKey, p_source: source, p_product: storedKey(slug), p_body: body });
           return { source, ok: true };
         } catch (e) {
           return { source, ok: false, error: (e instanceof Error ? e.message : "failed").slice(0, 200) };
@@ -96,7 +97,7 @@ async function storedDocs(slug: string, head: number | null): Promise<Map<string
   const key = process.env.PROGRESS_WRITE_KEY;
   if (!key) return new Map();
   try {
-    const rows = await restRpc<StoredDoc[]>("progress_documents", { write_key: key, p_product: slug, p_head: head });
+    const rows = await restRpc<StoredDoc[]>("progress_documents", { write_key: key, p_product: storedKey(slug), p_head: head });
     return new Map(rows.map((r) => [r.source, r]));
   } catch (e) {
     console.error(`[development] ${slug} stored files unavailable:`, e instanceof Error ? e.message : e);
@@ -168,9 +169,9 @@ export async function loadDevSection(slug: string, head: number | null = null): 
   const docs = await Promise.all(
     src.docs.map(async (doc) => {
       const copy = stored.get(sourceOf(doc));
-      if (copy) return { doc, markdown: copy.body, error: null, readAt: copy.fetched_at };
+      if (copy) return { doc, markdown: currentName(copy.body), error: null, readAt: copy.fetched_at };
       const r = await fetchText(rawUrl(doc));
-      return { doc, markdown: r.ok ? r.text : null, error: r.ok ? null : r.error, readAt: new Date().toISOString() };
+      return { doc, markdown: r.ok ? currentName(r.text) : null, error: r.ok ? null : r.error, readAt: new Date().toISOString() };
     }),
   );
 

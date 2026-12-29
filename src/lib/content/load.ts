@@ -2,6 +2,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { buildDeck, type Deck } from "@/content/decks";
 import { site } from "@/content/site";
+import { appKey, storedKey } from "@/lib/app-key";
 import { scrub } from "@/lib/scrub";
 import { fillTemplate, tractionVars, type ProductProgress, type ProgressRow } from "@/content/progress";
 import { CONTENT_REVALIDATE, restGet } from "./supabase";
@@ -29,19 +30,14 @@ import {
 const CONTENT = { revalidate: CONTENT_REVALIDATE, tags: ["content"] };
 const PROGRESS = { revalidate: CONTENT_REVALIDATE, tags: ["progress"] };
 
-/**
- * WonderJobs became WonderWorks on 2026-12-25. The database (copy, snapshots, dashboard rows) keeps
- * the key it was recorded under; pages, links and files use the public slug.
- */
-const PUBLIC_SLUG: Record<string, string> = { wonderjobs: "wonderworks" };
-export const publicSlug = (key: string) => PUBLIC_SLUG[key] ?? key;
-
 type Kind = "site" | "startup" | "deck_copy" | "legal" | "tracker";
 type DocRow = { slug: string; data: unknown };
 
 const docsOf = cache(async (kind: Kind) =>
-  restGet<DocRow[]>(`content_documents?select=slug,data&kind=eq.${kind}&order=position.asc,slug.asc`, CONTENT),
+  (await restGet<DocRow[]>(`content_documents?select=slug,data&kind=eq.${kind}&order=position.asc,slug.asc`, CONTENT)).map((d) => ({ ...d, slug: appKey(d.slug) })),
 );
+/** Progress readings, each named by its app rather than the key it is stored under. */
+const snapshots = async (query: string) => (await restGet<Snapshot[]>(query, PROGRESS)).map((s) => ({ ...s, product_slug: appKey(s.product_slug) }));
 
 function parseAll<S extends z.ZodType>(kind: Kind, schema: S, rows: DocRow[]): { slug: string; data: z.infer<S> }[] {
   return rows.map((r) => {
@@ -117,7 +113,7 @@ async function rowsFor(ids: number[]): Promise<Map<number, ProgressRow[]>> {
 
 /** Each product's most recent snapshot with its rows, keyed by product slug. */
 export const getLatestProgress = cache(async (): Promise<Map<string, { snapshot: Snapshot; rows: ProgressRow[] }>> => {
-  const latest = await restGet<Snapshot[]>(`progress_latest?select=${SNAPSHOT_COLS}`, PROGRESS);
+  const latest = await snapshots(`progress_latest?select=${SNAPSHOT_COLS}`);
   const rows = await rowsFor(latest.map((s) => s.id));
   return new Map(latest.map((s) => [s.product_slug, { snapshot: s, rows: rows.get(s.id) ?? [] }]));
 });
@@ -135,15 +131,12 @@ export const getProgressAsOf = async () => progressAsOf([...(await getLatestProg
 
 /** Every snapshot's totals, oldest first: the series behind the trend charts. */
 export const getProgressHistory = cache(async (): Promise<Snapshot[]> =>
-  restGet<Snapshot[]>(`progress_snapshots?select=${SNAPSHOT_COLS}&order=captured_on.asc,product_slug.asc`, PROGRESS),
+  snapshots(`progress_snapshots?select=${SNAPSHOT_COLS}&order=captured_on.asc,product_slug.asc`),
 );
 
 /** One product's snapshots with their rows, oldest first: the per-module trend. */
 export const getProductHistory = cache(async (slug: string): Promise<{ snapshot: Snapshot; rows: ProgressRow[] }[]> => {
-  const snaps = await restGet<Snapshot[]>(
-    `progress_snapshots?select=${SNAPSHOT_COLS}&product_slug=eq.${encodeURIComponent(slug)}&order=captured_on.asc`,
-    PROGRESS,
-  );
+  const snaps = await snapshots(`progress_snapshots?select=${SNAPSHOT_COLS}&product_slug=eq.${encodeURIComponent(storedKey(slug))}&order=captured_on.asc`);
   const rows = await rowsFor(snaps.map((s) => s.id));
   return snaps.map((s) => ({ snapshot: s, rows: rows.get(s.id) ?? [] }));
 });
@@ -165,15 +158,15 @@ export const getSocialAccounts = cache(async () => SocialAccountsSchema.parse(aw
  */
 export const getStartups = cache(async (): Promise<Startup[]> => {
   const [docs, latest] = await Promise.all([docsOf("startup"), getLatestProgress()]);
-  return parseAll("startup", StartupSchema, docs).map(({ data: s }) => {
-    const rows = latest.get(s.slug)?.rows;
+  return parseAll("startup", StartupSchema, docs).map(({ slug, data: s }) => {
+    const rows = latest.get(slug)?.rows;
     const vars = rows?.length ? tractionVars(rows) : null;
     const traction = s.traction.flatMap((t) => {
       if (!t.live) return [t];
       if (!vars) return [];
       return [{ label: t.label, value: fillTemplate(t.value, vars), ...(t.note ? { note: fillTemplate(t.note, vars) } : {}) }];
     });
-    return { ...s, slug: publicSlug(s.slug), traction };
+    return { ...s, slug, traction };
   });
 });
 
@@ -182,7 +175,7 @@ export async function getStartup(slug: string): Promise<Startup | undefined> {
 }
 
 export const getDeckCopy = cache(async (): Promise<Record<string, DeckCopy>> =>
-  Object.fromEntries(parseAll("deck_copy", DeckCopySchema, await docsOf("deck_copy")).map((d) => [publicSlug(d.slug), d.data])),
+  Object.fromEntries(parseAll("deck_copy", DeckCopySchema, await docsOf("deck_copy")).map((d) => [d.slug, d.data])),
 );
 
 /** A startup's deck, built from its record and its deck copy. */
@@ -239,7 +232,7 @@ export const getTrackerProducts = cache(async (): Promise<ProductProgress[]> => 
     const l = latest.get(slug);
     if (!l?.rows.length) throw new Error(`No progress snapshot for ${slug}; run the progress recorder first.`);
     return {
-      slug: publicSlug(slug),
+      slug,
       name: meta.name,
       accent: meta.accent,
       stage: meta.stage,

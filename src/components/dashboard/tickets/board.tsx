@@ -7,7 +7,7 @@ import { MessageSquare } from "lucide-react";
 import { field, fieldStyle, soft, useSave } from "@/components/dashboard/plans/client";
 import { openBlockersOf } from "@/lib/plans/ticket-links";
 import { isDepends, moveTo, STANDS, standOf, type Stand } from "@/lib/plans/ticket-summary";
-import { commentsOf, OWNER, PRIORITY, priorityOf, severityOf, sortTickets, statusText, ticketNumber, TYPE, type Ticket } from "@/lib/plans/tickets";
+import { commentsOf, isCustomer, OWNER, PRIORITY, priorityOf, severityOf, sortTickets, statusText, ticketNumber, TYPE, type Ticket } from "@/lib/plans/tickets";
 import { day, Dot, options, select } from "./client";
 
 const COLUMNS = Object.keys(STANDS) as Stand[];
@@ -133,7 +133,8 @@ export function TicketBoard({ tickets, apps, only }: { tickets: Ticket[]; apps: 
                       <p className="text-xs" style={soft}>
                         {priorityOf(t) !== 1 ? <><span style={priorityOf(t) === 0 ? { color: "#fff", fontWeight: 500 } : undefined}>{PRIORITY[priorityOf(t)]}</span> · </> : null}
                         {t.severity !== undefined ? <><span style={t.severity === 0 ? { color: "#fff", fontWeight: 500 } : undefined}>{severityOf(t)}</span> · </> : null}
-                        {t.type ? `${TYPE[t.type]} · ` : null}
+                        {isCustomer(t) ? <><span style={{ color: "#fff", fontWeight: 500 }}>{TYPE.customer}</span> · </> : null}
+                        {t.type && t.type !== "customer" ? `${TYPE[t.type]} · ` : null}
                         {OWNER[t.who]}
                         {t.due && c !== "done" ? ` · Due ${day(t.due)}` : null}
                       </p>

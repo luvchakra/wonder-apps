@@ -5,11 +5,11 @@ import { apps } from "../../src/lib/dashboard/registry";
 import { statHref } from "../../src/lib/dashboard/stat-links";
 
 test("numbers of people open the Users list with the same filter, the others their own details", () => {
-  assert.equal(statHref("wonderjobs", "total-accounts", "30d"), "/dashboard/users?app=works");
-  assert.equal(statHref("wonderjobs", "new-accounts", "30d"), "/dashboard/users?app=works&show=new&range=30d");
-  assert.equal(statHref("wonderjobs", "wau", "30d"), "/dashboard/users?app=works&show=week&range=30d");
+  assert.equal(statHref("wonderworks", "total-accounts", "30d"), "/dashboard/users?app=works");
+  assert.equal(statHref("wonderworks", "new-accounts", "30d"), "/dashboard/users?app=works&show=new&range=30d");
+  assert.equal(statHref("wonderworks", "wau", "30d"), "/dashboard/users?app=works&show=week&range=30d");
   assert.equal(statHref("wonderhome", "mau", "7d"), "/dashboard/users?app=home&show=active&range=7d");
-  assert.equal(statHref("wonderjobs", "applications-submitted", "30d"), "/dashboard/wonderjobs/applications-submitted?range=30d");
+  assert.equal(statHref("wonderworks", "applications-submitted", "30d"), "/dashboard/wonderworks/applications-submitted?range=30d");
   // Businesses and tenants aren't people.
   assert.equal(statHref("wonderark", "new-businesses", "7d"), "/dashboard/wonderark/new-businesses?range=7d");
   assert.equal(statHref("wonderid", "total-tenants", "7d"), "/dashboard/wonderid/total-tenants?range=7d");

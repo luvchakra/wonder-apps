@@ -31,7 +31,7 @@ let db: { url: string; dbUrl: string; writeKey: string; stop: () => Promise<void
 before(async () => {
   const { startTestDb } = (await import("../../scripts/test-db.mjs" as string)) as { startTestDb: () => Promise<typeof db> };
   db = await startTestDb();
-  Object.assign(process.env, { WONDERAPPS_SUPABASE_URL: db.url, WONDERAPPS_SUPABASE_PUBLISHABLE_KEY: "test", PROGRESS_WRITE_KEY: db.writeKey, WONDERJOBS_DATABASE_URL: db.dbUrl });
+  Object.assign(process.env, { WONDERAPPS_SUPABASE_URL: db.url, WONDERAPPS_SUPABASE_PUBLISHABLE_KEY: "test", PROGRESS_WRITE_KEY: db.writeKey, WONDERWORKS_DATABASE_URL: db.dbUrl });
 });
 after(() => db?.stop());
 

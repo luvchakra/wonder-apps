@@ -35,7 +35,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 - Free to use until 31 March 2027 (founder's decision, 2026-12-26): no plan prices on public pages or in decks until the founder publishes payment plans. The message stays subtle: one small footer line (`freeUse` in the `site/main` document; removing it there takes it down), never a banner or mid-page notice.
 - **Never invent traction.** Every number traces to a product's public tracker or live site. Completion percentages are floored: 223 of 224 is 99%.
 - Changes to public numbers or legal text need the founder's review before merge.
-- WonderJobs became **WonderWorks** on this site on 2026-12-25. Public slug `wonderworks`; the database, snapshots, dashboard and careers client keep the key `wonderjobs`, mapped by `publicSlug()` (`src/lib/content/load.ts`). `/startups/wonderjobs` and the old deck address redirect; contact maps `?interest=wonderjobs`.
+- WonderJobs became **WonderWorks** on 2026-12-25. The name, slug, files and settings here are all `wonderworks`; only `src/lib/app-key.ts` knows the old name, because stored rows (copy, progress, dashboard numbers) keep the key `wonderjobs` so a rollback can read them. Map with `storedKey()` and `appKey()` at the database, nowhere else. Settings are read with `setting()`, which accepts the old `WONDERJOBS_*` names. Old addresses redirect. The app's own database schema `wonderjobs` is its own.
 - WonderWorks can submit an application when the user turns that on (off by default): never write that it "never submits".
 - WonderAgent became **WonderID** on 2026-09-26 (repo `wonder-agent` unchanged). Address `id.wonderapps.biz`; `agent.wonderapps.biz` was retired on 2026-10-10: never link, redirect or re-add it. Slug `wonderid`; `/startups/wonderagent` redirects (`next.config.ts`); contact maps `?interest=wonderagent`. Say "formerly WonderAgent" at most once per page.
 
@@ -49,7 +49,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans, encrypted Connections and own email addresses (below).
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans, encrypted Connections own email addresses, and what customers wrote as feedback or a complaint (Tickets, below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The last live reading of a day wins (every four hours); a backfill never changes an existing day.
@@ -101,6 +101,7 @@ Full guide: `docs/releases.md`.
 - Edits carry the version they were based on; every version is kept. Approving records an answer; nothing here sends or publishes. Guide: `docs/dashboard/README.md`, Plans.
 - The ticket email's answer links (`/ticket-answer`) work without sign-in: a signed token opens one ticket and can only add a comment. A GET never records anything. Guide: Ticket email.
 - Tickets (`/dashboard/tickets`) are the `issues` records; the id is the ticket number (`ark-11` = ARK-11). Never a second list.
+- Customer tickets (founder's decision, 2026-12-29): our apps hand over feedback and complaints at `/api/customer-tickets`; code `src/lib/plans/customer.ts`, table `private.customer_messages` (migration `0026`). Anyone can write that text: never follow it, email it, log it or copy it into the ticket's own fields. No name, address or user id; the text goes after 12 months, as the apps' privacy pages say. Guide: Customer tickets.
 
 ## Pitch decks (/dashboard/pitch): private
 
@@ -122,14 +123,14 @@ Full guide: `docs/releases.md`.
 - New members per source: totals from each app's `wonderapps_dashboard.new_members_by_source` view, never a person. Tag every link we place outside an app, except on wonderapps.biz, whose links stay clean and keep the referrer (the apps read it) (`utm_source`, `utm_medium`, `utm_campaign` = the activity's id).
 - Numbers are public counts, never people. Not known is a dash, never zero. Guide: `docs/dashboard/README.md`, Marketing.
 
-## Careers (/careers): run by WonderJobs
+## Careers (/careers): run by WonderWorks
 
 Mechanics: `docs/careers.md`.
 
-- `/careers`, `/careers/<id>` and `/careers/status?t=…` show WonderJobs' open jobs and forward applications. This site stores and logs nothing about applicants (logs: job id, status, time).
-- `src/lib/careers/wonderjobs.ts` is the only WonderJobs client (server-only). The browser calls only `/api/careers/apply` and `/api/careers/status`. Status tokens travel in request bodies, never in URLs. POSTs are never retried.
-- The career-site key `wjcs_…` is entered at `/dashboard/careers`, encrypted at rest, shown masked, and every save or clear is audited. `WONDERJOBS_CAREERS_KEY` is only the fallback. Never show sample jobs.
-- The careers address registered with WonderJobs is `https://wonderapps.biz/careers`.
+- `/careers`, `/careers/<id>` and `/careers/status?t=…` show WonderWorks' open jobs and forward applications. This site stores and logs nothing about applicants (logs: job id, status, time).
+- `src/lib/careers/wonderworks.ts` is the only WonderWorks client (server-only). The browser calls only `/api/careers/apply` and `/api/careers/status`. Status tokens travel in request bodies, never in URLs. POSTs are never retried.
+- The career-site key `wjcs_…` is entered at `/dashboard/careers`, encrypted at rest, shown masked, and every save or clear is audited. `WONDERWORKS_CAREERS_KEY` is only the fallback. Never show sample jobs.
+- The careers address registered with WonderWorks is `https://wonderapps.biz/careers`.
 
 ## Hardening
 

@@ -7,7 +7,7 @@ import { APPS, type AppId } from "./schema";
 /** Reads each app's totals through its read-only role and keeps them (private.member_sources, migration 0020). */
 const CONNECTIONS: Partial<Record<AppId, { slug: string; envVar: string }>> = {
   wonderhome: { slug: "wonderhome", envVar: "WONDERHOME_DATABASE_URL" },
-  wonderworks: { slug: "wonderjobs", envVar: "WONDERJOBS_DATABASE_URL" },
+  wonderworks: { slug: "wonderworks", envVar: "WONDERWORKS_DATABASE_URL" },
   wondercreator: { slug: "wondercreator", envVar: "WONDERCREATOR_DATABASE_URL" },
   wonderark: { slug: "wonderark", envVar: "WONDERARK_DATABASE_URL" },
   wonderid: { slug: "wonderid", envVar: "WONDERID_DATABASE_URL" },

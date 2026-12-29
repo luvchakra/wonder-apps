@@ -13,7 +13,9 @@ const OWNER_ID = "5313722";
 export const REPOS: Record<string, AppId> = {
   "wonder-apps": "hub",
   "wonder-home": "home",
+  // The repository's old name, and the one it gets when it is renamed.
   "wonder-jobs": "works",
+  "wonder-works": "works",
   "wonder-creator": "creator",
   "wonder-ark": "ark",
   "wonder-id": "id",

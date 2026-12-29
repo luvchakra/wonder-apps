@@ -24,7 +24,9 @@ export const TASK_STATUS = { todo: STATUS.todo, doing: STATUS.doing, waiting: "W
 /** The status in words. A parked ticket still says whose input it needs. */
 export const statusText = (t: Pick<Ticket, "status" | "parked">) => (t.status === "done" || !t.parked ? STATUS[t.status] : Object.hasOwn(DEPENDS, t.status) ? `Parked, ${STATUS[t.status].toLowerCase()}` : "Parked");
 export const OWNER = { you: "You", claude: "Claude", pro: "CA or lawyer", both: "You and Claude" } as const;
-export const TYPE = { bug: "Bug", feature: "Feature request", task: "Task" } as const;
+export const TYPE = { bug: "Bug", feature: "Feature request", task: "Task", customer: "Customer ticket" } as const;
+/** Came from a customer. The mark stays when the ticket is later sorted as a bug or a feature. */
+export const isCustomer = (t: Pick<Ticket, "type" | "customer">) => t.type === "customer" || !!t.customer;
 export const PRIORITY = ["Urgent", "Normal", "Low"] as const;
 /** How bad the problem is, whatever its place in the queue. Older tickets may have none. */
 export const SEVERITY = ["Critical", "Major", "Minor"] as const;

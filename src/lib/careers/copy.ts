@@ -28,5 +28,5 @@ export function salaryRange(min?: number | null, max?: number | null, currency?:
   return null;
 }
 
-/** schema.org employmentType for a WonderJobs jobType. */
+/** schema.org employmentType for a WonderWorks jobType. */
 export const employmentType = (t: string | null | undefined) => (t ? t.toUpperCase() : undefined);

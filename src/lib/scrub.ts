@@ -1,3 +1,5 @@
+import { currentName } from "@/lib/app-key";
+
 /**
  * Public copy never names the stack, vendors, code host or people behind a product. Tracker text
  * comes straight from each product's own files, so all of it passes through this on the server,
@@ -28,5 +30,5 @@ export function scrub(text: string): string;
 export function scrub(text: string | undefined): string | undefined;
 export function scrub(text: string | undefined) {
   if (!text) return text;
-  return RULES.reduce((t, [re, to]) => t.replace(re, to), text);
+  return RULES.reduce((t, [re, to]) => t.replace(re, to), currentName(text));
 }
