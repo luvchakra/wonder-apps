@@ -1,4 +1,5 @@
 import type { AppDashboard } from "../types";
+import { skillUp } from "./wonderworks-skillup";
 
 /**
  * WonderWorks founder-dashboard metrics.
@@ -72,6 +73,7 @@ export const wonderworks: AppDashboard = {
     "Are new job seekers finishing Career setup, running a first search and preparing an application, and are they back in week two?",
   activeDefinition:
     "An account is active on a day if the person did something themselves that day: first sign-in sync, ran a search, started or updated an application, recorded a “not for me” decision, generated a résumé, or started an Apply with Wonder session. Scheduled (cron) runs, auto-saved jobs and background syncs do not count.",
+  sections: { learning: { title: "Skill Up", blurb: "How members use the courses, and where they stop." } },
   metrics: [
     /* ------------------------------------------------------------ audience */
     {
@@ -451,6 +453,9 @@ SELECT CASE WHEN l.limit_reached_at IS NOT NULL THEN GREATEST(100, COALESCE(100.
             WHEN l.limit_usd > 0 THEN LEAST(99, floor(100.0 * l.spent_usd / l.limit_usd)) END::numeric AS value
 FROM wonderapps_dashboard.ai_limit_status l LIMIT 1`,
     },
+
+    /* ------------------------------------------------------------ learning */
+    ...skillUp,
 
     /* -------------------------------------------------------------- health */
     {

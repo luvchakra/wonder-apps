@@ -52,6 +52,12 @@ function one(app: AppDashboard, m: MetricDef, w: Window): MetricResult {
       }));
       return { id: m.id, kind: "cohort", cohorts };
     }
+    case "table":
+      return {
+        id: m.id,
+        kind: "table",
+        rows: Array.from({ length: m.columns.length ? 12 : 3 }, (_, i) => ({ label: `Demo row ${i + 1} with a fairly long name`, note: i % 2 ? undefined : "Demo note under the row", values: m.columns.map(() => (r() < 0.15 ? null : Math.round((r() * 90) / (i + 1)))) })),
+      };
   }
 }
 

@@ -8,7 +8,7 @@ import { statHref } from "@/lib/dashboard/stat-links";
 import { daysIn } from "@/lib/dashboard/window";
 import { CohortGrid, TimeChart, type ChartSeries } from "./charts";
 import { asOfLabel } from "./StoreNotice";
-import { BreakdownBars, Card, Empty, Fold, FunnelBars, StatTile, StatusPill } from "./parts";
+import { BreakdownBars, Card, Empty, Fold, FunnelBars, RowsTable, StatTile, StatusPill } from "./parts";
 
 const OTHER = "#6b6a65";
 
@@ -96,11 +96,12 @@ export function MetricBody({ m, app, snap, w }: { m: MetricDef; app: AppDashboar
   }
   if (m.kind === "breakdown" && r.kind === "breakdown") return <BreakdownBars items={r.items} color={color} format={m.format} />;
   if (m.kind === "funnel" && r.kind === "funnel") return <FunnelBars steps={r.steps} color={color} />;
+  if (m.kind === "table" && r.kind === "table") return <RowsTable columns={m.columns} rows={r.rows} empty={m.empty} />;
   if (m.kind === "cohort" && r.kind === "cohort" && r.cohorts.length) return <CohortGrid cohorts={r.cohorts} color={color} label={m.label} />;
   return <Empty />;
 }
 
-const ORDER: SectionId[] = ["audience", "engagement", "product", "revenue", "ai", "health"];
+const ORDER: SectionId[] = ["audience", "engagement", "product", "revenue", "ai", "learning", "health"];
 
 /** `open`: the section to show unfolded, for links from the Overview. */
 export function AppView({ app, snap, w, range, open }: { app: AppDashboard; snap: AppSnapshot; w: Window; range: string; open?: string }) {
@@ -137,7 +138,8 @@ export function AppView({ app, snap, w, range, open }: { app: AppDashboard; snap
       <div className="dash-card px-5 empty:hidden sm:px-6">
       {ORDER.map((sec) => {
         const defs = app.metrics.filter((m) => m.section === sec && !(m.kind === "stat" && m.headline) && m.id !== heroSeries?.id);
-        if (!defs.length) return null;
+        // A section whose every number is still the product's to share has nothing to open.
+        if (!defs.some((m) => !m.optional || snap.results[m.id])) return null;
         const { title, blurb } = app.sections?.[sec] ?? SECTION_TITLES[sec];
         const stats = defs.filter((m) => m.kind === "stat");
         const rest = defs.filter((m) => m.kind !== "stat");
