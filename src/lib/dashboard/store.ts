@@ -1,4 +1,5 @@
 import "server-only";
+import { SHOWN_FROM } from "@/lib/usage/read";
 import { cache } from "react";
 import { restRpc } from "@/lib/content/supabase";
 import { dashboardConfig } from "./config";
@@ -260,6 +261,8 @@ export async function readStatHistory(period: StoredPeriod = "7d", days = 180): 
     (values[r.product_slug] ??= {})[r.captured_on] = out;
   }
   for (const slug of Object.keys(values)) values[slug] = sinceLeftOut(values[slug]);
+  // The first days of this site's own count mixed in our visits (lib/usage/read.ts).
+  if (values.wonderapps) values.wonderapps = Object.fromEntries(Object.entries(values.wonderapps).filter(([d]) => d >= SHOWN_FROM));
   const list = [...set].sort();
   return { days: list, values, state: list.length ? "ok" : "empty" };
 }

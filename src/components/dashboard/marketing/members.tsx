@@ -1,3 +1,4 @@
+import { SERIES_COLORS } from "@/lib/dashboard/colors";
 import Link from "next/link";
 import { TimeChart } from "@/components/dashboard/charts";
 import { BreakdownBars, Card, Empty, Fold } from "@/components/dashboard/parts";
@@ -64,7 +65,7 @@ export function Members({ m, app, today, days }: { m: Marketing; app: AppId; tod
   const sources = bySource(rows);
   const shown = sources.slice(0, 5);
   const rest = new Set(sources.slice(5).map((s) => s.source));
-  const colors = ["#3987e5", "#d95926", "#199e70", "#9085e9", "#d55181"];
+  const colors = SERIES_COLORS;
   const perDay = (pick: (s: string) => boolean) => range.map((d) => sum(rows.filter((r) => r.day === d && pick(r.source))));
   const mine = m.activities.filter((a) => a.app === app);
   const dated = range.filter((d) => rows.some((r) => r.day === d) || mine.some((a) => a.day === d && a.status === "done")).reverse();

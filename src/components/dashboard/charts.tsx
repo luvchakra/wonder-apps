@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { daysWithData, fitAxis } from "@/lib/dashboard/axis";
 import { formatExact, formatValue, shortDay } from "@/lib/dashboard/format";
 import type { Format } from "@/lib/dashboard/types";
 
@@ -10,13 +11,6 @@ export type ChartSeries = { name: string; color: string; values: (number | null)
 const AXIS = "#8c8b84";
 const GRID = "rgba(255,255,255,0.07)";
 const SURFACE = "#1a1a19";
-
-function niceMax(v: number) {
-  if (v <= 0) return 1;
-  const p = Math.pow(10, Math.floor(Math.log10(v)));
-  const n = v / p;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
-}
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -32,14 +26,38 @@ function useWidth() {
   return [ref, w] as const;
 }
 
+/** Length of one colour where lines run over each other. */
+const DASH = 9;
+
+/** A run of days cut where the lines that share it change. */
+function stretches(run: number[], sharedAt: (i: number) => number[]) {
+  const out: { from: number; to: number; shared: number[] }[] = [];
+  for (const i of run.slice(1)) {
+    const shared = sharedAt(i);
+    const last = out.at(-1);
+    if (last && last.shared.join() === shared.join()) last.to = i;
+    else out.push({ from: i - 1, to: i, shared });
+  }
+  return out;
+}
+
+/** A day's point; lines that meet there each get their slice of it. */
+function Slice({ cx, cy, color, part, of }: { cx: number; cy: number; color: string; part: number; of: number }) {
+  if (of === 1) return <circle cx={cx} cy={cy} r={3.5} fill={color} />;
+  const r = 6;
+  const at = (k: number) => `${cx + r * Math.sin((2 * Math.PI * k) / of)},${cy - r * Math.cos((2 * Math.PI * k) / of)}`;
+  return <path d={`M${cx},${cy} L${at(part)} A${r},${r} 0 0 1 ${at(part + 1)} Z`} fill={color} />;
+}
+
 /**
  * Daily series as an area (one series) or bars (stacked or single). One shared x for every
  * series, so the crosshair tooltip lists them all; values lead, names follow. Legend whenever
- * there are two or more series; a table view is one click away.
+ * there are two or more series; a table view is one click away. Lines are drawn over the days that have data, by date;
+ * where several lines run over each other they share the stretch as dashes, and a shared point is cut like a cake.
  */
 export function TimeChart({
-  days,
-  series,
+  days: allDays,
+  series: allSeries,
   format,
   kind = "area",
   stacked = false,
@@ -59,24 +77,40 @@ export function TimeChart({
   const [table, setTable] = useState(false);
 
   const padL = 38;
-  const padR = 8;
+  const padR = 10;
   const padT = 10;
   const padB = 24;
   const iw = width - padL - padR;
   const ih = height - padT - padB;
+  const lines = kind === "area";
+  const { days, series } = useMemo(() => {
+    const [from, to] = lines ? daysWithData(allDays, allSeries.map((s) => s.values)) : [0, allDays.length];
+    return { days: allDays.slice(from, to), series: allSeries.map((s) => ({ ...s, values: s.values.slice(from, to) })) };
+  }, [allDays, allSeries, lines]);
   const n = days.length;
 
   const totals = useMemo(() => days.map((_, i) => series.reduce((s, x) => s + (x.values[i] ?? 0), 0)), [days, series]);
-  const maxV = niceMax(Math.max(...(stacked ? totals : series.flatMap((s) => s.values.filter((v): v is number => v != null))), 0));
-  const x = (i: number) => padL + (kind === "bars" ? (iw / n) * (i + 0.5) : n === 1 ? iw / 2 : (iw / (n - 1)) * i);
-  const y = (v: number) => padT + ih - (v / maxV) * ih;
-  const ticks = format === "int" && maxV < 2 ? [0, maxV] : [0, 0.5, 1].map((t) => t * maxV);
-  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 76))));
+  const known = stacked && !lines ? totals : (lines ? series : series.slice(0, 1)).flatMap((s) => s.values.filter((v): v is number => v != null));
+  const { lo, hi, ticks } = fitAxis(known, { whole: format === "int", fromZero: !lines, cap: format === "pct" ? 100 : undefined });
+  const time = days.map((d) => Date.parse(d));
+  const span = time[n - 1] - time[0];
+  const x = (i: number) => padL + (!lines ? (iw / n) * (i + 0.5) : span > 0 ? (iw * (time[i] - time[0])) / span : iw / 2);
+  const y = (v: number) => padT + ih - ((v - lo) / (hi - lo)) * ih;
+  const labelled = new Set([0, n - 1]);
+  for (let i = 1, last = x(0); i < n - 1; i++) {
+    if (x(i) - last >= 76 && x(n - 1) - x(i) >= 84) {
+      labelled.add(i);
+      last = x(i);
+    }
+  }
+  /** The lines that would cover each other here (and at `i - 1`, for a stretch). */
+  const near = (a: number | null, b: number) => a != null && Math.abs(y(a) - y(b)) < 1.5;
+  const together = (i: number, v: number, before?: number) => series.flatMap((s, k) => (near(s.values[i], v) && (before === undefined || near(s.values[i - 1], before)) ? [k] : []));
 
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - r.left;
-    const i = kind === "bars" ? Math.floor(((px - padL) / iw) * n) : Math.round(((px - padL) / iw) * (n - 1));
+    const i = !lines ? Math.floor(((px - padL) / iw) * n) : days.reduce((best, _, k) => (Math.abs(x(k) - px) < Math.abs(x(best) - px) ? k : best), 0);
     setHover(Math.min(n - 1, Math.max(0, i)));
   };
 
@@ -112,9 +146,8 @@ export function TimeChart({
             </g>
           ))}
           {days.map((d, i) =>
-            // Keep the last label, and drop a regular one that would crowd it.
-            (i % every === 0 && (n - 1 - i >= every * 0.6 || i === 0)) || i === n - 1 ? (
-              <text key={d} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="11" fill={AXIS}>
+            labelled.has(i) ? (
+              <text key={d} x={x(i)} y={height - 6} textAnchor={n === 1 || (!lines && iw / n > 48) ? "middle" : i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="11" fill={AXIS}>
                 {shortDay(d)}
               </text>
             ) : null,
@@ -153,9 +186,20 @@ export function TimeChart({
                       const pts = run.map((i) => `${x(i)},${y(s.values[i] as number)}`);
                       return (
                         <g key={run[0]}>
-                          {series.length === 1 ? <path d={`M${x(run[0])},${y(0)} L${pts.join(" L")} L${x(run[run.length - 1])},${y(0)} Z`} fill={`url(#g-${label.replace(/\W/g, "")}-${k})`} /> : null}
-                          {run.length === 1 ? <circle cx={x(run[0])} cy={y(s.values[run[0]] as number)} r={2} fill={s.color} /> : null}
-                          <path d={`M${pts.join(" L")}`} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                          {series.length === 1 && lo === 0 ? <path d={`M${x(run[0])},${y(0)} L${pts.join(" L")} L${x(run[run.length - 1])},${y(0)} Z`} fill={`url(#g-${label.replace(/\W/g, "")}-${k})`} /> : null}
+                          {stretches(run, (i) => together(i, s.values[i] as number, s.values[i - 1] as number)).map(({ from, to, shared }) => {
+                            const at = shared.indexOf(k);
+                            const d = `M${pts.slice(run.indexOf(from), run.indexOf(to) + 1).join(" L")}`;
+                            return shared.length === 1 ? (
+                              <path key={from} d={d} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+                            ) : (
+                              <path key={from} d={d} fill="none" stroke={s.color} strokeWidth={3} strokeDasharray={`${DASH} ${DASH * (shared.length - 1)}`} strokeDashoffset={x(from) - DASH * at} />
+                            );
+                          })}
+                          {run.filter((i) => run.length === 1 || n <= 10).map((i) => {
+                            const shared = together(i, s.values[i] as number);
+                            return <Slice key={i} cx={x(i)} cy={y(s.values[i] as number)} color={s.color} part={shared.indexOf(k)} of={shared.length} />;
+                          })}
                         </g>
                       );
                     })}

@@ -2,12 +2,12 @@ import { z } from "zod";
 
 /** Marketing per app on YouTube and Instagram: shapes shared by the store, the API and the pages. */
 export const APPS = [
-  { id: "wonderhome", name: "WonderHome", color: "#199e70" },
-  { id: "wonderworks", name: "WonderWorks", color: "#9085e9" },
-  { id: "wondercreator", name: "Wonder Creator", color: "#d55181" },
-  { id: "wonderark", name: "WonderArk", color: "#3987e5" },
-  { id: "wonderid", name: "WonderID", color: "#d95926" },
-  { id: "waysofwise", name: "The Ways Of Wise", color: "#8c8b84" },
+  { id: "wonderhome", name: "WonderHome", color: "#12c372" },
+  { id: "wonderworks", name: "WonderWorks", color: "#dfb9fc" },
+  { id: "wondercreator", name: "Wonder Creator", color: "#f233b4" },
+  { id: "wonderark", name: "WonderArk", color: "#1387fe" },
+  { id: "wonderid", name: "WonderID", color: "#c65d26" },
+  { id: "waysofwise", name: "The Ways Of Wise", color: "#f8d624" },
   { id: "wonderapps", name: "WonderApps", color: "#c3c2b7" },
 ] as const;
 export type AppId = (typeof APPS)[number]["id"];

@@ -34,7 +34,7 @@ const PROBLEMS: Record<string, string> = { not_connected: "Not connected", not_r
 /** The same days as the Overview's: whole days in India, today included. */
 const sinceFor = (show: Show, range: RangeKey) => {
   const start = (days: number) => lastDays(days, dashboardConfig.timeZone()).start.toISOString();
-  return { joined: show === "new" ? start(RANGES[range].days) : null, seen: show === "active" ? start(30) : null };
+  return { joined: show === "new" ? start(RANGES[range].days) : null, seen: show === "active" ? start(30) : show === "week" ? start(7) : null };
 };
 
 export async function readUsers({ app, sort, page, q, show = "all", range = "30d" }: Omit<UsersRequest, "show" | "range"> & Partial<Pick<UsersRequest, "show" | "range">>): Promise<UsersPage> {
