@@ -4,8 +4,8 @@ Reference values and one-off steps. The rules that apply to every change are in 
 
 ## Vercel
 
-- Account `kunals-projects-9f64757f` (Hobby, team `team_nGnxn1FrUI78kVpMm12R7FIF`; moved from
-  `luvchakras-projects` on 2026-10-15). Project `prj_eAN93HE8LG4URCWU0JlhBQtokWuM`.
+- Account `team_nGnxn1FrUI78kVpMm12R7FIF` (Hobby; moved from an older team on 2026-10-15; its name stays out of this
+  public repository, and the CLI takes the id as `--scope`). Project `prj_eAN93HE8LG4URCWU0JlhBQtokWuM`.
 - The deployment cap is shared with WonderHome, which is in the same account.
 - Crons (`vercel.json`, UTC): progress every four hours from `01:10`; dashboard every four
   hours from `02:40` (one daily entry per run, told apart by `?run=`, because Hobby allows each once a day); newsletter
