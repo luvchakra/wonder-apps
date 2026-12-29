@@ -95,6 +95,11 @@ Full guide: `docs/releases.md`.
 - Database changes: add first, remove in a later release, so the version before still works and a rollback is safe. Apply the migration before merging; one that can lose stored data only once the "Stored data" check is green (the founder has approved it in the portal).
 - `/api/releases` accepts only GitHub's signed token from the repositories in `src/lib/releases/oidc.ts`. Hosting keys are encrypted like Connections; never log or return one.
 
+## Builder (`builder.yml`)
+
+- "Use the Claude API key to build this" means the builder on GitHub, paid by the founder's API credits: guide `docs/builder.md`. Never start it unasked. The job text is public. It only leaves a branch: read the whole change before opening the pull request.
+- The key is the secret `CLAUDE_API_KEY`: never name it in another workflow, and never raise the limits (15 dollars a run, 50 in 31 days) without the founder's yes.
+
 ## Plans (/dashboard/plans): private
 
 - The founder's plans, drafts, prices and shortlist live only in `private.plan_records` (migration `0007`), through `src/lib/plans/store.ts`. This repo is public: never commit any of the content, in code, tests, docs or seeds.

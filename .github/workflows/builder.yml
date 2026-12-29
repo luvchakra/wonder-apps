@@ -1,0 +1,229 @@
+# Builds one feature with the founder's Claude API credits, on a branch of its own. See docs/builder.md.
+# It never merges and never goes live: a session looks at the branch, opens the pull request and answers for it.
+# Only a person or session that may write to this repository can start it, by hand, from main. Nothing that anyone
+# else writes (an issue, a comment, a fork) starts it or reaches it. What the job says is public, like the log.
+name: Builder
+run-name: ${{ inputs.test && 'Builder, test without a key' || 'Builder' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "What to build. Public: no names, keys or private details"
+        required: true
+      limit:
+        description: "Most it may cost, in dollars (never above 15)"
+        required: false
+        default: "5"
+      model:
+        description: "Which size of model works on it"
+        type: choice
+        options: [opus, sonnet]
+        default: opus
+      effort:
+        description: "How hard it thinks"
+        type: choice
+        options: [low, medium, high]
+        default: medium
+      continue:
+        description: "Go on with an earlier branch (claude/builder-<number>) instead of main"
+        required: false
+        default: ""
+      test:
+        description: "Test run: no key, no cost, nothing kept"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: builder
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read # what earlier runs cost
+    outputs:
+      base: ${{ steps.copy.outputs.base }}
+    steps:
+      - name: Where to start from
+        env:
+          CONTINUE: ${{ inputs.continue }}
+        run: |
+          [[ -z "$CONTINUE" || "$CONTINUE" =~ ^claude/builder-[0-9]+$ ]] || { echo "::error::Not a branch of the builder."; exit 1; }
+      - name: Is the key there?
+        env:
+          THERE: ${{ secrets.CLAUDE_API_KEY != '' }} # only yes or no, never the key
+          TEST: ${{ inputs.test }}
+        run: |
+          [ "$THERE" = true ] && echo "::notice title=Key::The key is saved in this repository." && exit 0
+          echo "::warning title=Key::There is no secret named CLAUDE_API_KEY in this repository."
+          [ "$TEST" = true ]
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+        with:
+          path: tools
+          sparse-checkout: .github/builder
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+        with:
+          path: work
+          ref: ${{ inputs.continue || github.sha }}
+          fetch-depth: 50
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: The builder's own code
+        run: |
+          npm ci --prefix tools/.github/builder --ignore-scripts --no-audit --no-fund
+          sudo cp -r tools/.github/builder /opt/wonderapps-builder
+          sudo chown -R root:root /opt/wonderapps-builder
+          sudo chmod -R go-w,a+rX /opt/wonderapps-builder
+
+      # The agent, and everything it wrote, runs as a user that can't read the key, the runner or its tokens, and
+      # can't change a program that a later step uses. The machine is thrown away afterwards.
+      - name: A user without any rights, with a copy of the repository
+        id: copy
+        run: |
+          echo "base=$(git -C work rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          sudo useradd --create-home --shell /bin/bash builder
+          sudo cp -r work /home/builder/repo
+          sudo chown -R builder:builder /home/builder
+          sudo chmod 750 "$HOME"
+          sudo find /opt /usr /etc /var /mnt /srv -xdev \( -type d -o -type f \) -perm -o+w ! -perm -1000 -exec chmod o-w {} +
+          /opt/wonderapps-builder/as-builder.sh npm ci --no-audit --no-fund | tail -n 3
+
+      # At most $50 in any 31 days for all runs together, however many are started.
+      - name: What may still be spent
+        id: ledger
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LIMIT: ${{ inputs.limit }}
+        run: node /opt/wonderapps-builder/ledger.mjs
+
+      # The one step in this repository that may name the key (a unit test holds it to that).
+      - name: Work
+        id: work
+        env:
+          ANTHROPIC_API_KEY: ${{ !inputs.test && secrets.CLAUDE_API_KEY || '' }}
+          JOB: ${{ inputs.job }}
+          LIMIT: ${{ steps.ledger.outputs.limit }}
+          MODEL: ${{ inputs.model }}
+          EFFORT: ${{ inputs.effort }}
+          TEST: ${{ inputs.test }}
+        run: node /opt/wonderapps-builder/run.mjs "$RUNNER_TEMP/report.json"
+
+      # Also when the run failed or was stopped: then it counts as the most it could have cost.
+      - name: What it cost
+        id: cost
+        if: always() && !inputs.test
+        env:
+          WORKED: ${{ steps.work.outcome }}
+          LIMIT: ${{ steps.ledger.outputs.limit }}
+        run: |
+          case "$WORKED" in
+            '' | skipped) dollars=0 ;;
+            *) dollars=$(jq -e .dollars "$RUNNER_TEMP/report.json" 2>/dev/null) || dollars=${LIMIT:-15} ;;
+          esac
+          cents=$(jq -nr --argjson d "$dollars" '$d * 100 | ceil')
+          echo "name=builder-cost-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$cents" >> "$GITHUB_OUTPUT"
+          echo "$dollars" > "$RUNNER_TEMP/cost.txt"
+      - name: Keep what it cost
+        if: always() && !inputs.test
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cost.outputs.name }}
+          path: ${{ runner.temp }}/cost.txt
+          retention-days: 45
+
+      - name: Collect the change
+        env:
+          BASE: ${{ steps.copy.outputs.base }}
+        run: |
+          sudo pkill -KILL -u builder || true
+          git_as_builder() { /opt/wonderapps-builder/as-builder.sh git "$@"; }
+          git_as_builder add -A
+          mkdir -p "$RUNNER_TEMP/out"
+          git_as_builder diff --cached --binary --no-renames --no-ext-diff --no-color "$BASE" | head -c 20000001 > "$RUNNER_TEMP/out/change.patch"
+          size=$(stat -c %s "$RUNNER_TEMP/out/change.patch")
+          [ "$size" -le 20000000 ] || { echo "::error::The change is too big to be right."; exit 1; }
+          echo "$size bytes"
+
+      # The agent runs these too. This time nobody can say they passed when they didn't.
+      - name: Checks
+        env:
+          TEST: ${{ inputs.test }}
+        run: |
+          checks=passed
+          if [ "$TEST" = true ]; then
+            result=$(/opt/wonderapps-builder/as-builder.sh cat builder-test.txt)
+            awk '{ print "| " $0 }' <<<"$result"
+            [ "$(grep -c ': no$' <<<"$result")" = 10 ] && ! grep -q YES <<<"$result" || checks="failed: a wall didn't hold"
+          elif [ -s "$RUNNER_TEMP/out/change.patch" ]; then
+            timeout 1200 /opt/wonderapps-builder/as-builder.sh npm run check > "$RUNNER_TEMP/check.log" 2>&1 || checks=failed
+            tail -n 60 "$RUNNER_TEMP/check.log" | sed 's/^/| /'
+          else
+            checks="not run, nothing changed"
+          fi
+          sudo pkill -KILL -u builder || true
+          jq --arg checks "$checks" '.checks = $checks' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/out/report.json"
+          [ "$TEST" != true ] || [ "$checks" = passed ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: builder
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+
+  # Another machine, which never sees the key and runs nothing of the change: it only puts the files on the branch.
+  # The token GitHub gives it can't change workflows, and it isn't allowed to touch anything but code.
+  push:
+    name: Push the branch
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+        with:
+          path: tools
+          sparse-checkout: .github/builder
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+        with:
+          path: repo
+          ref: ${{ needs.build.outputs.base }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: builder
+          path: out
+      - name: Look at what changed
+        id: guard
+        env:
+          BRANCH: ${{ inputs.continue || format('claude/builder-{0}', github.run_number) }}
+        run: |
+          [ ! -s out/change.patch ] || git -C repo apply --index "$PWD/out/change.patch"
+          node tools/.github/builder/guard.mjs repo out/report.json "$BRANCH"
+      - name: Push
+        if: steps.guard.outputs.push == 'true'
+        env:
+          BRANCH: ${{ inputs.continue || format('claude/builder-{0}', github.run_number) }}
+          TEST: ${{ inputs.test }}
+        working-directory: repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Builder: work of run $GITHUB_RUN_NUMBER"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          [ "$TEST" != true ] || git push origin --delete "$BRANCH"

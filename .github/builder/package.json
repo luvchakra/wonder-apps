@@ -1,0 +1,9 @@
+{
+  "name": "wonderapps-builder",
+  "private": true,
+  "description": "What .github/workflows/builder.yml runs. Kept apart from the site's packages. See docs/builder.md.",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.358"
+  }
+}
