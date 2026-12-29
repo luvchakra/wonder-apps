@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { download, isZip, listFolder, listZip, moveTo, ON_HOLD, type Access, type Found } from "./drive";
-import { belongsTo, instant, kindOf, newRow, readTable, readText, sameFile, subtitleLanguage, type Details, type Row } from "./list";
+import { belongsTo, instant, kindOf, newRow, readTable, readText, sameFile, subtitleLanguage, type Details, type Row, type Shape } from "./list";
 import { each, itemId, readQueue, saveFolder, saveItem, type Folder, type Item, type Patch } from "./queue";
 import { waiting } from "./plan";
 import { Refused } from "./upload";
@@ -19,13 +19,20 @@ const BY = "Google Drive folder";
 const OLD_MS = 86_400_000;
 const fileOf = (id: string) => id.split("!")[0];
 const PASSED = "Its time passed while it was on hold. Choose another time, or don't post it.";
+/** What Drive knows of a video's shape and length now, over what it knew of the same content before. */
+function shapeFor(i: Item | undefined, v: Found): Shape | undefined {
+  const old = i?.drive.check === v.check && i.file.size === v.size ? i.shape : undefined;
+  const s = { width: v.shape?.width ?? old?.width, height: v.shape?.height ?? old?.height, ms: v.shape?.ms ?? old?.ms };
+  return s.width || s.height || s.ms ? s : undefined;
+}
 const UNMOVED = "couldn't be moved to Live.";
 
 /** It only reads: nothing in Drive or on YouTube is touched. `between`: no run follows that moves files, so what the last one couldn't move stays said. */
 export async function readFolder(f: Folder, d: Access, now: number, between = false): Promise<{ added: number }> {
   const listing = await listFolder(d, f.id);
   // What the founder put into Live himself is public in his eyes, whatever this list knows.
-  const live = new Set(f.live ? (await listFolder(d, f.live)).map((x) => x.size) : []);
+  const posted = f.live ? await listFolder(d, f.live) : [];
+  const live = new Set(posted.map((x) => x.size));
   const here = new Set(listing.map((x) => x.id));
   const groups = new Map<string, Group>();
   const put = (key: string, place: string, own: boolean, x: Found) => { const g = groups.get(key) ?? { files: [], own, place }; g.files.push(x); groups.set(key, g); };
@@ -125,7 +132,7 @@ export async function readFolder(f: Folder, d: Access, now: number, between = fa
     saves.push({
       id, version: i?.version ?? q.left.get(id) ?? 0,
       patch: {
-        ...row, drive: { id: v.id, type: v.mimeType, check: v.check }, from: { place: placeOf(g, v), parts }, problem, held: !!v.held, removed: false, hold: i?.hold ?? false, again: i?.again ?? false,
+        ...row, drive: { id: v.id, type: v.mimeType, check: v.check }, from: { place: placeOf(g, v), parts }, shape: shapeFor(i, v), problem, held: !!v.held, removed: false, hold: i?.hold ?? false, again: i?.again ?? false,
         ...(i ? {} : { at: now, told: null, skip: null, now: null, own: null, sent: null, videoId: null, found: null, retry: null, live: null, upload: undefined }),
       },
     });
@@ -133,6 +140,16 @@ export async function readFolder(f: Folder, d: Access, now: number, between = fa
   }
   // Taken out of the folder before it went up.
   for (const i of items) if (!i.videoId && !i.upload && !kept.has(i.id) && !here.has(fileOf(i.drive.id))) saves.push({ id: i.id, version: i.version, patch: { removed: true } });
+
+  // Shape and length may come later than the video, also for one that is posted. They are saved alone and change nothing else.
+  const files = new Map([...posted, ...listing].map((x) => [x.id, x]));
+  const saving = new Set(saves.map((s) => s.id));
+  for (const i of items) {
+    const v = files.get(i.drive.id);
+    if (!v?.shape || saving.has(i.id) || v.check !== i.drive.check || v.size !== i.file.size) continue;
+    const shape = shapeFor(i, v)!;
+    if ((["width", "height", "ms"] as const).some((k) => shape[k] !== i.shape?.[k])) saves.push({ id: i.id, version: i.version, patch: { shape } });
+  }
 
   const done = await each(saves, (s) => saveItem(s, s.patch, BY));
   // What somebody changed at that moment is read again next time.

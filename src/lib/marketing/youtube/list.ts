@@ -6,6 +6,8 @@
 export type Answer = "" | "yes" | "no";
 /** A picture or subtitles: the file itself in this browser's list, its place in Google Drive in the server's, or subtitles typed on the page. */
 export type Extra = { name: string; blob?: Blob; drive?: string; text?: string };
+/** What a video is, as Google Drive read it from the file itself. A value it hasn't worked out yet is left out. */
+export type Shape = { width?: number; height?: number; ms?: number };
 export type Row = {
   /** The channel and the file's fingerprint: the same file can't be on a channel's list twice. */
   key: string;
@@ -50,6 +52,8 @@ export type Row = {
   held?: boolean;
   /** Everybody can see it: YouTube said so. */
   live?: boolean;
+  /** Only shown. Nothing about an upload depends on it. */
+  shape?: Shape;
   /** What the founder changed on the page. The files no longer change it. */
   own?: string[];
   /** Why this one didn't go, in one line. */
@@ -67,6 +71,34 @@ export const CUTOFF_MS = 2 * 60_000;
 export const newRow = (channel: string, print: string, file: { name: string; size: number }): Row => ({
   key: `${channel}:${print}`, channel, print, file, title: "", description: "", tags: "", category: "27", playlist: "", day: "", time: "", hold: false, kids: "", ai: "", again: false,
 });
+
+/* Short or long video ------------------------------------------------------------------------ */
+/**
+ * YouTube's rule: square or upright, and up to three minutes long, is a Short. Anything wider or longer is a long video.
+ * Source: YouTube Help, "Understand three-minute YouTube Shorts" (support.google.com/youtube/answer/15424877), read on
+ * 2026-12-29. YouTube decides by itself; this only says beforehand what it will do.
+ */
+export const SHORT_MS = 180_000;
+/** Null while it can't be known. One fact is enough when it settles it alone. */
+export function lengthKind(s: Shape | undefined): "short" | "long" | null {
+  const wide = s?.width && s.height ? s.width > s.height : null;
+  const over = s?.ms ? s.ms > SHORT_MS : null;
+  return wide || over ? "long" : wide === false && over === false ? "short" : null;
+}
+/** The label, and with why: "Short: upright, 0:42". */
+export function sayKind(s: Shape | undefined): { label: string; why: string } {
+  const kind = lengthKind(s);
+  const known = !!(s?.width && s.height);
+  if (!kind) { const label = known ? "Length not known yet" : "Shape not known yet"; return { label, why: label }; }
+  const label = kind === "short" ? "Short" : "Long video";
+  const over = !!s?.ms && s.ms > SHORT_MS;
+  // A moment over three minutes isn't said as 3:00, which would be a Short.
+  const sec = Math.max(Math.floor((s?.ms ?? 0) / 1000), over ? SHORT_MS / 1000 + 1 : 0);
+  const [h, m, two] = [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, (n: number) => String(n).padStart(2, "0")];
+  const form = !known ? "" : s!.width! > s!.height! ? "wide" : s!.width === s!.height ? "square" : "upright";
+  const why = [form, s?.ms ? (h ? `${h}:${two(m)}` : String(m)) + `:${two(sec % 60)}` : "", over && form !== "wide" ? "over 3 minutes" : ""].filter(Boolean);
+  return { label, why: `${label}: ${why.join(", ")}` };
+}
 
 /* Times ------------------------------------------------------------------------------------ */
 const IST = 330 * 60_000;
