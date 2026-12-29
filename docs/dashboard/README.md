@@ -565,7 +565,11 @@ it has a page and a card on Home but never adds to the totals across products.
 - Never sent or stored: file names, sizes or contents, IP addresses, identifiers, cookies, the address a visitor
   came from (only its kind, such as Google). So it counts visits, not different people.
 - Left out: automated browsers, robots, the portal, and any browser that has been signed in to it, also after signing out
-  (a cookie set by `src/proxy.ts`). Open the portal once on each of our own devices.
+  (a cookie set by `src/proxy.ts`). In a browser of ours that never signs in, open `/not-a-visitor` once: it sets the same
+  cookie. Nothing links to it.
+- A page counts only once someone touches the screen, moves the mouse, turns its wheel or presses a key (since 29 December
+  2026). Before that, programs that only open links were counted: 80 of the 83 visits of 28 December came "from YouTube, on a
+  computer", used no tool, and followed twelve new videos with links to this site.
 - The numbers are collected with the products' every four hours and on Refresh. Days before the first count are
   unknown, not zero, and comparisons start once the whole earlier period was counted.
 - The privacy page says all this. Change it first, with the founder's yes, before counting anything more.

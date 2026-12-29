@@ -54,7 +54,7 @@ export const wonderapps: AppDashboard = {
   envVar: "PROGRESS_WRITE_KEY",
   focus: "Visits from Google, tools used to the end, and clicks to the apps.",
   activeDefinition:
-    "Daily totals only, with no cookies and nothing about a person, so this shows visits and not how many different people came. Search robots, automatic tests and any browser that has been signed in to this portal are left out.",
+    "Daily totals only, with no cookies and nothing about a person, so this shows visits and not how many different people came. A visit counts once someone touches, scrolls or types. Search robots, programs that only open links, automatic tests and any browser that has been signed in to this portal are left out.",
   sections: {
     audience: { title: "Where visits come from", blurb: "The websites that send people here, and what they use." },
     engagement: { title: "Pages and free tools", blurb: "What people open, and whether they finish." },

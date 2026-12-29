@@ -22,6 +22,7 @@ async function sentBy(context: BrowserContext) {
 test("a visit, a tool used to the end and a click to an app are counted without anything about the file", async ({ context, page }) => {
   const sent = await sentBy(context);
   await page.goto("/", { referer: "https://www.google.com/" });
+  await page.mouse.move(200, 200);
   await expect.poll(() => sent.length).toBe(1);
   await page.locator('a[href="/tools/merge-pdf"]').first().click();
   await page.locator(".tool[data-ready]").waitFor();
@@ -53,10 +54,35 @@ test("a visit, a tool used to the end and a click to an app are counted without 
 test("a reload isn't another visit, and private pages aren't counted", async ({ context, page }) => {
   const sent = await sentBy(context);
   await page.goto("/contact");
+  await page.mouse.move(200, 200);
   await expect.poll(() => sent.length).toBe(1);
   await page.reload();
+  await page.mouse.move(210, 210);
   await expect.poll(() => sent.length).toBe(2);
   await page.goto("/dashboard/login");
   await page.getByRole("heading").first().waitFor();
   expect(sent).toEqual([{ kind: "view", page: "/contact", source: "Direct or unknown" }, { kind: "view", page: "/contact" }]);
+});
+
+test("a program that only opens a page isn't counted, a person's first key press counts what they saw", async ({ context, page }) => {
+  const sent = await sentBy(context);
+  await page.goto("/contact", { referer: "https://www.youtube.com/" });
+  await page.getByRole("heading").first().waitFor();
+  await page.evaluate(() => {
+    window.scrollTo(0, 500);
+    window.dispatchEvent(new Event("pointermove"));
+  });
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  await page.keyboard.press("Tab");
+  await expect.poll(() => sent).toEqual([{ kind: "view", page: "/contact", source: "YouTube" }]);
+});
+
+test("our own browser can be left out without signing in, and counted again", async ({ request }) => {
+  const off = await request.get("/not-a-visitor");
+  expect(await off.text()).toContain("This browser isn't counted");
+  expect(off.headers()["set-cookie"]).toMatch(/wa_own=1; Path=\/; HttpOnly; SameSite=Lax; Max-Age=34560000/);
+  expect(off.headers()["x-robots-tag"]).toContain("noindex");
+  const on = await request.get("/not-a-visitor?count=1");
+  expect(on.headers()["set-cookie"]).toContain("Max-Age=0");
 });
