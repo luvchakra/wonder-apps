@@ -13,7 +13,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/users", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/more", "/dashboard/waysofwise", "/dashboard/waysofwise/wau", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/users", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/marketing/upload", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/more", "/dashboard/waysofwise", "/dashboard/waysofwise/wau", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -262,7 +262,7 @@ test.describe("with a session", () => {
   });
 
   test("the Marketing pages open and say why there is nothing to show", async ({ page }) => {
-    for (const path of ["", "/plan", "/controls", "/youtube", "/instagram", "/activities", "/analysis", "/members"])
+    for (const path of ["", "/plan", "/controls", "/youtube", "/instagram", "/activities", "/analysis", "/members", "/upload"])
       for (const app of ["", "?app=wonderworks"]) {
         await page.goto(`/dashboard/marketing${path}${app}`);
         await expect(page.getByRole("heading", { name: "Marketing isn't available on this deployment" })).toBeVisible();

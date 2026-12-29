@@ -58,7 +58,7 @@ export const dashboardConfig = {
 /** `__Host-` cookies need HTTPS; locally we fall back to plain names. */
 export const cookieNames = () => {
   const p = dashboardConfig.isProd() ? "__Host-" : "";
-  return { session: `${p}wa_session`, challenge: `${p}wa_challenge`, google: `${p}wa_google`, own: `${p}wa_own` };
+  return { session: `${p}wa_session`, challenge: `${p}wa_challenge`, google: `${p}wa_google`, own: `${p}wa_own`, youtube: `${p}wa_youtube`, youtubeGo: `${p}wa_youtube_go` };
 };
 
 /** Marks a browser that has been signed in to the portal, so its visits to the site are never counted, also after signing out. */

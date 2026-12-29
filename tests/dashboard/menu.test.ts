@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { APP_TABS, appTab, MORE, SHARED, TABS, whereIs } from "../../src/lib/dashboard/menu";
 
 const APP = "src/app/dashboard/(app)";
-const VIEWS = ["plan", "youtube", "instagram", "activities", "analysis", "members", "controls"];
+const VIEWS = ["plan", "youtube", "instagram", "activities", "analysis", "members", "controls", "upload"];
 const all = TABS.flatMap((tab) => tab.modules.flatMap((module) => module.views.map((view) => ({ tab, module, view }))));
 const pathOf = (href: string) => href.split("?")[0];
 
