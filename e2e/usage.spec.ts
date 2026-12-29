@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 /**
@@ -19,11 +19,16 @@ async function sentBy(context: BrowserContext) {
   return sent;
 }
 
+/** A person moves the mouse more than once; the first moves can come before the page listens. */
+async function moveUntilSent(page: Page, sent: unknown[], n: number) {
+  let x = 200;
+  await expect.poll(async () => { await page.mouse.move(x++, 200); return sent.length; }).toBe(n);
+}
+
 test("a visit, a tool used to the end and a click to an app are counted without anything about the file", async ({ context, page }) => {
   const sent = await sentBy(context);
   await page.goto("/", { referer: "https://www.google.com/" });
-  await page.mouse.move(200, 200);
-  await expect.poll(() => sent.length).toBe(1);
+  await moveUntilSent(page, sent, 1);
   await page.locator('a[href="/tools/merge-pdf"]').first().click();
   await page.locator(".tool[data-ready]").waitFor();
 
@@ -54,11 +59,9 @@ test("a visit, a tool used to the end and a click to an app are counted without 
 test("a reload isn't another visit, and private pages aren't counted", async ({ context, page }) => {
   const sent = await sentBy(context);
   await page.goto("/contact");
-  await page.mouse.move(200, 200);
-  await expect.poll(() => sent.length).toBe(1);
+  await moveUntilSent(page, sent, 1);
   await page.reload();
-  await page.mouse.move(210, 210);
-  await expect.poll(() => sent.length).toBe(2);
+  await moveUntilSent(page, sent, 2);
   await page.goto("/dashboard/login");
   await page.getByRole("heading").first().waitFor();
   expect(sent).toEqual([{ kind: "view", page: "/contact", source: "Direct or unknown" }, { kind: "view", page: "/contact" }]);
