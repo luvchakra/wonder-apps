@@ -11,7 +11,11 @@ export class FakeStore {
   before: ((id: string, patch: Record<string, unknown>) => void) | null = null;
   tokenError: string | null = null;
   down = false;
-  files = new Map<string, { name: string; mimeType: string; bytes: Buffer; md5: string }>();
+  files = new Map<string, { name: string; mimeType: string; bytes: Buffer; md5: string; parent: string }>();
+  /** What the reader was asked: folders listed and parts of files. */
+  asked: string[] = [];
+  /** Shared as Viewer only: nothing can be moved. */
+  viewer = false;
   reads = 0;
 
   save(id: string, patch: Record<string, unknown>, version: number): number | null {
@@ -38,10 +42,25 @@ export class FakeStore {
   net = (yt: FakeYouTube) => async (c: Call): Promise<Answered> => {
     const u = new URL(c.url);
     if (!u.pathname.startsWith("/drive/")) return yt.answer(c);
-    const f = this.files.get(decodeURIComponent(u.pathname.split("/").pop()!));
     const no = (status: number): Answered => ({ status, text: "", header: () => null });
+    const meta = (id: string) => { const f = this.files.get(id)!; return { id, name: f.name, mimeType: f.mimeType, parents: [f.parent], ...(f.md5 ? { size: String(f.bytes.length), md5Checksum: f.md5 } : {}) }; };
+    if (u.pathname.endsWith("/files")) {
+      const parents = [...u.searchParams.get("q")!.matchAll(/'([^']+)' in parents/g)].map((x) => x[1]);
+      this.asked.push(`list ${parents.join()}`);
+      return { ...no(200), text: JSON.stringify({ files: [...this.files.keys()].filter((id) => parents.includes(this.files.get(id)!.parent) && (!u.searchParams.get("q")!.includes("mimeType =") || /folder/.test(this.files.get(id)!.mimeType))).map(meta) }) };
+    }
+    const id = decodeURIComponent(u.pathname.split("/").pop()!);
+    const f = this.files.get(id);
     if (!f) return no(404);
-    if (u.searchParams.get("alt") !== "media") return { ...no(200), text: JSON.stringify({ id: "x", name: f.name, mimeType: f.mimeType, size: String(f.bytes.length), md5Checksum: f.md5 }) };
+    if (c.method === "PATCH") {
+      if (this.viewer) return no(403);
+      if (f.parent !== u.searchParams.get("removeParents")) return no(400);
+      f.parent = u.searchParams.get("addParents")!;
+      this.asked.push(`move ${f.name}`);
+      return { ...no(200), text: JSON.stringify({ id }) };
+    }
+    if (u.searchParams.get("alt") !== "media") return { ...no(200), text: JSON.stringify(meta(id)) };
+    this.asked.push(`read ${f.name}`);
     const m = /^bytes=(\d+)-(\d+)$/.exec(c.headers?.Range ?? "");
     return { ...no(m ? 206 : 200), blob: new Blob([new Uint8Array(m ? f.bytes.subarray(Number(m[1]), Number(m[2]) + 1) : f.bytes)]) };
   };

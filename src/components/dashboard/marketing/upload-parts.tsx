@@ -5,13 +5,13 @@ import { Fold } from "@/components/dashboard/parts";
 import { btn, field, fieldStyle, outline, soft } from "@/components/dashboard/plans/client";
 import { CATEGORIES, failed, inIndia, missing, owed, readTable, readTime, rowInstant, sameFile, sayTime, spread, subtitleLanguage, type Answer, type Row } from "@/lib/marketing/youtube/list";
 
-/** What the two lists on the upload page share: the one kept in this browser and the one the server works through. */
+/** What the two lists on the upload page share: the one kept in this browser and the timetable of the linked folder. */
 export const bad = { color: "#ff9a8a" };
 export const good = { color: "#7ddc9a" };
 export const amber = { color: "#ffd479" };
 export const ink2 = { color: "var(--d-ink-2)" };
 const API = "/api/dashboard/marketing/youtube";
-/** The list the server works through, and which of the two lists may send a file. */
+/** The timetable of the linked folder, and which of the two lists may send a file. */
 export const QUEUE = `${API}/queue`;
 export const studio = (id: string) => `https://studio.youtube.com/video/${id}/edit`;
 export const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">{children}</a>;
@@ -54,7 +54,6 @@ export type Part = "picture" | "subtitles" | "playlist";
 const PART = { picture: "Thumbnail", subtitles: "Subtitles", playlist: "Playlist" };
 
 function State({ r, now, here, sending }: { r: Row; now: number; here: boolean; sending: Now }) {
-  if (r.go) return <span style={r.videoId ? good : ink2}>{r.videoId ? "On YouTube, extras to come" : r.upload ? "Being uploaded" : "Waits for its turn"}</span>;
   if (sending?.key === r.key) return <span style={ink2}>{r.videoId ? "Adding the extras" : `Uploading, ${Math.floor((sending.sent / Math.max(1, r.file.size)) * 100)}%`}</span>;
   const at = rowInstant(r);
   if (r.videoId) return r.problem || failed(r).length ? <span style={amber}>On YouTube, check it</span> : owed(r) ? <span style={amber}>On YouTube, extras to add</span> : <span style={good}>{r.hold ? "On YouTube, private" : at && at < now ? "Published" : "Scheduled"}</span>;
@@ -65,15 +64,47 @@ function State({ r, now, here, sending }: { r: Row; now: number; here: boolean; 
   return <span style={ink2}>{r.upload ? "Stopped halfway" : "Ready"}</span>;
 }
 
+/** A video's details, as they can be changed. `attach` is where its picture and subtitles come from, which differs between the lists. */
+export function Fields({ r, fixed, lists, change, playlistFixed, holdable = true, timeHint, attach }: { r: Row; fixed: boolean; lists: string[]; change: (p: Partial<Row>) => void; playlistFixed: boolean; holdable?: boolean; timeHint?: string; attach: ReactNode }) {
+  const text = (name: string, k: "title" | "tags", hint?: string) => <Labelled name={name} hint={hint}>{(id) => <input id={id} value={r[k]} disabled={fixed} onChange={(e) => change({ [k]: e.target.value })} className={field} style={fieldStyle} />}</Labelled>;
+  return (
+    <>
+      {text("Title", "title", `${r.title.trim().length} of 100`)}
+      <Labelled name="Description">{(id) => <textarea id={id} rows={6} value={r.description} disabled={fixed} onChange={(e) => change({ description: e.target.value })} className={field} style={fieldStyle} />}</Labelled>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Labelled name="Date" hint={timeHint}>{(id) => <input id={id} type="date" value={r.day} disabled={fixed || r.hold} onChange={(e) => change({ day: e.target.value })} className={field} style={{ ...fieldStyle, colorScheme: "dark" }} />}</Labelled>
+        <Labelled name="Time (IST)">{(id) => <input id={id} type="time" value={r.time} disabled={fixed || r.hold} onChange={(e) => change({ time: e.target.value })} className={field} style={{ ...fieldStyle, colorScheme: "dark" }} />}</Labelled>
+        {holdable ? <label className="flex items-center gap-2.5 text-sm sm:pt-7"><input type="checkbox" checked={r.hold} disabled={fixed} onChange={(e) => change({ hold: e.target.checked })} className="size-4" />Keep it private, no date</label> : null}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Choice name="Made for kids?" value={r.kids} first="Choose" disabled={fixed} options={YES_NO} onChange={(v) => change({ kids: v as Answer })} />
+        <Choice name="Realistic AI content?" value={r.ai} first="Choose" disabled={fixed} options={YES_NO} onChange={(v) => change({ ai: v as Answer })} />
+        <Choice name="Playlist" value={r.playlist} first="None" disabled={playlistFixed} options={[...new Set([...lists, ...(r.playlist ? [r.playlist] : [])])].map((l) => [l, l])} onChange={(v) => change({ playlist: v })} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {text("Tags", "tags", "Separate them with commas.")}
+        <Choice name="Category" value={r.category} disabled={fixed} options={Object.entries(CATEGORIES)} onChange={(v) => change({ category: v })} />
+        {attach}
+      </div>
+    </>
+  );
+}
+export const YES_NO: [string, string][] = [["yes", "Yes"], ["no", "No"]];
+export const LANGS: [string, string][] = [["en", "English"], ["hi", "Hindi"]];
+/** A title already used on the channel: the same video, or another one on purpose. */
+export const Again = ({ found, value, disabled, onChange }: { found: NonNullable<Row["found"]>; value: boolean; disabled: boolean; onChange: (v: boolean) => void }) => (
+  <div className="grid gap-2 text-sm">
+    <p style={ink2}><Out href={studio(found.id)}>See the one on the channel</Out></p>
+    {found.same === "title" ? <label className="flex items-start gap-2.5"><input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4" />This is another video. Upload it too</label> : null}
+  </div>
+);
+
 export function VideoRow({ r, now, here, sending, lists, locked, change, leave, remove }: { r: Row; now: number; here: boolean; sending: Now; lists: string[]; locked: boolean; change: (p: Partial<Row>) => void; leave: (k: Part) => void; remove: () => void }) {
   const at = rowInstant(r);
   const why = r.videoId ? [] : missing(r, now);
   // Once an upload has begun, YouTube already has these words.
   const fixed = locked || !!r.videoId || !!r.upload;
-  const text = (name: string, k: "title" | "tags", hint?: string) => <Labelled name={name} hint={hint}>{(id) => <input id={id} value={r[k]} disabled={fixed} onChange={(e) => change({ [k]: e.target.value })} className={field} style={fieldStyle} />}</Labelled>;
-  const attach = (name: string, k: "picture" | "subtitles", accept: string) => r.drive ? (
-    <div className="min-w-0 text-sm"><p className="mb-1.5 font-medium">{name}</p><p className="truncate text-xs" style={soft}>{r[k]?.name ?? "None. Choose it in Google Drive, named after the video."}</p>{r[k] && !locked && r.sent?.[k] !== true ? <button type="button" className="mt-1 text-xs underline underline-offset-2" onClick={() => leave(k)}>Leave it out</button> : null}</div>
-  ) : (
+  const attach = (name: string, k: "picture" | "subtitles", accept: string) => (
     <Labelled name={name} hint={r[k] ? r[k]!.name : undefined}>
       {(id) => <input id={id} type="file" accept={accept} disabled={locked || r.sent?.[k] === true} className="block w-full text-xs" onChange={(e) => {
         const f = e.target.files?.[0];
@@ -101,31 +132,12 @@ export function VideoRow({ r, now, here, sending, lists, locked, change, leave, 
             </p>
           ))}
           {why.length ? <ul className="grid gap-1 text-sm" style={amber}>{why.map((w) => <li key={w}>{w}.</li>)}</ul> : null}
-          {r.found && !r.videoId ? (
-            <div className="grid gap-2 text-sm">
-              <p style={ink2}><Out href={studio(r.found.id)}>See the one on the channel</Out></p>
-              {r.found.same === "title" ? <label className="flex items-start gap-2.5"><input type="checkbox" checked={r.again} disabled={fixed} onChange={(e) => change({ again: e.target.checked })} className="mt-0.5 size-4" />This is another video. Upload it too</label> : null}
-            </div>
-          ) : null}
-          {text("Title", "title", `${r.title.trim().length} of 100`)}
-          <Labelled name="Description">{(id) => <textarea id={id} rows={6} value={r.description} disabled={fixed} onChange={(e) => change({ description: e.target.value })} className={field} style={fieldStyle} />}</Labelled>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Labelled name="Date">{(id) => <input id={id} type="date" value={r.day} disabled={fixed || r.hold} onChange={(e) => change({ day: e.target.value })} className={field} style={{ ...fieldStyle, colorScheme: "dark" }} />}</Labelled>
-            <Labelled name="Time (IST)">{(id) => <input id={id} type="time" value={r.time} disabled={fixed || r.hold} onChange={(e) => change({ time: e.target.value })} className={field} style={{ ...fieldStyle, colorScheme: "dark" }} />}</Labelled>
-            <label className="flex items-center gap-2.5 text-sm sm:pt-7"><input type="checkbox" checked={r.hold} disabled={fixed} onChange={(e) => change({ hold: e.target.checked })} className="size-4" />Keep it private, no date</label>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Choice name="Made for kids?" value={r.kids} first="Choose" disabled={fixed} options={[["yes", "Yes"], ["no", "No"]]} onChange={(v) => change({ kids: v as Answer })} />
-            <Choice name="Realistic AI content?" value={r.ai} first="Choose" disabled={fixed} options={[["yes", "Yes"], ["no", "No"]]} onChange={(v) => change({ ai: v as Answer })} />
-            <Choice name="Playlist" value={r.playlist} first="None" disabled={locked || r.sent?.playlist === true} options={[...new Set([...lists, ...(r.playlist ? [r.playlist] : [])])].map((l) => [l, l])} onChange={(v) => change({ playlist: v })} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {text("Tags", "tags", "Separate them with commas.")}
-            <Choice name="Category" value={r.category} disabled={fixed} options={Object.entries(CATEGORIES)} onChange={(v) => change({ category: v })} />
+          {r.found && !r.videoId ? <Again found={r.found} value={r.again} disabled={fixed} onChange={(again) => change({ again })} /> : null}
+          <Fields r={r} fixed={fixed} lists={lists} change={change} playlistFixed={locked || r.sent?.playlist === true} attach={<>
             {attach("Thumbnail", "picture", "image/jpeg,image/png")}
             {attach("Subtitles", "subtitles", ".srt,.vtt,.sbv")}
-            {r.subtitles ? <Choice name="Subtitles are in" value={r.subtitles.lang} disabled={locked || r.sent?.subtitles === true} options={[["en", "English"], ["hi", "Hindi"]]} onChange={(lang) => change({ subtitles: { ...r.subtitles!, lang } })} /> : null}
-          </div>
+            {r.subtitles ? <Choice name="Subtitles are in" value={r.subtitles.lang} disabled={locked || r.sent?.subtitles === true} options={LANGS} onChange={(lang) => change({ subtitles: { ...r.subtitles!, lang } })} /> : null}
+          </>} />
           <div className="flex flex-wrap items-center gap-4 text-sm">
             {r.videoId ? <Out href={studio(r.videoId)}>Open in YouTube Studio</Out> : null}
             <button type="button" disabled={locked} onClick={remove} className="underline underline-offset-2 disabled:opacity-50" style={soft}>{r.videoId ? "Take off this list (it stays on YouTube)" : "Remove from the list"}</button>

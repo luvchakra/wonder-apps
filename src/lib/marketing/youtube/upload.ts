@@ -5,7 +5,7 @@ import { allowanceBack, CUTOFF_MS, LEAD_MS, metadata, rowInstant, sayTime, type 
  * server in parts it reads from Google Drive (run.ts). No file is kept on our side. An upload that breaks off goes on from where YouTube has it, and the
  * answer to "did it arrive?" always comes from YouTube, never from a guess, so nothing goes up twice.
  */
-export type Call = { method: "GET" | "POST" | "PUT"; url: string; headers?: Record<string, string>; body?: Blob | string; onProgress?: (sent: number) => void; signal?: AbortSignal; /** The answer is a file: give its bytes too. */ bytes?: boolean };
+export type Call = { method: "GET" | "POST" | "PUT" | "PATCH"; url: string; headers?: Record<string, string>; body?: Blob | string; onProgress?: (sent: number) => void; signal?: AbortSignal; /** The answer is a file: give its bytes too. */ bytes?: boolean };
 /** Status 0: no answer came, whatever the reason. */
 export type Answered = { status: number; text: string; header: (name: string) => string | null; blob?: Blob };
 export type Net = (c: Call) => Promise<Answered>;
@@ -21,6 +21,8 @@ export class Halt extends Error {
 export class Refused extends Error {
   constructor(message: string, readonly status = 0) { super(message); }
 }
+/** Its time came first. Another time mends it. */
+export class Late extends Refused {}
 /** The person pressed Stop. What was sent so far stays with YouTube. */
 export class Stopped extends Error {}
 
@@ -67,6 +69,16 @@ async function read<T>(d: Deps, path: string): Promise<T> {
   const body = parse(a.text);
   if (!body) throw new Halt("YouTube's answer couldn't be read. Try again in a minute.");
   return body as T;
+}
+
+/** Which of these videos everybody can see now, from YouTube itself. */
+export async function publicNow(d: Deps, ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < ids.length; i += 50) {
+    const r = await read<{ items?: { id: string; status?: { privacyStatus?: string } }[] }>(d, `videos?part=status&maxResults=50&id=${ids.slice(i, i + 50).map(encodeURIComponent).join(",")}`);
+    for (const v of r.items ?? []) if (v.status?.privacyStatus && v.status.privacyStatus !== "private") out.add(v.id);
+  }
+  return out;
 }
 
 const NEWEST = 200;
@@ -156,13 +168,13 @@ export async function sendVideo(d: Deps, row: Row, file: Source, on: { save: (up
     if (s.is === "gone" || late()) {
       url = undefined;
       await on.save(undefined);
-      if (late()) throw new Refused(TOO_LATE);
+      if (late()) throw new Late(TOO_LATE);
       await on.recheck();
     } else from = s.from;
     return null;
   }
   async function begin() {
-    if (at !== null && at < d.now() + LEAD_MS) throw new Refused("Its time is less than 15 minutes away. Choose a later time.");
+    if (at !== null && at < d.now() + LEAD_MS) throw new Late("Its time is less than 15 minutes away. Choose a later time.");
     for (let tries = 0; ; tries++) {
       const a = await d.net({
         method: "POST", url: `${UPLOAD}/videos?uploadType=resumable&part=snippet,status`, signal, body: JSON.stringify(metadata(row)),
@@ -231,10 +243,34 @@ export async function sendVideo(d: Deps, row: Row, file: Source, on: { save: (up
 /** Whether YouTube will do what was asked, from its own answer. Null when it will. */
 export function wrongSchedule(row: Row, v: Video): string | null {
   const at = rowInstant(row);
+  if (row.now) return v.status?.privacyStatus && v.status.privacyStatus !== "public" ? "YouTube kept it private. Make it public in YouTube Studio." : null;
   if (v.status?.privacyStatus && v.status.privacyStatus !== "private") return "YouTube shows this video as public already. Check it in YouTube Studio.";
   if (at === null) return null;
   const got = v.status?.publishAt ? Date.parse(v.status.publishAt) : null;
   return got === at ? null : got === null ? "It is on YouTube but private, without its date. Set the date in YouTube Studio." : `YouTube has another time for it: ${sayTime(got)}. Change it in YouTube Studio.`;
+}
+
+/**
+ * Changes a video that is on YouTube and still private: its words, its time, or, with `row.now`, public at once.
+ * One that is public already is left alone.
+ */
+export async function amendVideo(d: Deps, row: Row & { videoId: string }): Promise<Video> {
+  type There = { id: string; status?: { privacyStatus?: string; embeddable?: boolean; license?: string; publicStatsViewable?: boolean } };
+  const v = (await read<{ items?: There[] }>(d, `videos?part=status&id=${encodeURIComponent(row.videoId)}`)).items?.[0];
+  if (!v) throw new Refused("This video is no longer on YouTube.", 404);
+  if (v.status?.privacyStatus !== "private") throw new Refused("This video is public already. Change it in YouTube Studio.");
+  const m = metadata(row);
+  const { embeddable, license, publicStatsViewable } = v.status;
+  const body = JSON.stringify({ id: row.videoId, snippet: m.snippet, status: { embeddable, license, publicStatsViewable, ...m.status } });
+  // The same change sent twice is still one change.
+  for (let tries = 0; ; tries++) {
+    try {
+      return JSON.parse((await api(d, { method: "PUT", url: `${API}/videos?part=snippet,status`, type: "application/json; charset=UTF-8", body })).text) as Video;
+    } catch (e) {
+      if (!(e instanceof Halt && e.why === "away") || tries >= 2) throw e;
+      await d.wait(1000 * 2 ** tries);
+    }
+  }
 }
 
 /** The picture, subtitles and playlist, after the video. Each is tried by itself; what fails is said and can be tried again. Limits stop the list. */

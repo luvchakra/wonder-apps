@@ -8,7 +8,7 @@ import { btn, field, fieldStyle, outline, soft, solid } from "@/components/dashb
 import { allRows, dropRows, fingerprint, keepRows, send, wait } from "@/lib/marketing/youtube/keep";
 import { belongsTo, DAY_UNITS, failed, findOn, kindOf, missing, newRow, owed, readText, rowInstant, sayTime, subtitleLanguage, units, type OnChannel, type Row } from "@/lib/marketing/youtube/list";
 import { Halt, onChannel, playlists, Refused, sendExtras, sendVideo, Stopped, whole, wrongSchedule, type Deps } from "@/lib/marketing/youtube/upload";
-import { DriveList } from "./upload-drive";
+import { FolderList } from "./upload-folder";
 import { amber, bad, Bulk, Choice, ink2, Labelled, many, mb, Out, post, QUEUE, studio, VideoRow, type Now } from "./upload-parts";
 
 /* Connecting --------------------------------------------------------------------------------- */
@@ -42,7 +42,7 @@ function Connect({ redirect, saved, problem }: { redirect: string; saved: boolea
         <summary className="cursor-pointer text-sm font-medium">{saved ? "Use another Google account" : "Set it up once"}</summary>
         <ol className="mt-3 grid list-decimal gap-2 pl-5 text-sm" style={ink2}>
           <li>In a browser signed in to the Google account that owns the channel, open <Out href="https://console.cloud.google.com/auth/overview/personal">Google&apos;s page for personal use</Out>. Choose <b>Web application</b> and add this redirect address:<code className="mt-1 block select-all break-all rounded-lg px-3 py-2 text-xs" style={{ background: "var(--d-card-2)", color: "#fff" }}>{redirect}</code>Read and accept Google&apos;s terms, press <b>Continue</b>, and keep the box with the client ID and secret open.</li>
-          <li>In a new tab, open <Out href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</Out>, check that the same project is chosen at the top, and press <b>Enable</b>. Do the same for <Out href="https://console.cloud.google.com/apis/library/drive.googleapis.com">Google Drive API</Out> and <Out href="https://console.cloud.google.com/apis/library/picker.googleapis.com">Google Picker API</Out>, so that uploads can also run with the PC off.</li>
+          <li>In a new tab, open <Out href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</Out>, check that the same project is chosen at the top, and press <b>Enable</b>. Do the same for <Out href="https://console.cloud.google.com/apis/library/drive.googleapis.com">Google Drive API</Out>, so that videos can also go up from a Google Drive folder with the PC off.</li>
           <li>Paste the two values here, connect, and choose the channel on Google&apos;s page.</li>
         </ol>
         <form className="mt-4 grid max-w-xl gap-4" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void go({ id, secret }); }}>
@@ -56,7 +56,7 @@ function Connect({ redirect, saved, problem }: { redirect: string; saved: boolea
 }
 
 /* The whole list ----------------------------------------------------------------------------- */
-export type UploadProps = { channels: { id: string; title: string; held: string | null; /** On the server's list and not finished. */ waiting: number }[]; saved: boolean; redirect: string; problem?: string; chosen?: string; /** Back from choosing files in Google Drive. */ picked?: { added: number; again: number; other: number } | "problem"; hours: { from: string; to: string } };
+export type UploadProps = { channels: { id: string; title: string; held: string | null; /** Its linked Google Drive folder. */ folder: string }[]; saved: boolean; redirect: string; problem?: string; chosen?: string; hours: { from: string; to: string } };
 
 const chosen = { border: "1px solid #fff", color: "#fff", background: "var(--d-card-2)" };
 const never = () => () => {};
@@ -75,20 +75,20 @@ export function Uploader(p: UploadProps) {
   const [picked, setChannel] = useState(p.chosen ?? "");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const [where, setWhere] = useState<"" | "pc" | "drive">(p.picked ? "drive" : "");
+  const [where, setWhere] = useState<"" | "pc" | "drive">("");
   const c = p.channels.find((x) => x.id === picked) ?? p.channels[0];
   if (!alone) return <p role="status" className="text-sm" style={soft}>Opening…</p>;
   if (!c) return <Card title="Connect your YouTube channel" hint="So that this page can upload to it. Only you can use the connection."><Connect redirect={p.redirect} saved={p.saved} problem={p.problem} /></Card>;
   const channel = c.id;
-  const drive = (where || (c.waiting ? "drive" : "pc")) === "drive";
-  const connecting = p.picked ? undefined : p.problem;
+  const drive = (where || (c.folder ? "drive" : "pc")) === "drive";
+  const connecting = p.problem;
   return (
     <>
       <Card title="Channel">
         <div className="flex flex-wrap items-end gap-4">
           <div className="w-full max-w-xs"><Choice name="Upload to" value={channel} disabled={busy} options={p.channels.map((x) => [x.id, x.title])} onChange={setChannel} /></div>
           <button type="button" disabled={busy} className={btn} style={outline} onClick={async () => {
-            if (!window.confirm(`Disconnect ${c.title} from this page? Videos already on YouTube stay as they are.${c.waiting ? ` ${many(c.waiting)} on the Google Drive list will not go up.` : ""}`)) return;
+            if (!window.confirm(`Disconnect ${c.title} from this page? Videos already on YouTube stay as they are.${c.folder ? ` The folder ${c.folder} is no longer linked, and nothing more goes up from it.` : ""}`)) return;
             const r = await post({ action: "disconnect", channel });
             setMsg(r.note ?? r.error ?? "");
             if (r.ok) router.refresh();
@@ -100,9 +100,9 @@ export function Uploader(p: UploadProps) {
       {c.held ? <p role="status" className="text-sm" style={amber}>{c.held}</p> : null}
       <div role="group" aria-label="Where the videos are" className="flex flex-wrap gap-3">
         <button type="button" disabled={busy} aria-pressed={!drive} className={btn} style={drive ? outline : chosen} onClick={() => setWhere("pc")}>On this PC</button>
-        <button type="button" disabled={busy} aria-pressed={drive} className={btn} style={drive ? chosen : outline} onClick={() => setWhere("drive")}>In Google Drive, PC can be off</button>
+        <button type="button" disabled={busy} aria-pressed={drive} className={btn} style={drive ? chosen : outline} onClick={() => setWhere("drive")}>From a Google Drive folder, by itself</button>
       </div>
-      {drive ? <DriveList key={`d${channel}`} channel={channel} title={c.title} held={!!c.held} hours={p.hours} picked={p.picked} problem={p.picked ? p.problem : undefined} />
+      {drive ? <FolderList key={`d${channel}`} channel={channel} title={c.title} held={!!c.held} hours={p.hours} />
         : <List key={channel} channel={channel} title={c.title} held={!!c.held} hours={p.hours} onBusy={setBusy} />}
     </>
   );
@@ -269,7 +269,7 @@ function List({ channel, title, held, hours, onBusy }: { channel: string; title:
           try {
             if (!r.videoId) {
               await deps.token();
-              // The server's Google Drive list may hold the same file: only one of the two may send it.
+              // The linked Google Drive folder may hold the same file: only one of the two may send it.
               const mine = await post({ action: "claim", channel, size: r.file.size }, QUEUE);
               if (!mine.ok) throw mine.status === 409 ? new Refused(mine.error!) : new Halt(mine.error ?? "The list couldn't be checked.");
               const v = await sendVideo(deps, r, whole(files.current.get(key)!), {
