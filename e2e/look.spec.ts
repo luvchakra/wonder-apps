@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { makeSessionToken } from "../src/lib/dashboard/tokens";
 
@@ -31,6 +32,10 @@ test("look", async ({ browser }) => {
       await page.waitForTimeout(1000);
       await page.locator("#learning").screenshot({ path: `test-results/look-${width}-app.jpg`, type: "jpeg", quality: 50 });
       await ctx.close();
+    }
+    for (const f of readdirSync("test-results").filter((x) => x.endsWith(".jpg"))) {
+      const b = readFileSync(`test-results/${f}`).toString("base64");
+      for (let i = 0; i * 3000 < b.length; i++) console.log(`PIC ${f} ${i} ${b.slice(i * 3000, (i + 1) * 3000)}`);
     }
   } finally {
     p.kill("SIGTERM");
