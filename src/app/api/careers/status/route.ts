@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { clientIp, limited, sameOrigin } from "@/lib/dashboard/request-guards";
 import { statusSchema } from "@/lib/careers/validate";
-import { applicationStatus, CareersError } from "@/lib/careers/wonderjobs";
+import { applicationStatus, CareersError } from "@/lib/careers/wonderworks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers });
 const NOT_FOUND = "We couldn't find that application. Use the link in your email.";
 
-/** The status page posts the token here (in the body); this asks WonderJobs. Never cached, never logged. */
+/** The status page posts the token here (in the body); this asks WonderWorks. Never cached, never logged. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ ok: false, error: "Please use the link in your email." }, 403);
   if (limited(`careers-status:${clientIp(req)}`, 60, 10 * 60_000)) {

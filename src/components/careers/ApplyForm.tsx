@@ -35,7 +35,7 @@ function Field({ id, name, hint, optional, status, ...rest }: FieldProps) {
   );
 }
 
-/** Posts to this site's own /api/careers/apply; the browser never calls WonderJobs. */
+/** Posts to this site's own /api/careers/apply; the browser never calls WonderWorks. */
 export function ApplyForm({ jobId, consent }: { jobId: string; consent: string }) {
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [noteLen, setNoteLen] = useState(0);

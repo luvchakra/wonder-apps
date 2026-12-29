@@ -78,9 +78,9 @@ export function parseWonderHome(md: string): ParsedTracker {
   return { rows, lastUpdated, currentFocus: null };
 }
 
-export function parseWonderJobs(md: string): ParsedTracker {
-  const table = need(findTable(md, ["Epic", "Done", "Partial", "Backlog", "Status"]), "wonderjobs at-a-glance table");
-  if (table.length === 0) throw new Error("wonderjobs: at-a-glance table matched but had no rows");
+export function parseWonderWorks(md: string): ParsedTracker {
+  const table = need(findTable(md, ["Epic", "Done", "Partial", "Backlog", "Status"]), "wonderworks at-a-glance table");
+  if (table.length === 0) throw new Error("wonderworks: at-a-glance table matched but had no rows");
   const rows: ProgressRow[] = table.map((c) => {
     const [epic, done, partial, backlog, statusRaw] = c;
     const idMatch = epic.match(/^(\d+)\.\s*(.+)$/);
@@ -94,7 +94,7 @@ export function parseWonderJobs(md: string): ParsedTracker {
     const d = Number(done);
     const p = Number(partial);
     const b = Number(backlog);
-    if (![d, p, b].every(Number.isFinite)) throw new Error(`wonderjobs: non-numeric row for ${epic}`);
+    if (![d, p, b].every(Number.isFinite)) throw new Error(`wonderworks: non-numeric row for ${epic}`);
     return { id, name, total: d + p + b, done: d, partial: p, notStarted: b, setAside: 0, status, note: note || undefined };
   });
   const lu = md.match(/^_Last updated:\s*([\d-]+)\s*—\s*(.+?)_\s*$/m);
@@ -212,7 +212,7 @@ export function parseWonderCreator(md: string): ParsedTracker {
 
 export const TRACKER_SOURCES: Record<string, { raw: string; parse: (md: string) => ParsedTracker }> = {
   wonderhome: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-home/main/docs/PROGRESS.md", parse: parseWonderHome },
-  wonderjobs: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-jobs/main/docs/PROGRESS.md", parse: parseWonderJobs },
+  wonderworks: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-jobs/main/docs/PROGRESS.md", parse: parseWonderWorks },
   wonderark: { raw: "https://raw.githubusercontent.com/luvchakra/founder-collab/main/docs/PROGRESS-TRACKER.md", parse: parseWonderArk },
   wonderid: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-agent/main/docs/PROGRESS.md", parse: parseWonderID },
   wondercreator: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-creator/main/docs/progress.md", parse: parseWonderCreator },

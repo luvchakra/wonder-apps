@@ -73,10 +73,10 @@ export default defineConfig({
       PROGRESS_WRITE_KEY: "",
       CONNECTIONS_KEY_SECRET: "",
       CONNECTIONS_WORKER_KEY: "",
-      // Never reach WonderJobs: with no key, /careers shows its not-set-up state.
-      WONDERJOBS_CAREERS_KEY: "",
+      // Never reach WonderWorks: with no key, /careers shows its not-set-up state.
+      WONDERWORKS_CAREERS_KEY: "",
       WONDERHOME_DATABASE_URL: "",
-      WONDERJOBS_DATABASE_URL: "",
+      WONDERWORKS_DATABASE_URL: "",
       WONDERCREATOR_DATABASE_URL: "",
       WONDERARK_DATABASE_URL: "",
       WONDERID_DATABASE_URL: "",

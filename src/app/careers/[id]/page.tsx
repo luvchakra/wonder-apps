@@ -9,13 +9,13 @@ import { ShareButton } from "@/components/careers/ShareButton";
 import { CareersShell, JobFacts, Notice, PlainText, Skills } from "@/components/careers/parts";
 import { site } from "@/content/site";
 import { consentText, employmentType } from "@/lib/careers/copy";
-import { CareersError, getJob } from "@/lib/careers/wonderjobs";
+import { CareersError, getJob } from "@/lib/careers/wonderworks";
 
 export const dynamic = "force-dynamic";
 
 type Loaded = { state: "ok"; job: Awaited<ReturnType<typeof getJob>>["job"]; site: Awaited<ReturnType<typeof getJob>>["site"] } | { state: "closed" | "not_configured" | "unavailable" };
 
-// One WonderJobs call per request, shared by the metadata and the page.
+// One WonderWorks call per request, shared by the metadata and the page.
 const load = cache(async (id: string): Promise<Loaded> => {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return { state: "closed" };
   try {

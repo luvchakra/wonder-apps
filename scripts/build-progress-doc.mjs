@@ -68,7 +68,8 @@ async function read(repo, file) {
   if (localRoot) return readFile(path.join(localRoot, repo, file), "utf8");
   const res = await fetch(`${RAW}/${repo}/main/${file}`, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`${repo}/${file}: HTTP ${res.status}`);
-  return res.text();
+  // The app was called WonderJobs until 2026-12-25, and its files may still say so.
+  return (await res.text()).replace(/\bWonder ?Jobs\b/g, "WonderWorks");
 }
 
 /** Lists a repo directory's `.md` files directly, so a stale hand-maintained
@@ -117,12 +118,12 @@ const products = [
     },
   },
   {
-    slug: "wonderjobs", name: "WonderJobs", repo: "wonder-jobs", groupLabel: "Area",
+    slug: "wonderworks", name: "WonderWorks", repo: "wonder-jobs", groupLabel: "Area",
     sources: ["docs/IMPLEMENTATION_TRACKER.md", "docs/PROGRESS.md"],
     async load() {
       const md = await read(this.repo, "docs/IMPLEMENTATION_TRACKER.md");
       const t = tables(md, ["ID", "Area", "Requirement", "Status", "Notes"])[0];
-      if (!t) throw new Error("wonderjobs: requirement table missing");
+      if (!t) throw new Error("wonderworks: requirement table missing");
       const byArea = new Map();
       for (const [id, area, req, status, notes] of t.rows) {
         if (!byArea.has(area)) byArea.set(area, []);
@@ -229,7 +230,7 @@ function tally(stories) {
 const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
 const icon = (s) => ({ "Done": "✅", "In progress": "🟡", "Not started": "⬜", "Deferred": "⏸️", "Superseded": "🔁", "Unverified": "❔", "Blocked": "⛔", "Set aside": "⏸️" }[s] ?? "•");
 
-const ORDER = ["wonderhome", "wonderjobs", "wondercreator", "wonderark", "wonderid"];
+const ORDER = ["wonderhome", "wonderworks", "wondercreator", "wonderark", "wonderid"];
 products.sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug));
 const results = [];
 for (const p of products) {

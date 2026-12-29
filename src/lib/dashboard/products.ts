@@ -1,4 +1,4 @@
-import { getStartups, publicSlug } from "@/lib/content/load";
+import { getStartups } from "@/lib/content/load";
 import { waysOfWise } from "@/content/ways-of-wise";
 import { APP_TABS } from "./menu";
 import { apps } from "./registry";
@@ -17,7 +17,7 @@ export async function dashProducts(): Promise<DashProduct[]> {
     return null;
   });
   return apps.map((a) => {
-    const s = a.slug === waysOfWise.slug ? waysOfWise : list?.find((x) => x.slug === publicSlug(a.slug));
+    const s = a.slug === waysOfWise.slug ? waysOfWise : list?.find((x) => x.slug === a.slug);
     return { slug: a.slug, name: s?.name ?? APP_TABS.find((t) => t.slug === a.slug)?.name ?? a.slug, oneLiner: s?.oneLiner ?? null };
   });
 }

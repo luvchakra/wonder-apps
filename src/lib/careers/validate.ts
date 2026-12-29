@@ -16,7 +16,7 @@ const https = (max: number) =>
 
 const optional = <T extends z.ZodType>(s: T) => z.union([z.literal(""), s]).optional();
 
-/** What the apply form may send. Trimmed and length-checked here before anything goes to WonderJobs. */
+/** What the apply form may send. Trimmed and length-checked here before anything goes to WonderWorks. */
 export const applicationSchema = z.object({
   jobId: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/, "Unknown position."),
   name: z.string().trim().min(2, "Please enter your full name.").max(120, "That name is too long."),

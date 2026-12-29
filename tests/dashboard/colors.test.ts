@@ -30,6 +30,5 @@ test("no two apps have colours that can be mistaken for each other, and all show
       }
   const light = (hex: string) => mul([[0.2126, 0.7152, 0.0722], [0, 0, 0], [0, 0, 0]], linear(hex))[0] + 0.05;
   for (const [a, x] of apps) assert.ok(light(x) / light("#1a1a19") >= 3, a);
-  const slug = (id: string) => (id === "wonderworks" ? "wonderjobs" : id);
-  for (const a of APPS) assert.equal(a.color, APP_COLORS[slug(a.id)], a.name);
+    for (const a of APPS) assert.equal(a.color, APP_COLORS[a.id], a.name);
 });

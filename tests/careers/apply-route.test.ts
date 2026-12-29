@@ -5,7 +5,7 @@ import { forgetKeyMemo } from "../../src/lib/careers/key";
 import { captureLogs, json, KEY, scriptedFetch } from "./helpers";
 
 process.env.PROGRESS_WRITE_KEY = "";
-process.env.WONDERJOBS_CAREERS_KEY = KEY;
+process.env.WONDERWORKS_CAREERS_KEY = KEY;
 
 let ip = 0;
 const valid = { jobId: "job_1", name: "Asha Rao", email: "asha@example.invalid", resumeUrl: "https://drive.google.com/file/d/x", consent: true };
@@ -30,7 +30,7 @@ async function withFetch<T>(script: Parameters<typeof scriptedFetch>[0], fn: () 
 
 beforeEach(() => forgetKeyMemo());
 
-test("validation: required fields, https links, lengths and consent are checked before WonderJobs", async () => {
+test("validation: required fields, https links, lengths and consent are checked before WonderWorks", async () => {
   const bad = [
     { ...valid, name: " " },
     { ...valid, email: "nope" },
@@ -47,14 +47,14 @@ test("validation: required fields, https links, lengths and consent are checked 
   }
 });
 
-test("a filled honeypot pretends success and never calls WonderJobs", async () => {
+test("a filled honeypot pretends success and never calls WonderWorks", async () => {
   const { result, calls } = await withFetch([], () => POST(req({ ...valid, website: "https://spam.example" })));
   assert.equal(result!.status, 200);
   assert.deepEqual(await result!.json(), { ok: true });
   assert.equal(calls.length, 0);
 });
 
-test("success only on a 200 from WonderJobs; the body is forwarded trimmed and never logged", async () => {
+test("success only on a 200 from WonderWorks; the body is forwarded trimmed and never logged", async () => {
   const { result, calls, logs } = await withFetch([json(200, { ok: true, id: "app_1" })], () => POST(req({ ...valid, name: "  Asha Rao  ", phone: "", coverNote: "Hello" })));
   assert.equal(result!.status, 200);
   assert.match(calls[0].url, /\/api\/careers\/v1\/jobs\/job_1\/applications$/);

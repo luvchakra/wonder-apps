@@ -1,12 +1,13 @@
 import "server-only";
+import { setting } from "@/lib/app-key";
 import { restRpc } from "@/lib/content/supabase";
 import { decrypt, encrypt, encryptionReady } from "./crypto";
 
 /**
- * The WonderJobs career-site key. Stored encrypted in WonderApps' database (migration 0006),
- * set from /dashboard/careers by a signed-in admin; WONDERJOBS_CAREERS_KEY is only a fallback
+ * The WonderWorks career-site key. Stored encrypted in WonderApps' database (migration 0006),
+ * set from /dashboard/careers by a signed-in admin; WONDERWORKS_CAREERS_KEY is only a fallback
  * when the database has none. The plain key never leaves the server: callers outside this
- * module and the WonderJobs client only ever see the mask.
+ * module and the WonderWorks client only ever see the mask.
  */
 
 export const KEY_PATTERN = /^wjcs_[A-Za-z0-9_-]{16,200}$/;
@@ -30,7 +31,7 @@ async function readStored(): Promise<Stored | null> {
   return rows[0] ?? null;
 }
 
-/** The key to call WonderJobs with. The reason is for admins only, never for visitors. */
+/** The key to call WonderWorks with. The reason is for admins only, never for visitors. */
 export async function resolveKey(): Promise<ResolvedKey> {
   if (memo && Date.now() - memo.at < MEMO_MS) return memo.value;
   let value: ResolvedKey;
@@ -48,10 +49,10 @@ export async function resolveKey(): Promise<ResolvedKey> {
     value = { key: null, reason: "" };
   }
   if (!value.key) {
-    const env = (process.env.WONDERJOBS_CAREERS_KEY ?? "").trim();
+    const env = (setting("WONDERWORKS_CAREERS_KEY") ?? "").trim();
     value = KEY_PATTERN.test(env)
       ? { key: env, source: "environment" }
-      : { key: null, reason: dbProblem || "No WonderJobs career-site key is saved. Paste one in the dashboard under Careers." };
+      : { key: null, reason: dbProblem || "No WonderWorks career-site key is saved. Paste one in the dashboard under Careers." };
   }
   memo = { at: Date.now(), value };
   return value;

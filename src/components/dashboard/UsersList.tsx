@@ -19,9 +19,9 @@ const moment = (iso: string | null) => (iso ? `${date(iso)}, ${new Date(iso).toL
 const shown = (v: string | number | boolean) => (typeof v === "boolean" ? (v ? "Yes" : "No") : typeof v === "number" ? v.toLocaleString("en-IN") : /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:?\d\d)$/.test(v) ? moment(v) : v);
 const COLUMNS = "sm:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]";
 
-function Row({ u, app }: { u: User; app?: App }) {
+function Row({ u, app, name }: { u: User; app?: App; name: string }) {
   const facts: [string, string][] = [
-    ["App", app?.name ?? u.app],
+    ["App", name],
     ["Email", u.email ?? (u.name ? "Not known" : unnamed(u))],
     ["Joined", moment(u.joined)],
     ["Last seen", moment(u.seen)],
@@ -116,7 +116,7 @@ export function UsersList({ apps, only, start }: { apps: App[]; only: string | n
         </select>
         <p role="status" className="text-sm sm:ml-auto" style={ink3}>{busy ? "Reading the apps…" : data && !(unread.length === data.apps.length) ? `${data.total.toLocaleString("en-IN")} ${data.total === 1 ? "user" : "users"}` : ""}</p>
       </div>
-      {!only || only === "wonderjobs" ? <p className="mb-4 text-xs" style={ink3}>WonderWorks lists only adults who agreed to its privacy notice, so it can show fewer than the Overview.</p> : null}
+      {!only || only === "wonderworks" ? <p className="mb-4 text-xs" style={ink3}>WonderWorks lists only adults who agreed to its privacy notice, so it can show fewer than the Overview.</p> : null}
       {show === "all" ? null : <p className="mb-4 text-xs" style={ink3}>{show === "new" ? "Read just now, so it can be ahead of the Overview. For WonderArk and WonderID the Overview counts new businesses; this list has their people." : "By the last time each app saw them. The Overview counts only people who did something in the app, so it can be lower."}</p>}
       {!only && data ? (
         <ul aria-label="Users per app" className="mb-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
@@ -133,7 +133,7 @@ export function UsersList({ apps, only, start }: { apps: App[]; only: string | n
           {data.users.length ? (
             <>
               <div aria-hidden className={`hidden gap-x-4 px-2 pb-2 text-xs font-medium sm:grid ${COLUMNS}`} style={ink3}><span>User</span><span>Joined</span><span>Last seen</span><span>Plan and status</span></div>
-              <ul aria-label="People">{data.users.map((u) => <Row key={`${u.app} ${u.id}`} u={u} app={only ? undefined : app(u.app)} />)}</ul>
+              <ul aria-label="People">{data.users.map((u) => <Row key={`${u.app} ${u.id}`} u={u} app={only ? undefined : app(u.app)} name={app(u.app)?.name ?? u.app} />)}</ul>
             </>
           ) : unread.length < data.apps.length ? <Empty>{q || show !== "all" ? "Nobody matches that." : page > 1 ? "Nobody on this page." : "No users yet."}</Empty> : null}
           {unread.length ? (

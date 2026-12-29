@@ -1,8 +1,9 @@
 import "server-only";
+import { setting } from "@/lib/app-key";
 import { resolveKey } from "./key";
 
 /**
- * The only code that talks to WonderJobs (https://works.wonderapps.biz), which runs the careers
+ * The only code that talks to WonderWorks (https://works.wonderapps.biz), which runs the careers
  * pipeline: jobs, applications, emails, decisions and deletion. WonderApps stores no applicant
  * data; it shows the jobs and forwards what an applicant submits.
  *
@@ -14,12 +15,12 @@ import { resolveKey } from "./key";
 export const DEFAULT_BASE_URL = "https://works.wonderapps.biz";
 const TIMEOUT_MS = 8_000;
 const LIST_TTL_MS = 60_000;
-/** The job list is asked for at most once an hour, however many visitors and servers there are: each call costs WonderJobs server time. */
+/** The job list is asked for at most once an hour, however many visitors and servers there are: each call costs WonderWorks server time. */
 export const JOBS_TAG = "careers";
 const LIST_CACHE = { revalidate: 3600, tags: [JOBS_TAG] };
 
-/** WONDERJOBS_BASE_URL may point at another *.wonderapps.biz host (tests, staging); anything else is ignored. */
-export function baseUrl(override = process.env.WONDERJOBS_BASE_URL): string {
+/** WONDERWORKS_BASE_URL may point at another *.wonderapps.biz host (tests, staging); anything else is ignored. */
+export function baseUrl(override = setting("WONDERWORKS_BASE_URL")): string {
   if (!override) return DEFAULT_BASE_URL;
   try {
     const u = new URL(override);
@@ -28,7 +29,7 @@ export function baseUrl(override = process.env.WONDERJOBS_BASE_URL): string {
   } catch {
     /* fall through */
   }
-  console.warn("[careers] WONDERJOBS_BASE_URL ignored: only https://*.wonderapps.biz is allowed");
+  console.warn("[careers] WONDERWORKS_BASE_URL ignored: only https://*.wonderapps.biz is allowed");
   return DEFAULT_BASE_URL;
 }
 
