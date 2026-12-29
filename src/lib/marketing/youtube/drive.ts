@@ -38,6 +38,8 @@ async function bytes(d: Access, id: string, from: number, to: number, signal?: A
 const FOLDER = "application/vnd.google-apps.folder";
 /** A file or folder with these words in its name is never touched, nor anything inside it. */
 const NOT = /not for posting|do not post|don.?t post/i;
+/** A video whose own name, or a folder or zip around it, says this is shown but not sent. In other files' names it means nothing. */
+export const ON_HOLD = /\bon hold\b/i;
 type Raw = { id: string; name: string; mimeType: string; size?: string; md5Checksum?: string; trashed?: boolean; parents?: string[] };
 const found = (f: Raw): Found => ({ id: f.id, name: f.name.slice(0, 200), mimeType: f.mimeType, size: Number(f.size ?? 0), check: f.md5Checksum ?? "", parent: f.parents?.[0] ?? "" });
 
@@ -89,7 +91,7 @@ export async function listFolder(d: Access, root: string): Promise<Found[]> {
       const r = JSON.parse((await get(d, `${FILES}?q=${q}&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,mimeType,size,md5Checksum,parents)${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`)).text) as { files?: Raw[]; nextPageToken?: string };
       for (const f of r.files ?? []) {
         if (NOT.test(f.name)) continue;
-        const held = !!seen.get(f.parents?.[0] ?? "") || /\bon hold\b/i.test(f.name);
+        const held = !!seen.get(f.parents?.[0] ?? "") || ON_HOLD.test(f.name);
         if (f.mimeType !== FOLDER) out.push({ ...found(f), held });
         else if (!seen.has(f.id)) { seen.set(f.id, held); next.push(f.id); }
       }
@@ -136,7 +138,7 @@ async function entries(d: Access, id: string, size: number): Promise<Entry[]> {
 export async function listZip(d: Access, zip: Found): Promise<Found[]> {
   return (await entries(d, zip.id, zip.size)).map((e) => ({
     id: `${zip.id}!${e.name}`, name: last(e.name).slice(0, 200), mimeType: TYPES[last(e.name).split(".").pop()!.toLowerCase()] ?? "application/octet-stream",
-    size: e.size, check: `${e.crc}-${e.size}`, parent: `${zip.id}!${e.name.slice(0, -last(e.name).length)}`, held: zip.held,
+    size: e.size, check: `${e.crc}-${e.size}`, parent: `${zip.id}!${e.name.slice(0, -last(e.name).length)}`, held: zip.held || ON_HOLD.test(e.name),
   }));
 }
 

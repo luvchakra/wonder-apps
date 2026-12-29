@@ -21,6 +21,10 @@ const BY = "Automatic upload";
 /** The platform ends a run after 300 seconds. */
 const WORK_MS = 225_000;
 const LEASE_MS = 330_000;
+/** A reading for a page that was opened takes some seconds. If it dies, the next run goes on after this. */
+const READ_MS = 120_000;
+/** A page that is opened has the folder read again when the last reading is older than this. */
+const FRESH_MS = 5 * 60_000;
 /** A channel's own daily limit has no known end, so it is tried again now and then. */
 const LIMIT_MS = 3 * 3_600_000;
 /** After this many runs without an answer the founder is told. */
@@ -69,7 +73,12 @@ export async function runUploads({ net = serverNet, now = Date.now, wait = pause
   let sent = 0;
   if (!q.folders.length) return { state: "nothing", sent, news };
   // Whoever writes this first has the run; for the other the record has moved on.
-  if (!(await saveRun((x) => (working(x.run, now()) ? null : { until: now() + LEASE_MS })))) return { state: "busy", sent, news };
+  for (let reading = false; !(await saveRun((x) => { reading = x.run.reading; return working(x.run, now()) ? null : { until: now() + LEASE_MS, reading: false }; })); ) {
+    // A page that was opened only reads, for seconds: this run waits for it rather than miss its turn.
+    if (!reading || signal.aborted) return { state: "busy", sent, news };
+    await wait(5_000, signal);
+  }
+  q = await readQueue();
 
   const hold: Run["hold"] = {}, problem: Run["problem"] = {}, away: Run["away"] = {};
   const again = async () => (q = await readQueue());
@@ -231,6 +240,28 @@ export async function runSoon(o: Opts = {}): Promise<Ran> {
   }
 }
 
+/** Whether opening the page has the folder read again: not while it is paused, held, limited or being worked on. */
+const stale = (q: Queue, channel: string, now: number) => {
+  const f = q.folders.find((x) => x.channel === channel);
+  return !!f && !f.paused && now - f.read > FRESH_MS && !working(q.run, now) && (q.run.hold[channel] ?? 0) <= now && !heldChannel(q.m, channel);
+};
+/** Reads one folder for a page that was opened, and nothing else: no upload, no move, nothing made public, no email. */
+async function readOnly(channel: string, net: Net, now: () => number): Promise<Done> {
+  const until = now() + READ_MS;
+  if (!(await saveRun((x) => (stale(x, channel, now()) ? { until, reading: true } : null)))) return { ok: true };
+  try {
+    const q = await readQueue();
+    const f = q.folders.find((x) => x.channel === channel);
+    if (f) {
+      await readFolder(f, reads(q.link, net), now(), true);
+      await settle(channel, BY, now());
+    }
+    return { ok: true };
+  } finally {
+    await saveRun((x) => (x.run.reading && x.run.until === until ? { until: 0, reading: false } : null)).catch(() => console.error("[uploads] the end of a reading wasn't saved; the next run starts when its time is over"));
+  }
+}
+
 /* What the founder asks for on the page ------------------------------------------------------- */
 /** Whether the server has something to do at once after this order. */
 export const starts = (o: Order) => ["link", "settings", "look", "now", "extras"].includes(o.action) || (o.action === "pause" && !o.paused) || (o.action === "save" && ("hold" in o.patch || "picture" in o.patch));
@@ -258,6 +289,7 @@ export async function obey(o: Order, actor: string, browser: Kept, { net = serve
       await saveRun((x) => ({ problem: { ...x.run.problem, [o.channel]: "" } }), actor);
       return { ok: true };
     }
+    if (o.action === "read") return await readOnly(o.channel, net, now);
     if (o.action === "save" || o.action === "now") {
       const q = await readQueue();
       const i = q.items.find((x) => x.id === o.id);
@@ -335,6 +367,8 @@ export function shown(q: Queue, channel: string, now: number) {
     /** The address the folder is shared with. */
     reader: q.link.reader?.email ?? "",
     busy: working(q.run, now),
+    /** Opening the page asks for a reading. */
+    stale: stale(q, channel, now),
     problem: q.run.problem[channel] ?? "",
     /** When the channel is tried again after a limit. */
     until: (q.run.hold[channel] ?? 0) > now ? q.run.hold[channel] : null,
