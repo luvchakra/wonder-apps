@@ -64,6 +64,26 @@ function one(app: AppDashboard, m: MetricDef, w: Window): MetricResult {
 export function demoSnapshot(app: AppDashboard, w: Window): AppSnapshot {
   const results: Record<string, MetricResult> = {};
   for (const m of app.metrics) results[m.id] = one(app, m, w);
+  if (app.slug === "wonderworks") Object.assign(results, look(w));
   results[OWN_ACCOUNTS] = { id: OWN_ACCOUNTS, kind: "stat", value: 0, prev: null };
   return { slug: app.slug, status: "ok", note: "Demo data", results, fetchedAt: new Date().toISOString() };
+}
+
+function look(w: Window): Record<string, MetricResult> {
+  const days = daysIn(w).slice(-7);
+  const st = (id: string, value: number | null, prev: number | null = null) => [id, { id, kind: "stat", value, prev } as MetricResult] as const;
+  const tb = (id: string, rows: { label: string; note?: string; values: (number | null)[] }[]) => [id, { id, kind: "table", rows } as MetricResult] as const;
+  return Object.fromEntries([
+    st("skillup-learners", 23, w.days === 7 ? 15 : null), st("skillup-came-back", 39.1, w.days === 7 ? 33 : null), st("skillup-lessons-finished", 118, w.days === 7 ? 131 : null), st("skillup-minutes", 1460), st("skillup-tests", 31), st("skillup-certificates", 4, w.days === 7 ? 0 : null), st("skillup-on-phone", 61), st("skillup-recorded-days", 7), st("skillup-age", 15),
+    tb("skillup-improve", [{ label: "Learners leave Identity and Access Management Fundamentals at lesson 3.2", note: "5 of the 8 who stopped were on “Joiner, mover and leaver processes”. Shorten it, or split it.", values: [] }, { label: "41 open courses haven't been started by anyone", note: "Excel for Analysts, Quantum Programming, SAP S/4HANA Basics and 38 more. Move the ones that matter up the list.", values: [] }]),
+    tb("skillup-working", [{ label: "Learners come back", note: "9 of 23 learned on more than one day.", values: [] }]),
+    ["skillup-learners-per-day", { id: "skillup-learners-per-day", kind: "series", points: days.map((day, i) => ({ day, value: [3, 5, 2, 0, 6, 8, 4][i] })) } as MetricResult],
+    ["skillup-funnel", { id: "skillup-funnel", kind: "funnel", steps: [["Members", 96], ["Started a course", 34], ["Finished a lesson", 27], ["Finished a course", 6], ["Earned a certificate", 4]].map(([label, value]) => ({ label, value })) } as MetricResult],
+    tb("skillup-courses", [{ label: "Identity and Access Management Fundamentals", note: "5 of the 8 who stopped left at 3.2 Joiner, mover and leaver processes. 4 took the exam. Rated 4.5 of 5 by 2.", values: [14, 3, 3] }, { label: "Prompt Engineering Basics", values: [9, 2, null] }, { label: "Quantum Computing Basics", note: "2 planned it and haven't started.", values: [4, 1, 1] }]),
+    tb("skillup-unopened", Array.from({ length: 41 }, (_, i) => ({ label: `Course number ${i + 1}`, note: "Data and analysis", values: [i < 3 ? 2 : 0] }))),
+    tb("skillup-topics", [{ label: "AI and automation", values: [18, 2, 9] }, { label: "Privacy and compliance", values: [7, 1, 4] }, { label: "No topic chosen", values: [0, 2, 0] }]),
+    tb("skillup-wanted", [{ label: "Terraform", values: [4] }]),
+    tb("skillup-by-topic", [{ label: "Cybersecurity", values: [12, 20, 5] }, { label: "Data and analysis", values: [9, 3, 0] }]),
+    tb("skillup-by-kind", [{ label: "Beginner", values: [30, 22, 6] }, { label: "Intermediate", values: [10, 4, 0] }, { label: "Video", values: [32, 19, 5] }, { label: "To read", values: [12, 7, 1] }]),
+  ]);
 }
