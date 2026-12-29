@@ -71,5 +71,23 @@ test("an account whose name and address the app holds back says why", () => {
 test("a request outside the limits is refused", () => {
   const ok = { app: null, sort: "joined", page: 1, q: "" };
   assert.ok(usersRequest.safeParse(ok).success);
-  for (const bad of [{ sort: "id; drop" }, { page: 0 }, { page: 1.5 }, { q: "x".repeat(121) }, { app: 3 }]) assert.ok(!usersRequest.safeParse({ ...ok, ...bad }).success);
+  for (const bad of [{ sort: "id; drop" }, { page: 0 }, { page: 1.5 }, { q: "x".repeat(121) }, { app: 3 }, { show: "staff" }, { range: "1y" }]) assert.ok(!usersRequest.safeParse({ ...ok, ...bad }).success);
+});
+
+test("only those who joined in the chosen days, or were seen in the last 30, are listed and counted", async () => {
+  const { readUsers } = await import("../../src/lib/dashboard/users");
+  const c = new Client({ connectionString: process.env.WONDERHOME_DATABASE_URL });
+  await c.connect();
+  // One joined today, one 6 and one 7 days ago (the last 7 days start 6 days back), and one was seen 40 days ago.
+  await c.query(`CREATE OR REPLACE VIEW wonderapps_dashboard.users_list AS
+    SELECT id, name, email, joined, seen, 'Google'::text AS sign_in_method, NULL::text AS source, 'Free'::text AS plan, 'Active'::text AS status, '{}'::jsonb AS details
+    FROM (VALUES ('a', 'A'::text, 'a@example.com'::text, now(), now()), ('b', 'B', 'b@example.com', now() - interval '6 days', now() - interval '3 days'),
+      ('c', 'C', 'c@example.com', now() - interval '7 days', now() - interval '40 days'), ('d', 'D', 'd@example.com', NULL, NULL)) v (id, name, email, joined, seen)`.replace("joined, seen, 'Google'", "joined AS joined_at, seen AS last_seen_at, 'Google'"));
+  await c.end();
+  const ids = async (show: "all" | "new" | "active", range: "7d" | "30d") => {
+    const r = await readUsers({ app: "wonderhome", sort: "name", page: 1, q: "", show, range });
+    assert.equal(r.total, r.users.length);
+    return r.users.map((u) => u.id).join("");
+  };
+  assert.deepEqual([await ids("all", "7d"), await ids("new", "7d"), await ids("new", "30d"), await ids("active", "7d")], ["abcd", "ab", "abc", "ab"]);
 });

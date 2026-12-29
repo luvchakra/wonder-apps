@@ -174,6 +174,9 @@ search, three orders, and every detail of a person when the row is opened. All a
   privacy page says). Such a row reads "Hidden, joined with Google".
 - The view must leave out `wonderapps_dashboard.left_out` itself: it runs with its owner's rights, so the script below doesn't
   filter it. Only the role `wonderapps_dashboard` may read it, and it gets no right on the tables behind it.
+- It can list everyone, those who joined in the last 7, 30 or 90 days, or those seen in the last 30 (`?show=new&range=7d`,
+  `?show=active`). The numbers in the Overview's table open it that way. The Overview counts activity inside the app and, for
+  WonderArk and WonderID, new businesses, so the two can differ; the page says so.
 - An app without the view, or one that can't be reached, says so by name; it never counts as zero.
 
 ## Access
@@ -570,6 +573,8 @@ it has a page and a card on Home but never adds to the totals across products.
 - A page counts only once someone touches the screen, moves the mouse, turns its wheel or presses a key (since 29 December
   2026). Before that, programs that only open links were counted: 80 of the 83 visits of 28 December came "from YouTube, on a
   computer", used no tool, and followed twelve new videos with links to this site.
+- The dashboard shows the days from 29 December 2026 (`SHOWN_FROM`, `src/lib/usage/read.ts`). The totals of 27 and 28 December
+  stay stored; they mix in our own visits and link checks, which can't be taken out of a daily total.
 - The numbers are collected with the products' every four hours and on Refresh. Days before the first count are
   unknown, not zero, and comparisons start once the whole earlier period was counted.
 - The privacy page says all this. Change it first, with the founder's yes, before counting anything more.

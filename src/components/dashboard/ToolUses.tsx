@@ -1,6 +1,6 @@
-import { restRpc } from "@/lib/content/supabase";
-import type { SiteUsage, Window } from "@/lib/dashboard/types";
+import type { Window } from "@/lib/dashboard/types";
 import { zonedDate } from "@/lib/dashboard/window";
+import { readSiteUsage } from "@/lib/usage/read";
 import { origin, outcome, toolUses, type ToolUse } from "@/lib/usage/uses";
 import { Card } from "./parts";
 
@@ -33,7 +33,7 @@ function Line({ u }: { u: ToolUse }) {
 
 /** Each tool used on each day, one line each, with how far people got and where they came from folded away. */
 export async function ToolUses({ w }: { w: Window }) {
-  const usage = await restRpc<SiteUsage>("site_usage", { write_key: process.env.PROGRESS_WRITE_KEY ?? "", p_from: zonedDate(w.start, w.tz), p_to: zonedDate(new Date(w.end.getTime() - 1), w.tz) }).catch(() => null);
+  const usage = await readSiteUsage(process.env.PROGRESS_WRITE_KEY ?? "", zonedDate(w.start, w.tz), zonedDate(new Date(w.end.getTime() - 1), w.tz)).catch(() => null);
   const uses = usage ? toolUses(usage.rows) : [];
   return (
     <Card title="Tool use, day by day" hint="Daily totals, not people. Press a line for how far it got, the device and where they came from.">

@@ -44,7 +44,7 @@ test("a visitor's origin becomes a kind of website, never an address", () => {
   assert.equal(sourceOf("", ""), "Direct or unknown");
 });
 
-let db: { url: string; writeKey: string; stop: () => Promise<void> };
+let db: { url: string; dbUrl: string; writeKey: string; stop: () => Promise<void> };
 before(async () => {
   const { startTestDb } = await import("../../scripts/test-db.mjs");
   db = await startTestDb();
@@ -104,4 +104,17 @@ test("the totals can't be read or changed without the key", async () => {
   const call = (fn: string, body: object) => fetch(`${db.url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ write_key: "wrong", ...body }) });
   assert.ok((await call("site_usage", { p_from: "2026-01-01", p_to: "2026-12-31" })).status >= 400);
   assert.ok((await call("record_site_usage", { p_day: new Date().toISOString().slice(0, 10), p_kind: "view", p_name: "/" })).status >= 400);
+});
+
+test("the first days, which mixed in our own visits, stay stored and are left out of what the dashboard shows", async () => {
+  const { Client } = await import("pg");
+  const { readSiteUsage } = await import("../../src/lib/usage/read");
+  const c = new Client({ connectionString: db.dbUrl });
+  await c.connect();
+  await c.query("INSERT INTO private.site_usage (day, kind, name, detail, n) VALUES ('2026-12-28', 'visit', 'YouTube', 'Computer', 80), ('2026-12-30', 'visit', 'YouTube', 'Phone', 2) ON CONFLICT (day, kind, name, detail) DO UPDATE SET n = excluded.n");
+  const u = await readSiteUsage(db.writeKey, "2026-12-01", "2026-12-31");
+  assert.equal(u.since, "2026-12-29");
+  assert.deepEqual(u.rows.filter((r) => r.kind === "visit" && r.name === "YouTube").map((r) => [r.day, r.n]), [["2026-12-30", 2]]);
+  assert.equal((await c.query("SELECT n::int FROM private.site_usage WHERE day = '2026-12-28'")).rows[0].n, 80);
+  await c.end();
 });
