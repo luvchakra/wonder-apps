@@ -432,8 +432,8 @@ sees the app: its sender name, logo and colour. Only the address is shared.
 ## Marketing
 
 `/dashboard/marketing` holds YouTube and Instagram for each app: an overview (what needs you, the calendar, then one short card per app; keep it that short), the overall plan, a page per
-platform, Activities, Analysis and Controls. **It never posts anything.** Whoever posts (a person or Claude) does it on YouTube or
-Instagram, after checking the controls, and records it here.
+platform, Activities, Analysis, Controls and Upload. **Nothing goes out by itself.** Whoever posts (a person or Claude) does it on YouTube or
+Instagram, after checking the controls, and records it here; the founder can also send videos to YouTube from Upload (below).
 
 - Storage: `private.marketing_*` (migration `0018_marketing.sql`), written only by `src/lib/marketing/store.ts`.
   Records are told apart by id: `controls`, `plan`, `account-<platform>-<app>`, `activity-<id>`, `key-youtube` (one for all
@@ -492,6 +492,24 @@ Instagram, after checking the controls, and records it here.
   lower case, never anything about a person. Links on wonderapps.biz carry no tags; the apps recognise them by the
   referrer.
 - Keys are encrypted by the Connections vault. If `CONNECTIONS_KEY_SECRET` changes, enter them again.
+
+### Upload (`/dashboard/marketing/upload`)
+
+Many videos to a YouTube channel at once, each with its own words and its own date (founder's request, 2026-12-29). Code:
+`src/lib/marketing/youtube/`, `src/components/dashboard/marketing/upload.tsx`. Free: YouTube Data API v3, 100 uploads and 10,000 units a day.
+
+- Files go from the founder's browser straight to YouTube, never through this site or any storage of ours. That page alone may
+  talk to `www.googleapis.com` (`next.config.ts`), and the browser takes that rule from the page it loaded, so the page reloads itself once when it is opened from the menu.
+- Every video is uploaded as **private with `publishAt`**, and YouTube makes it public. A time under 15 minutes away is refused, and an upload still
+  running two minutes before its time is stopped, because YouTube publishes at once when a time has passed. All times are India time (`instant()` in `list.ts`), whatever the computer's clock.
+- Never twice: the upload's address is stored before the first byte, and after any break YouTube is asked what it has (`upload.ts`). Before each run the channel's
+  newest 200 videos are read, scheduled ones included: the same file (by size) is refused and the same title needs a tick. If the channel can't be read, nothing goes up.
+- The list lives in the browser's own database (`keep.ts`), without the video files: after a reload the files are added again and matched by content.
+- "Made for kids" and "Realistic AI content" are the owner's statements to YouTube: never give them a default. A text file with "(AI label on)" fills in the second, visibly.
+- The marketing pause and the channel's switch hold uploads (`heldChannel()`), asked again with every token. Hours only warn. Activities aren't changed by an upload.
+- Connecting: the founder's own Google client in Personal mode (no review, no seven-day limit; only the account that made it can use it). The client, its secret and
+  Google's lasting permission are kept only in an encrypted `HttpOnly` cookie in that browser (`connect.ts`), never in the database or a log. The page gets a token that ends within the hour.
+- Tests use a stand-in for YouTube (`tests/marketing/fake-youtube.ts`); none reaches the real one.
 
 ## Newsletters
 

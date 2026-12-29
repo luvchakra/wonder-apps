@@ -24,7 +24,7 @@ export const SHARED: Tab = {
     { label: "Overview", views: [{ label: "Summary", href: D }, { label: "Users", href: `${D}/users` }] },
     { label: "Tickets", views: [{ label: "List", href: `${D}/tickets` }, { label: "Board", href: `${D}/tickets/board` }] },
     { label: "Releases", views: [{ label: "Apps", href: `${D}/cicd` }, { label: "Change requests", href: `${D}/tickets/changes` }] },
-    { label: "Marketing", views: [{ label: "Now", href: `${D}/marketing`, at: [`${D}/marketing/activities`] }, { label: "New members", href: `${D}/marketing/members`, at: [`${D}/marketing/analysis`] }, { label: "Promotions", href: `${D}/promotions` }, { label: "Plan and rules", href: `${D}/marketing/controls`, at: [`${D}/marketing/plan`] }] },
+    { label: "Marketing", views: [{ label: "Now", href: `${D}/marketing`, at: [`${D}/marketing/activities`] }, { label: "Upload", href: `${D}/marketing/upload` }, { label: "New members", href: `${D}/marketing/members`, at: [`${D}/marketing/analysis`] }, { label: "Promotions", href: `${D}/promotions` }, { label: "Plan and rules", href: `${D}/marketing/controls`, at: [`${D}/marketing/plan`] }] },
     { label: "Plans", views: [{ label: "Go live", href: `${D}/plans` }, { label: "Go to market", href: `${D}/plans/market` }, { label: "Decks", href: `${D}/pitch` }, { label: "Documents", href: `${D}/plans/documents` }] },
     one("Website", `${D}/wonderapps`),
     { label: "Settings", views: [{ label: "Connections", href: `${D}/connections` }, { label: "Emails", href: `${D}/emails` }, { label: "Newsletter", href: `${D}/newsletter` }, { label: "More pages", href: `${D}/more` }] },

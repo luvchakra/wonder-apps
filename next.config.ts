@@ -21,6 +21,9 @@ const csp = [
 // These workers, for removing backgrounds, sharpening photos and reading text in them, may compile WebAssembly; the pages may not.
 const workerCsp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
 
+// The founder's upload page sends videos from the browser straight to YouTube, so they never pass through this site.
+const uploadCsp = csp.replace("connect-src 'self'", "connect-src 'self' https://www.googleapis.com");
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -39,6 +42,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/((?!api/).*)", headers: securityHeaders },
+      { source: "/dashboard/marketing/upload", headers: [{ key: "Content-Security-Policy", value: uploadCsp }] },
       { source: "/cutout/worker.mjs", headers: [{ key: "Content-Security-Policy", value: `${workerCsp} ${FILES_HOST}` }] },
       // Cut off from other sites, so the browser lets Remove background use several processor cores.
       { source: "/tools/remove-background", headers: [{ key: "Cross-Origin-Embedder-Policy", value: "require-corp" }] },
