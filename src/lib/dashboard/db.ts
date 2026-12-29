@@ -1,6 +1,7 @@
 import "server-only";
 import { Pool, types } from "pg";
 import { restRpc } from "@/lib/content/supabase";
+import { dbTls } from "./db-tls";
 import { demoEnabled, demoSnapshot } from "./demo";
 import { OWN_ACCOUNTS } from "./own-accounts";
 import { addDays, daysIn, zonedDate } from "./window";
@@ -36,13 +37,11 @@ export function assertReadOnlySql(sql: string, where: string) {
 }
 
 function poolFor(app: Pick<AppDashboard, "slug" | "envVar">): Pool | null {
-  const url = process.env[app.envVar];
-  if (!url) return null;
+  const connection = process.env[app.envVar];
+  if (!connection) return null;
   const existing = pools.get(app.slug);
   if (existing) return existing;
-  const local = /localhost|127\.0\.0\.1/.test(url);
-  const ca = process.env[`${app.envVar.replace(/_DATABASE_URL$/, "")}_DATABASE_CA`];
-  const ssl = local || process.env.DASHBOARD_DB_SSL === "off" ? undefined : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false };
+  const { url, ssl } = dbTls(connection, process.env[`${app.envVar.replace(/_DATABASE_URL$/, "")}_DATABASE_CA`]);
   const pool = new Pool({ connectionString: url, max: CONCURRENCY, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 6_000, query_timeout: QUERY_TIMEOUT_MS, keepAlive: true, ssl, application_name: "wonderapps-dashboard" });
   pool.on("error", () => {
     /* idle client errors must not crash the function */

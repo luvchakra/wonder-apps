@@ -208,6 +208,8 @@ What protects it:
 - **No indexing or caching.** `noindex`, `Cache-Control: no-store`, `X-Frame-Options: DENY`,
   `Referrer-Policy: no-referrer`, and `/dashboard` is disallowed in `robots.txt` and not linked
   from the public site.
+- **Verified database connections**: encrypted, and only to a server whose certificate the databases' host signed
+  (`src/lib/dashboard/db-tls.ts`; `<PRODUCT>_DATABASE_CA` replaces that certificate for one app). It ends on 26 April 2031.
 - **Least-privilege data access**: a read-only role limited to named columns, read-only
   transactions, statement timeout, `SELECT`-only queries enforced in code, no user input in SQL,
   labels that look like email addresses are blanked before display.
