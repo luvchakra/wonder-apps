@@ -27,10 +27,10 @@ export const DEV_SOURCES: Record<string, { repo: string; docs: DevDoc[] }> = {
     ],
   },
   wonderworks: {
-    repo: "wonder-jobs",
+    repo: "wonder-works",
     docs: [
-      { label: "Progress by epic", repo: "wonder-jobs", path: "docs/PROGRESS.md" },
-      { label: "Implementation tracker (every requirement)", repo: "wonder-jobs", path: "docs/IMPLEMENTATION_TRACKER.md" },
+      { label: "Progress by epic", repo: "wonder-works", path: "docs/PROGRESS.md" },
+      { label: "Implementation tracker (every requirement)", repo: "wonder-works", path: "docs/IMPLEMENTATION_TRACKER.md" },
     ],
   },
   wondercreator: {
