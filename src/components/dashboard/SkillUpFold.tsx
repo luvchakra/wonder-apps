@@ -7,11 +7,10 @@ import { addDays, zonedDate } from "@/lib/dashboard/window";
 import { MetricBody } from "./AppView";
 import { TAP } from "./AppsTable";
 import { DeltaChip, Empty, Fold } from "./parts";
+import { asOfLabel } from "./StoreNotice";
 
 const soft = { color: "var(--d-ink-3)" };
 const NUMBERS = ["skillup-learners", "skillup-came-back", "skillup-lessons-finished", "skillup-minutes", "skillup-tests", "skillup-certificates"];
-/** WonderWorks works the totals out every few hours; older than this, the page says so. */
-const OLD_HOURS = 12;
 
 /** The overview's folded part on Skill Up, WonderWorks' courses: how they are used, what to improve and what to plan. */
 export function SkillUpFold({ snap, w, range }: { snap: AppSnapshot | undefined; w: Window; range: string }) {
@@ -40,6 +39,7 @@ export function SkillUpFold({ snap, w, range }: { snap: AppSnapshot | undefined;
 
 function Inside({ snap, w, range, age, def }: { snap: AppSnapshot; w: Window; range: string; age: number; def: (id: string) => MetricDef }) {
   const app = appBySlug("wonderworks")!;
+  const countedAt = new Date(Date.parse(snap.fetchedAt) - age * 3_600_000).toISOString();
   const recorded = result(snap, "skillup-recorded-days", "stat")?.value ?? null;
   const from = recorded == null ? null : addDays(zonedDate(new Date(snap.fetchedAt), "Asia/Kolkata"), 1 - recorded);
   const short = from != null && from > zonedDate(w.start, w.tz);
@@ -71,9 +71,8 @@ function Inside({ snap, w, range, age, def }: { snap: AppSnapshot; w: Window; ra
           })}
         </dl>
         <p className="mt-4 max-w-2xl text-xs leading-relaxed" style={soft}>
-          Totals only, never who. Our own and test accounts are left out.{" "}
+          Counted on {asOfLabel(countedAt, w.tz)}. Totals only, never who. Our own and test accounts are left out.{" "}
           {from == null ? "Daily records haven't started yet, so these six stay empty or at zero." : short ? `Daily records began on ${shortDay(from)}, so these six count from then, not the full ${w.days} days.` : ""}
-          {age > OLD_HOURS ? ` WonderWorks last worked these out ${formatValue(age, "hours")} before this reading.` : ""}
         </p>
       </div>
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-2">{part("skillup-improve")}{part("skillup-working")}</div>

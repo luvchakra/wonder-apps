@@ -373,10 +373,11 @@ BEGIN
 END $$;
 
 -- How Skill Up's courses are used: finished totals in eight views, WonderWorks' own too. Never who, never what anyone typed.
+-- The ninth, skill_up_ask, holds the key with which Refresh asks for a fresh count. It allows that and nothing else.
 DO $$
 DECLARE v text;
 BEGIN
-  FOREACH v IN ARRAY ARRAY['status', 'periods', 'days', 'funnel', 'courses', 'findings', 'topics', 'wanted'] LOOP
+  FOREACH v IN ARRAY ARRAY['status', 'periods', 'days', 'funnel', 'courses', 'findings', 'topics', 'wanted', 'ask'] LOOP
     IF to_regclass('wonderapps_dashboard.skill_up_' || v) IS NULL THEN
       RAISE NOTICE 'wonderapps_dashboard.skill_up_% does not exist yet: skipped', v;
     ELSE

@@ -4,6 +4,7 @@ import pg from "pg";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SkillUpFold } from "@/components/dashboard/SkillUpFold";
+import { asOfLabel } from "@/components/dashboard/StoreNotice";
 import { wonderworks } from "@/lib/dashboard/apps/wonderworks";
 import { skillUp } from "@/lib/dashboard/apps/wonderworks-skillup";
 import type { AppSnapshot, Window } from "@/lib/dashboard/types";
@@ -64,6 +65,8 @@ const rows = (s: AppSnapshot, id: string) => {
   const r = s.results[id];
   return r?.kind === "table" ? r.rows : assert.fail(JSON.stringify(r));
 };
+/** The day and time some hours ago, as the page writes it; the count and this may fall either side of a minute, so only the hour. */
+const clock = (hours: number) => asOfLabel(new Date(Date.now() - hours * 3_600_000).toISOString(), TZ).slice(0, -3);
 const week = () => lastDays(7, TZ);
 const html = (snap: AppSnapshot | undefined, w = week()) => renderToStaticMarkup(createElement(SkillUpFold, { snap, w, range: "7d" }));
 
@@ -91,7 +94,8 @@ test("every number is read for its own period, with the time before only when it
   assert.deepEqual(stat(s, "skillup-came-back"), [25, 50]);
   assert.deepEqual(stat(s, "skillup-on-phone"), [62.5, null]);
   assert.deepEqual(stat(s, "skillup-recorded-days"), [10, null]);
-  assert.deepEqual(stat(s, "skillup-age"), [3, null]);
+  const age = s.results["skillup-age"];
+  assert.ok(age.kind === "stat" && Math.abs(age.value! - 3) < 0.01);
   const month = await collect(lastDays(30, TZ));
   assert.deepEqual(stat(month, "skillup-learners"), [10, null]);
   assert.deepEqual(rows(month, "skillup-improve").map((r) => r.label), ["Only for 30 days"]);
@@ -121,10 +125,10 @@ test("the page folds it, says when daily records began, and a number not known i
   assert.equal(says(shown, "<details open"), false);
   assert.equal(says(shown, "10 learners: usage, what to improve, what to plan"), true);
   assert.match(shown.match(/Daily records began[^<]*/)?.[0] ?? "", /began on \d+ \w+, so these six count from then, not the full 30 days/);
-  assert.equal(says(shown, "last worked these out"), false);
+  assert.equal(says(shown, `Counted on ${clock(3)}`), true);
   assert.equal(says(html(await collect(week())), "Daily records began"), false);
   await c.query(`update ${V}status set updated_at = now() - interval '20 hours'; delete from ${V}periods where days = 30`);
   const old = html(await collect(month), month);
-  assert.equal(says(old, "last worked these out 20 h before this reading"), true);
+  assert.equal(says(old, `Counted on ${clock(20)}`), true);
   assert.equal(says(old, ">—<"), true);
 });
