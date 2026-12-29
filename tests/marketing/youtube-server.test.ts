@@ -5,8 +5,8 @@ import { strToU8, zipSync } from "fflate";
 import { sealKept, SERVER, type Kept } from "../../src/lib/marketing/youtube/connect";
 import { PART } from "../../src/lib/marketing/youtube/drive";
 import { inIndia, instant } from "../../src/lib/marketing/youtube/list";
-import { order, readQueue, saveLink, type Item } from "../../src/lib/marketing/youtube/queue";
-import { choices, fileFor, obey, runSoon, runUploads, shown } from "../../src/lib/marketing/youtube/run";
+import { order, readQueue, saveLink, saveRun, type Item } from "../../src/lib/marketing/youtube/queue";
+import { choices, fileFor, obey, runSoon, runUploads, shown, starts } from "../../src/lib/marketing/youtube/run";
 import { shape } from "../../src/lib/marketing/store";
 import { FakeStore } from "./fake-store";
 import { FakeYouTube } from "./fake-youtube";
@@ -314,6 +314,159 @@ test("on hold: shown with its time, never sent, and released by moving it", asyn
   clock.now = instant("2026-12-31", "06:00")!;
   assert.equal((await run()).sent, 1);
   assert.equal(yt.videos[0].title, "B");
+});
+
+/** A hold folder in "Not live" with two videos, and their table beside it or in it, whose own name says "on hold" too. */
+async function heldWithTable(table = "not-live-0001") {
+  layout(); dir("On hold until the handover", "held-0001", "not-live-0001");
+  await link();
+  const ids = [put("a.mp4", 1000, "held-0001"), put("b.mp4", 1100, "held-0001"),
+    put("videos on hold.csv", "File,Title,Date,Time,On hold\na.mp4,A,2026-12-31,11:00,yes\nb.mp4,B,2026-12-31,18:00,yes\n", table)];
+  await run();
+  return { ids, out: () => { for (const id of ids) db.files.get(id)!.parent = "not-live-0001"; } };
+}
+const page = async () => shown(await readQueue(), CH, clock.now);
+const holds = async () => (await page()).rows.map((r) => !!r.held);
+
+test("moved out of the hold folder: the saved reading still says on hold, and opening the page reads again and releases them", async () => {
+  const { out } = await heldWithTable();
+  await save("a.mp4", { title: "Mine", time: "12:30" });
+  out();
+  clock.now += 12 * 60_000;
+  assert.deepEqual(await holds(), [true, true], "only the last reading, 12 minutes old");
+  assert.equal((await page()).stale, true);
+  assert.deepEqual(await ask({ action: "read", channel: CH }), { ok: true });
+  assert.deepEqual(await holds(), [false, false], "the table's own name and its column hold nothing");
+  const [a, b] = [await by("a.mp4"), await by("b.mp4")];
+  assert.deepEqual([a.title, when(a), b.title, when(b), a.problem, b.problem], ["Mine", "2026-12-31 12:30", "B", "2026-12-31 18:00", undefined, undefined]);
+  const s = await page();
+  assert.deepEqual([s.stale, s.busy, s.folder?.read], [false, false, clock.now]);
+  clock.now = instant("2026-12-31", "07:00")!;
+  assert.equal((await run()).sent, 1);
+  clock.now = instant("2026-12-31", "12:15")!;
+  assert.equal((await run()).sent, 1);
+  assert.deepEqual(yt.videos.map((v) => [v.title, v.publishAt]).reverse(), [["Mine", "2026-12-31T07:00:00.000Z"], ["B", "2026-12-31T12:30:00.000Z"]]);
+});
+
+test("the next ordinary reading releases them too, also when the table moves with them, and no other file's name holds a video", async () => {
+  const { out } = await heldWithTable("held-0001");
+  assert.deepEqual(await holds(), [true, true]);
+  out();
+  await run();
+  assert.deepEqual([await holds(), when(await by("a.mp4"))], [[false, false], "2026-12-31 11:00"]);
+  // Never in a hold folder: a table and a text with such names beside them.
+  put("c.mp4", 1200, "not-live-0001"); put("c on hold.txt", say("C"), "not-live-0001"); put("more on hold.csv", "File,Title\nc.mp4,C\n", "not-live-0001");
+  put("d on hold.mp4", 1300, "not-live-0001");
+  await run();
+  assert.deepEqual([(await by("c.mp4")).held, (await by("d on hold.mp4")).held], [false, true], "a video's own name does hold it");
+});
+
+test("a reading that breaks off releases nothing by half, and the next one does", async () => {
+  const { out } = await heldWithTable();
+  out();
+  clock.now += 12 * 60_000;
+  const net = db.net(yt);
+  const broken: typeof net = async (c) => (c.url.includes("/drive/") ? { status: 500, text: "", header: () => null } : net(c));
+  assert.equal((await obey(order.parse({ action: "read", channel: CH }), ME, MINE, { ...opts(), net: broken })).ok, false);
+  assert.deepEqual([await holds(), (await page()).busy, (await page()).stale], [[true, true], false, true]);
+  // One video is changed at the very moment of the reading: that one is left for the next.
+  db.before = (id, patch) => { if (!("held" in patch)) return; db.before = null; const r = db.records.get(id)!; db.save(id, { tags: "x" }, r.version); };
+  await run();
+  assert.deepEqual((await holds()).sort(), [false, true]);
+  await run();
+  assert.deepEqual(await holds(), [false, false]);
+});
+
+test("a zip that goes into a hold folder or out of one is read again, though it hasn't changed", async () => {
+  layout(); dir("On hold", "held-0001", "not-live-0001"); dir("deeper", "held-0002", "held-0001");
+  await link();
+  const zip = put("one.zip", Buffer.from(zipSync({ "film.mp4": new Uint8Array(900), "film.txt": strToU8(say("Packed", "2026-12-31", "11:00")), "On hold/later.mp4": new Uint8Array(950) }, { level: 0 })), "held-0002");
+  const held = async () => [(await by("film.mp4")).held, (await by("later.mp4")).held];
+  await run();
+  assert.deepEqual(await held(), [true, true]);
+  await save("film.mp4", { title: "Mine" });
+  db.files.get(zip)!.parent = "not-live-0001";
+  await run();
+  assert.deepEqual([await held(), (await by("film.mp4")).title, when(await by("film.mp4"))], [[false, true], "Mine", "2026-12-31 11:00"], "a hold folder inside the zip still holds");
+  db.asked = [];
+  await run();
+  assert.ok(!db.asked.some((x) => /one.zip/.test(x)), "not again without a reason");
+  db.files.get(zip)!.parent = "held-0002";
+  clock.now = instant("2026-12-31", "09:00")!;
+  assert.equal((await run()).sent, 0);
+  assert.deepEqual(await held(), [true, true]);
+  assert.match((await act("now", "film.mp4") as { error: string }).error, /on hold/);
+});
+
+test("a time that passed on hold: a new time in the table settles it, a change for another video doesn't", async () => {
+  const { ids, out } = await heldWithTable();
+  clock.now = instant("2026-12-31", "19:00")!;
+  await run();
+  out();
+  const table = (b: string) => put("videos on hold.csv", `File,Title,Date,Time\na.mp4,A,2026-12-31,11:00\nb.mp4,B,${b}\n`, "not-live-0001", ids[2]);
+  table("2027-01-02,18:00");
+  await run();
+  const [a, b] = [await by("a.mp4"), await by("b.mp4")];
+  assert.match(a.problem!, /time passed while it was on hold/);
+  assert.deepEqual([b.held, b.problem, when(b)], [false, undefined, "2027-01-02 18:00"]);
+  table("2027-01-03,18:00");
+  await run();
+  assert.match((await by("a.mp4")).problem!, /time passed while it was on hold/, "it may be out already");
+  assert.equal(yt.begun, 0);
+});
+
+test("a reading for an opened page only reads: nothing goes up, moves, goes public or is emailed", async () => {
+  layout();
+  await link();
+  put("a.mp4", 1000, "not-live-0001"); put("a.txt", say("A", "2026-12-30", "01:00"), "not-live-0001");
+  await run();
+  assert.equal(yt.begun, 1);
+  put("b.mp4", 1100, "not-live-0001"); put("b.txt", say("B", "2026-12-30", "03:00"), "not-live-0001");
+  clock.now = instant("2026-12-30", "01:30")!;
+  db.asked = [];
+  const net = db.net(yt), calls: string[] = [];
+  assert.deepEqual(await obey(order.parse({ action: "read", channel: CH }), ME, MINE, { ...opts(), net: async (c) => { calls.push(`${c.method} ${new URL(c.url).pathname.slice(0, 7)}`); return net(c); } }), { ok: true });
+  assert.deepEqual([...new Set(calls)], ["GET /drive/"], "only Google Drive, and only to read");
+  assert.deepEqual([when(await by("b.mp4")), yt.begun, (await by("a.mp4")).live], ["2026-12-30 03:00", 1, undefined]);
+  assert.deepEqual([starts(order.parse({ action: "read", channel: CH })), starts(order.parse({ action: "look", channel: CH }))], [false, true]);
+  // The two-hourly run does the rest.
+  assert.equal((await run()).sent, 1);
+  assert.equal(where("id-not-live-0001-a_mp4"), "live-0001");
+});
+
+test("no reading for an opened page when it is fresh, paused, limited, held or going on", async () => {
+  await link(); await run();
+  const none = async (why: string) => {
+    db.asked = [];
+    assert.equal((await page()).stale, false, why);
+    assert.deepEqual(await ask({ action: "read", channel: CH }), { ok: true });
+    assert.deepEqual(db.asked, [], why);
+  };
+  clock.now += 4 * 60_000;
+  await none("fresh");
+  clock.now += HOUR;
+  assert.equal((await page()).stale, true);
+  await ask({ action: "pause", channel: CH, paused: true });
+  await none("paused");
+  await ask({ action: "pause", channel: CH, paused: false });
+  await saveRun(() => ({ hold: { [CH]: clock.now + HOUR } }));
+  await none("limited");
+  await saveRun(() => ({ hold: {}, until: clock.now + 60_000 }));
+  await none("going on");
+  await saveRun(() => ({ until: 0 }));
+  const q = await readQueue();
+  q.m.controls.paused = true;
+  assert.equal(shown(q, CH, clock.now).stale, false, "held");
+  assert.equal((await page()).stale, true);
+});
+
+test("the two-hourly run waits for a reading instead of missing its turn", async () => {
+  await link();
+  put("a.mp4", 1000); put("a.txt", say("A", "2026-12-30", "01:00"));
+  await saveRun(() => ({ until: clock.now + 20_000, reading: true }));
+  assert.deepEqual([(await run()).sent, (await readQueue()).run.reading], [1, false]);
+  await saveRun(() => ({ until: clock.now + 20_000 }));
+  assert.equal((await run()).state, "busy", "a whole run is left alone");
 });
 
 test("a table for many videos, and files that aren't for posting", async () => {

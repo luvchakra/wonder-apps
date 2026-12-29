@@ -6,6 +6,7 @@ import { Card, Fold } from "@/components/dashboard/parts";
 import { btn, field, fieldStyle, outline, soft, solid } from "@/components/dashboard/plans/client";
 import { send, wait } from "@/lib/marketing/youtube/keep";
 import { failed, gaps, readTime, rowInstant, sayTime, subtitleLanguage, type Answer, type Row } from "@/lib/marketing/youtube/list";
+import { onOpening } from "@/lib/marketing/youtube/opening";
 import { DAY_FULL, fullDays } from "@/lib/marketing/youtube/plan";
 import type { Shown } from "@/lib/marketing/youtube/run";
 import { Halt, playlists, type Deps } from "@/lib/marketing/youtube/upload";
@@ -256,6 +257,8 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
   const [note, setNote] = useState<Note>(null);
   const [looks, setLooks] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const asked = useRef(false);
   const [rules, setRules] = useState<Rules | null>(null);
   const token = useRef<{ value: string; until: number } | null>(null);
   const [deps] = useState<Deps>(() => ({
@@ -268,29 +271,44 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
       return r.token;
     },
   }));
-  const load = useCallback(async (): Promise<boolean> => {
+  const load = useCallback(async (): Promise<Shown | null> => {
     try {
       const res = await fetch(`${QUEUE}?channel=${channel}`, { cache: "no-store" });
       const body = (await res.json()) as Shown & { ok: boolean; error?: string };
       if (!res.ok) throw new Error(body.error);
       setData(body);
       setNow(Date.now());
-      return true;
+      return body;
     } catch (e) {
       setNote({ ok: false, text: e instanceof Error && e.message ? e.message : "The timetable couldn't be read. Reload the page." });
-      return false;
+      return null;
     }
   }, [channel]);
   useEffect(() => {
     let gone = false;
-    void (async () => {
-      if (!(await load()) || gone || held) return;
-      const l = await playlists(deps).catch(() => []);
-      if (!gone) setLists(l.map((x) => x.title));
-    })();
+    void onOpening({
+      load, gone: () => gone, front: () => document.visibilityState === "visible",
+      change: () => new Promise((done) => document.addEventListener("visibilitychange", () => done(), { once: true })),
+      read: async () => {
+        if (asked.current) return;
+        asked.current = true;
+        setReading(true);
+        const r = await post({ action: "read", channel }, QUEUE);
+        await load();
+        setReading(false);
+        if (!r.ok) setNote({ ok: false, text: `The folder couldn't be read just now. ${r.error ?? "Try again."}` });
+      },
+    });
     const clock = setInterval(() => setNow(Date.now()), 60_000);
     return () => { gone = true; clearInterval(clock); };
-  }, [deps, held, load]);
+  }, [channel, load]);
+  const ready = !!data;
+  useEffect(() => {
+    if (!ready || held) return;
+    let gone = false;
+    void playlists(deps).catch(() => []).then((l) => { if (!gone) setLists(l.map((x) => x.title)); });
+    return () => { gone = true; };
+  }, [deps, held, ready]);
   useEffect(() => {
     if (looks <= 0) return;
     const t = setTimeout(() => { if (document.visibilityState === "visible") void load(); setLooks((n) => n - 1); }, LOOK_MS);
@@ -375,7 +393,8 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
       <section className="dash-card px-5 py-5 sm:px-6" aria-label="Timetable">
         <h2 className="text-base font-semibold">Timetable</h2>
         <p className="mt-1 text-sm" style={ink2}>{plan.length ? `${many(plan.length)} to ${title}${next ? `, next on ${sayTime(rowInstant(asRow(next))!)}` : ""}. Times are IST.` : "Nothing is planned. Put a video into the folder, and it appears here."}</p>
-        {onHold ? <p className="mt-2 text-sm" style={amber}>{many(onHold)} {onHold === 1 ? "is" : "are"} on hold and won&apos;t go up. To release {onHold === 1 ? "it" : "them"}, take {onHold === 1 ? "it" : "them"} out of the folder On hold in Google Drive.</p> : null}
+        <p role="status" className="mt-1 text-xs" style={soft}>{reading ? "Reading the folder again…" : f.read ? `Folder last read on ${sayTime(f.read)}.` : "The folder hasn't been read yet."}</p>
+        {onHold ? <p className="mt-2 text-sm" style={amber}>{many(onHold)} {onHold === 1 ? "is" : "are"} on hold and won&apos;t go up. To release {onHold === 1 ? "it" : "them"}, take {onHold === 1 ? "it" : "them"} out of the folder On hold in Google Drive, then press Look for new videos.</p> : null}
         {full.map((d) => <p key={d.day} className="mt-2 text-sm" style={amber}>{d.count} videos on {sayTime(Date.parse(`${d.day}T12:00:00+05:30`)).split(", ")[0]}. More than {DAY_FULL} on one day may meet the channel&apos;s daily limit, and those left over go out late.</p>)}
         {outside ? <p className="mt-2 text-sm" style={amber}>{many(outside)} {outside === 1 ? "is" : "are"} outside your posting hours, {hours.from} to {hours.to}.</p> : null}
         <PagedDays days={days} video={video} />
