@@ -35,10 +35,8 @@ Set the same variables in Vercel → Project → Settings → Environment Variab
 
 The repo is linked to the Vercel project `wonder-apps` (id `prj_eAN93HE8LG4URCWU0JlhBQtokWuM`).
 On 2026-10-15 the project moved, with its id, environment variables, domains and Git
-connection, from the `luvchakras-projects` team to the Hobby account
-**`kunals-projects-9f64757f`** (`team_nGnxn1FrUI78kVpMm12R7FIF`), which also holds
-WonderHome. Dashboard: `https://vercel.com/kunals-projects-9f64757f/wonder-apps`. Tools
-and the CLI need that scope (`vercel --scope kunals-projects-9f64757f …`). The old team
+connection, from an older team to the Hobby account `team_nGnxn1FrUI78kVpMm12R7FIF`. Tools and
+the CLI need that scope (`vercel --scope team_nGnxn1FrUI78kVpMm12R7FIF …`). The old team
 returns 403 for this project.
 
 Only `main` deploys: `vercel.json` → `git.deploymentEnabled` turns off the working-branch
