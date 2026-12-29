@@ -20,7 +20,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
   return (
     <PlansPage title="Tickets">
       {(plans) => {
-        const apps = byOrder(plans.businesses).map((b) => ({ id: b.id, name: b.id === "hub" ? "Shared" : b.name })).filter((a) => !tab || a.id === tab.plan);
+        const apps = byOrder(plans.businesses).map((b) => ({ id: b.id, name: b.id === "hub" ? "Shared" : b.name, chat: b.chat })).filter((a) => !tab || a.id === tab.plan);
         return (
           <>
             {tab ? null : <TicketSummary tickets={plans.issues} apps={apps} />}

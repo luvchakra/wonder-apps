@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { chatAddress } from "@/lib/dashboard/chat-links";
 
 /** Marketing per app on YouTube and Instagram: shapes shared by the store, the API and the pages. */
 export const APPS = [
@@ -112,6 +113,8 @@ export const activity = z.object({
   result: text(2000),
   /** What the founder has to decide or do, in one line. It puts the activity under "Needs you" until it is emptied. */
   ask: text(300).optional(),
+  /** The Claude chat where that is answered. Without it, the shared chat. */
+  chat: chatAddress,
   /** How far a job of many parts is, such as 3 of 26. A total of 0 shows nothing. */
   progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0).max(100_000) }).refine((p) => p.done <= p.total, "More is done than there is in total.").optional(),
   /** A marketing video: what it is about and its language. With the platform and the kind this places it in the app's list of videos. */

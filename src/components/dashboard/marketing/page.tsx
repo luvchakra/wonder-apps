@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import { Card } from "@/components/dashboard/parts";
 import { PageHead } from "@/components/dashboard/PageHead";
+import { activityChat } from "@/lib/dashboard/chat-links";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { zonedDate } from "@/lib/dashboard/window";
 import { APPS, isApp } from "@/lib/marketing/schema";
 import { readMarketingOnce, type Marketing } from "@/lib/marketing/store";
+import { readPlansOnce } from "@/lib/plans/store";
 import { readSends } from "@/lib/promotions/store";
 import { calendarChoice } from "./calendar";
 import { AllMembers, Members } from "./members";
@@ -35,7 +37,7 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
   const q = await searchParams;
   const app = isApp(q.app) ? q.app : undefined;
   const now = view === "overview" || view === "activities";
-  const [m, sends] = await Promise.all([readMarketingOnce(), now ? readSends() : null]);
+  const [m, sends, plans] = await Promise.all([readMarketingOnce(), now ? readSends() : null, now ? readPlansOnce() : null]);
   // A channel belongs to an app. Without one, start where there is an account.
   if (!app && (view === "youtube" || view === "instagram") && m.state === "ok") redirect(`/dashboard/marketing/${view}?app=${m.accounts.find((a) => a.url && a.platform === view)?.app ?? APPS[0].id}`);
   const today = zonedDate(new Date(), dashboardConfig.timeZone());
@@ -47,7 +49,7 @@ export async function MarketingPage({ view, searchParams }: { view: View; search
       {m.state !== "ok" ? <Card title={PROBLEM[m.state].title} hint={PROBLEM[m.state].hint}>{null}</Card> : (
         <>
           {m.controls.paused && view !== "controls" ? <p role="status" className="text-sm" style={{ color: "#ffd479" }}>All marketing is paused. Resume it under Shared, Marketing, Plan and rules.</p> : null}
-          {now ? <Overview m={m} today={today} sends={sends} calendar={calendarChoice(q, today)} only={app} />
+          {now ? <Overview m={m} today={today} sends={sends} calendar={calendarChoice(q, today)} only={app} chat={(a) => activityChat(a, plans?.plans.businesses ?? [])} />
             : view === "plan" || view === "controls" ? <><ControlsView m={m} /><PlanView m={m} /></>
             : !app ? <AllMembers m={m} today={today} days={days} />
             : view === "youtube" || view === "instagram" ? <Channel m={m} app={app} today={today} platform={view} />

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { ChatLink } from "./ChatLink";
+import { activityChat, ticketChat } from "@/lib/dashboard/chat-links";
 import { dashboardConfig } from "@/lib/dashboard/config";
 import { zonedDate } from "@/lib/dashboard/window";
 import type { AppTab } from "@/lib/dashboard/menu";
@@ -11,7 +13,7 @@ import { summarize } from "@/lib/plans/ticket-summary";
 import { ticketNumber } from "@/lib/plans/tickets";
 import { marketingNeeds } from "./marketing/views";
 
-export type Need = { key: string; title: string; href: string; tag?: string };
+export type Need = { key: string; title: string; href: string; tag?: string; chat?: string };
 const SHOWN = 5;
 
 /** One subject in a line: how many, the first of them, and the rest when it is opened. */
@@ -28,8 +30,9 @@ function Group({ label, list, all, problem }: { label: string; list: Need[]; all
       </summary>
       <ul className="pb-3">
         {list.slice(0, SHOWN).map((n) => (
-          <li key={n.key}>
-            <Link href={n.href} className="block py-2 text-sm underline-offset-2 hover:underline" style={{ color: "#fff" }}>{n.tag ? <span className="mr-2 text-xs" style={{ color: "var(--d-ink-3)" }}>{n.tag}</span> : null}{n.title}</Link>
+          <li key={n.key} className="flex items-center gap-4">
+            <Link href={n.href} className="block min-w-0 flex-1 py-2 text-sm underline-offset-2 hover:underline" style={{ color: "#fff" }}>{n.tag ? <span className="mr-2 text-xs" style={{ color: "var(--d-ink-3)" }}>{n.tag}</span> : null}{n.title}</Link>
+            <ChatLink href={n.chat} about={n.title} short />
           </li>
         ))}
         {all && list.length > SHOWN ? <li><Link href={all} className="inline-block py-2 text-sm underline underline-offset-2" style={{ color: "var(--d-ink-2)" }}>See all {list.length}</Link></li> : null}
@@ -52,8 +55,8 @@ export const NeedsYouWaiting = () => <Frame><p className="border-t py-3.5 text-s
 export async function NeedsYou({ numbers, tab }: { numbers?: Need[] | null; tab?: AppTab }) {
   const [{ state, plans }, m] = await Promise.all([readPlansOnce(), readMarketingOnce()]);
   const unread = "Couldn't be read just now";
-  const tickets = summarize(plans.issues.filter((t) => !tab || t.app === tab.plan), []).you.map((t) => ({ key: t.id, title: t.title, tag: ticketNumber(t.id), href: `/dashboard/tickets/${ticketNumber(t.id)}` }));
-  const marketing = marketingNeeds(m, zonedDate(new Date(), dashboardConfig.timeZone())).filter((a) => !tab || a.app === tab.marketing).map((a) => ({ key: a.id, title: a.ask || a.title, tag: tab ? undefined : APPS.find((x) => x.id === a.app)?.name, href: `/dashboard/marketing?app=${a.app}` }));
+  const tickets = summarize(plans.issues.filter((t) => !tab || t.app === tab.plan), []).you.map((t) => ({ key: t.id, title: t.title, tag: ticketNumber(t.id), href: `/dashboard/tickets/${ticketNumber(t.id)}`, chat: ticketChat(t, plans.businesses) }));
+  const marketing = marketingNeeds(m, zonedDate(new Date(), dashboardConfig.timeZone())).filter((a) => !tab || a.app === tab.marketing).map((a) => ({ key: a.id, title: a.ask || a.title, tag: tab ? undefined : APPS.find((x) => x.id === a.app)?.name, href: `/dashboard/marketing?app=${a.app}`, chat: activityChat(a, plans.businesses) }));
   return (
     <Frame>
       <Group label="Tickets" list={tickets} all={`/dashboard/tickets?${tab ? `app=${tab.plan}&` : ""}owner=you&status=active#list`} problem={state === "ok" ? undefined : unread} />
