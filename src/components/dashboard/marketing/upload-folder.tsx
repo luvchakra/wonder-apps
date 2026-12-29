@@ -10,6 +10,7 @@ import { DAY_FULL, fullDays } from "@/lib/marketing/youtube/plan";
 import type { Shown } from "@/lib/marketing/youtube/run";
 import { Halt, playlists, type Deps } from "@/lib/marketing/youtube/upload";
 import type { UploadProps } from "./upload";
+import { PagedDays } from "./upload-pages";
 import { Again, amber, bad, Choice, Fields, good, ink2, Labelled, LANGS, many, Out, post, QUEUE, studio, YES_NO } from "./upload-parts";
 
 /**
@@ -199,7 +200,7 @@ function state(r: Item): { text: string; style: { color: string } } | null {
   return null;
 }
 
-function Video({ r, channel, held, lists, act }: { r: Item; channel: string; held: boolean; lists: string[]; act: (body: object, done?: string) => Promise<boolean> }) {
+function Video({ r, hidden, channel, held, lists, act }: { r: Item; hidden?: boolean; channel: string; held: boolean; lists: string[]; act: (body: object, done?: string) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const at = rowInstant(asRow(r));
@@ -216,7 +217,7 @@ function Video({ r, channel, held, lists, act }: { r: Item; channel: string; hel
     setBusy(false);
   }
   return (
-    <li className="border-t py-3" style={{ borderColor: "var(--d-line)" }}>
+    <li id={`planned-${r.id}`} hidden={hidden} className="border-t py-3" style={{ borderColor: "var(--d-line)" }}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="w-20 shrink-0 text-sm tabular-nums" style={{ color: "#fff" }}>{r.now ? "Now" : r.hold ? "Private" : at ? say12(r.time) : "No time"}</span>
         <span className="aspect-video w-20 shrink-0 overflow-hidden rounded" style={{ background: "var(--d-card-2)" }}>
@@ -321,7 +322,7 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
   if (!data) return note ? <Say note={note} /> : <p role="status" className="text-sm" style={soft}>Reading the timetable…</p>;
   const f = data.folder;
   if (!f) return <Link channel={channel} data={data} act={act} note={note} />;
-  const video = (r: Item): ReactNode => <Video key={r.id} r={r} channel={channel} held={held} lists={lists} act={act} />;
+  const video = (r: Item, hidden = false): ReactNode => <Video key={r.id} r={r} hidden={hidden} channel={channel} held={held} lists={lists} act={act} />;
   const { stuck, plan, days, posted, skipped } = groups;
   const full = fullDays(plan.map(asRow));
   const outside = plan.filter((r) => !r.videoId && !r.hold && !r.now && (r.time < hours.from || r.time > hours.to)).length;
@@ -367,7 +368,7 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
       {stuck.length ? (
         <section className="dash-card px-5 py-5 sm:px-6" aria-label="Needs you">
           <h2 className="text-base font-semibold" style={amber}>{many(stuck.length)} {stuck.length === 1 ? "waits" : "wait"} for something</h2>
-          <ul className="mt-3">{stuck.map(video)}</ul>
+          <ul className="mt-3">{stuck.map((r) => video(r))}</ul>
         </section>
       ) : null}
 
@@ -377,7 +378,7 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
         {onHold ? <p className="mt-2 text-sm" style={amber}>{many(onHold)} {onHold === 1 ? "is" : "are"} on hold and won&apos;t go up. To release {onHold === 1 ? "it" : "them"}, take {onHold === 1 ? "it" : "them"} out of the folder On hold in Google Drive.</p> : null}
         {full.map((d) => <p key={d.day} className="mt-2 text-sm" style={amber}>{d.count} videos on {sayTime(Date.parse(`${d.day}T12:00:00+05:30`)).split(", ")[0]}. More than {DAY_FULL} on one day may meet the channel&apos;s daily limit, and those left over go out late.</p>)}
         {outside ? <p className="mt-2 text-sm" style={amber}>{many(outside)} {outside === 1 ? "is" : "are"} outside your posting hours, {hours.from} to {hours.to}.</p> : null}
-        {days.map(([day, rows]) => <div key={day} className="mt-5"><h3 className="mb-2 text-sm font-medium" style={ink2}>{day}</h3><ul>{rows.map(video)}</ul></div>)}
+        <PagedDays days={days} video={video} />
       </section>
 
       <section className="dash-card px-5 sm:px-6" aria-label="Published">
