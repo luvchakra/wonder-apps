@@ -11,8 +11,8 @@ export const LAST_PAGE_ALL = 40;
 export const SORTS = { joined: "Newest first", seen: "Last seen first", name: "Name, A to Z" } as const;
 export type Sort = keyof typeof SORTS;
 
-/** Who is listed: everyone, those who joined in the chosen days, or those seen in the last 30 (as "Active" on the Overview). */
-export const SHOWS = ["all", "new", "active"] as const;
+/** Who is listed: everyone, those who joined in the chosen days, or those seen in the last 30 or 7 (as the monthly and weekly active numbers). */
+export const SHOWS = ["all", "new", "active", "week"] as const;
 export type Show = (typeof SHOWS)[number];
 
 export const usersRequest = z.object({

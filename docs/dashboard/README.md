@@ -177,6 +177,8 @@ search, three orders, and every detail of a person when the row is opened. All a
 - It can list everyone, those who joined in the last 7, 30 or 90 days, or those seen in the last 30 (`?show=new&range=7d`,
   `?show=active`). The numbers in the Overview's table open it that way. The Overview counts activity inside the app and, for
   WonderArk and WonderID, new businesses, so the two can differ; the page says so.
+- The number cards on an app's page open what is behind them (`src/lib/dashboard/stat-links.ts`): people open this list,
+  every other number its own page (`/dashboard/<app>/<number>`) with what it counts and how it moved day by day.
 - An app without the view, or one that can't be reached, says so by name; it never counts as zero.
 
 ## Access

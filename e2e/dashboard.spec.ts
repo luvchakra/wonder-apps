@@ -13,7 +13,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/users", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/more", "/dashboard/waysofwise", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/users", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/more", "/dashboard/waysofwise", "/dashboard/waysofwise/wau", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -288,6 +288,13 @@ test.describe("with a session", () => {
     const asked = page.waitForRequest((r) => r.url().endsWith("/api/dashboard/users") && r.postDataJSON().show === "active");
     await who.selectOption("active");
     expect((await asked).postDataJSON()).toMatchObject({ app: "wonderjobs", show: "active", page: 1 });
+  });
+
+  test("a number card opens the page with what it counts, inside its app's tab", async ({ page }) => {
+    await page.goto("/dashboard/wonderapps/visits?range=30d");
+    await expect(page.getByRole("heading", { level: 1, name: "Visits" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to WonderApps" })).toHaveAttribute("href", "/dashboard/wonderapps?range=30d");
+    expect((await page.goto("/dashboard/wonderapps/not-a-number"))?.status()).toBe(404);
   });
 
   test("a marketing change from another site is refused", async ({ request }) => {

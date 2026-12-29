@@ -1,5 +1,5 @@
 import type { ProgressChange } from "@/lib/progress/trends";
-import { appColor } from "./colors";
+import { appColorOnWhite } from "./colors";
 import { dashboardConfig } from "./config";
 import { delta, formatValue, shortDay, tone, type Delta } from "./format";
 import { result } from "./load";
@@ -114,7 +114,7 @@ export function buildNewsletter(opts: {
   const blocks = apps
     .map((a) => {
       const s = snaps[a.slug];
-      const color = appColor(a.slug);
+      const color = appColorOnWhite(a.slug);
       const live = s && (s.status === "ok" || s.status === "partial");
       const old = s?.failed ? `<p style="margin:12px 14px 0;font-size:13px;color:#8a5a00">Couldn't reach this product's database this time. These numbers were read on ${shortDay(zonedDate(new Date(s.fetchedAt), w.tz))}.</p>` : "";
       const own = countsOwnAccounts(s) ? `<p style="margin:12px 14px 0;font-size:13px;color:#8a5a00">${OWN_ACCOUNTS_NOTE}.</p>` : "";
@@ -165,7 +165,7 @@ ${hl.map((h) => `<div style="margin-top:9px;font-size:14px;line-height:1.5;color
   const buildHtml = build.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border:1px solid #ececef;border-radius:14px;background:#fff"><tr><td style="padding:16px 18px">
 <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a8a8f">Build progress this period</div>
-${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-height:1.5;color:#222"><span style="color:${appColor(p.slug)}">●</span>&nbsp; ${esc(build[i])}</div>`).join("")}
+${opts.progress!.map((p, i) => `<div style="margin-top:9px;font-size:14px;line-height:1.5;color:#222"><span style="color:${appColorOnWhite(p.slug)}">●</span>&nbsp; ${esc(build[i])}</div>`).join("")}
 <div style="margin-top:10px;font-size:11.5px;color:#8a8a8f">From each product's public engineering tracker, as last recorded.</div>
 </td></tr></table>`
     : "";
