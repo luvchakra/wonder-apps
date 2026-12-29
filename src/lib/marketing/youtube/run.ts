@@ -4,7 +4,7 @@ import { dashboardConfig } from "@/lib/dashboard/config";
 import { subjectStamp } from "@/lib/dashboard/window";
 import { countSent, routesFor } from "@/lib/emails/store";
 import { accessToken, canKeep, heldChannel, readerFrom, readerToken, withChannel, withClient, type Kept } from "./connect";
-import { describe, download, fromDrive, listFolder, resolveFolder, type Access } from "./drive";
+import { describe, download, fromDrive, listFolder, preview, resolveFolder, type Access } from "./drive";
 import { moveLive, readFolder } from "./folder";
 import { allowanceBack, failed, findOn, gaps, inIndia, kindOf, missing, owed, rowInstant, type OnChannel, type Row } from "./list";
 import { due, planned } from "./plan";
@@ -33,12 +33,24 @@ const AWAY = 3;
 const PATIENCE_MS = 90 * 60_000;
 const LATE_PUBLIC = "Its time has come, but YouTube doesn't show it to everybody.";
 
+/** An answer's bytes, or nothing when there are more than `most`: then the rest isn't read. */
+async function atMost(res: Response, most: number): Promise<Blob | null> {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  const from = res.body?.getReader();
+  for (let r = await from?.read(); r && !r.done; r = await from!.read()) {
+    if ((size += r.value.length) > most) { await from!.cancel().catch(() => undefined); return null; }
+    parts.push(new Uint8Array(r.value));
+  }
+  return new Blob(parts, { type: res.headers.get("content-type") ?? "" });
+}
 export const serverNet: Net = async (c) => {
   try {
     const signal = AbortSignal.any([AbortSignal.timeout(55_000), ...(c.signal ? [c.signal] : [])]);
     // "Resume" (308) is an answer here, not a redirect.
     const res = await fetch(c.url, { method: c.method, headers: c.headers, body: c.body, redirect: "manual", cache: "no-store", signal });
-    const blob = c.bytes && res.ok ? await res.blob() : undefined;
+    const blob = c.bytes && res.ok ? await (c.most ? atMost(res, c.most) : res.blob()) : undefined;
+    if (blob === null) return { status: 0, text: "", header: () => null };
     return { status: res.status, text: blob && !/json|text/.test(blob.type) ? "" : blob ? await blob.text() : await res.text(), header: (n) => res.headers.get(n), blob };
   } catch {
     return { status: 0, text: "", header: () => null };
@@ -336,6 +348,11 @@ export async function fileFor(q: Queue, id: string, what: "picture" | "subtitles
   const x = q.items.find((i) => i.id === id)?.[what];
   return !x ? null : "text" in x && x.text !== undefined ? new Blob([x.text]) : x.drive ? download(reads(q.link, net), x.drive) : null;
 }
+/** Google Drive's own picture of a video, only to look at: it is never the video's thumbnail, and nothing keeps it. */
+export async function previewFor(q: Queue, id: string, net = serverNet): Promise<Blob | null> {
+  const i = q.items.find((x) => x.id === id);
+  return i ? preview(reads(q.link, net), i.drive.id) : null;
+}
 
 /** Only when something needs the founder. The page says the same. */
 async function email(news: string[]) {
@@ -362,7 +379,7 @@ async function email(news: string[]) {
 export function shown(q: Queue, channel: string, now: number) {
   const f = q.folders.find((x) => x.channel === channel);
   return {
-    rows: q.items.filter((i) => i.channel === channel).map(({ id, version, upload, picture, subtitles, drive: _d, from: _f, told: _t, ...r }) => { void _d; void _f; void _t; return { ...r, id, version, ready: planned({ ...r, upload }), ...(upload ? { upload: { url: "", at: upload.at } } : {}), ...(picture ? { picture: { name: picture.name } } : {}), ...(subtitles ? { subtitles: { name: subtitles.name, lang: subtitles.lang } } : {}) }; }),
+    rows: q.items.filter((i) => i.channel === channel).map(({ id, version, upload, picture, subtitles, drive, from: _f, told: _t, ...r }) => { void _f; void _t; return { ...r, id, version, ready: planned({ ...r, upload }), /** Drive may have a preview of it. One in a zip has none. */ preview: !drive.id.includes("!"), ...(upload ? { upload: { url: "", at: upload.at } } : {}), ...(picture ? { picture: { name: picture.name } } : {}), ...(subtitles ? { subtitles: { name: subtitles.name, lang: subtitles.lang } } : {}) }; }),
     folder: f ? { id: f.id, name: f.name, moves: !!f.live, paused: f.paused, times: f.times, kids: f.kids, ai: f.ai, read: f.read, notes: f.notes } : null,
     /** The address the folder is shared with. */
     reader: q.link.reader?.email ?? "",

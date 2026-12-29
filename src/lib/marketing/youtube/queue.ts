@@ -36,6 +36,8 @@ const stored = z.object({
   at: z.number(), told: gone(z.boolean()),
   /** Its name and folder, and which other files its details came from. */
   from: z.object({ place: z.string(), parts: z.string() }),
+  /** Came later than the first records, and never a reason for one not to open. */
+  shape: gone(z.object({ width: gone(z.number()), height: gone(z.number()), ms: gone(z.number()) })).catch(undefined),
   /** The extras wait for a limit and are tried again. */
   retry: gone(z.boolean()),
   /** When the upload was begun; its address is in `sealed`. */
