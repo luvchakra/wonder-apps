@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { ChatLink } from "@/components/dashboard/ChatLink";
 import { TimeChart } from "@/components/dashboard/charts";
 import { DevMarkdown } from "@/components/dashboard/DevMarkdown";
 import { BreakdownBars, Card, Empty, Fold, StatTile } from "@/components/dashboard/parts";
@@ -60,7 +61,7 @@ function ReadingNote({ r, a }: { r?: LastReading; a: StoredAccount }) {
 }
 
 /** One line each; the wording, numbers and buttons unfold. `short` leaves out the app when the page is about one. */
-export function ActivityList({ list, m, today, empty, short }: { list: StoredActivity[]; m: Marketing; today: string; empty: string; short?: boolean }) {
+export function ActivityList({ list, m, today, empty, short, chat }: { list: StoredActivity[]; m: Marketing; today: string; empty: string; short?: boolean; chat?: (a: StoredActivity) => string | undefined }) {
   if (!list.length) return <Empty>{empty}</Empty>;
   return (
     <ul>
@@ -105,6 +106,7 @@ export function ActivityList({ list, m, today, empty, short }: { list: StoredAct
                 <ActivityActions stored={a} today={today} />
               </div>
             </details>
+            {chat ? <div className="-mt-2 pb-1 pl-6"><ChatLink href={chat(a)} about={a.title} /></div> : null}
           </li>
         );
       })}
@@ -180,7 +182,7 @@ function AppCard({ m, app, today }: Props) {
 }
 
 /** Only what matters now: what needs the founder, where each channel stands, the calendar. In an app's tab, then everything it has. */
-export function Overview({ m, today, calendar, sends, only }: Omit<Props, "app"> & { calendar: CalendarChoice; sends: PortalSends; only?: AppId }) {
+export function Overview({ m, today, calendar, sends, only, chat }: Omit<Props, "app"> & { chat: (a: StoredActivity) => string | undefined; calendar: CalendarChoice; sends: PortalSends; only?: AppId }) {
   const failed = m.readings.filter((r) => r.problem && (!only || r.app === only) && m.accounts.some((a) => a.url && a.app === r.app && a.platform === r.platform));
   const clock = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   const active = APPS.filter((x) => (!only || x.id === only) && (m.activities.some((a) => a.app === x.id) || m.accounts.some((a) => a.app === x.id && a.url)));
@@ -191,7 +193,7 @@ export function Overview({ m, today, calendar, sends, only }: Omit<Props, "app">
       <section className="dash-card px-5 py-4" aria-label="Needs you">
         <h2 className="mb-2 text-[15px] font-semibold" style={{ color: "#fff" }}>Needs you</h2>
         {needs.map(({ a, list }) => (
-          <Row key={a.id} label={a.name} more={<ActivityList list={list} m={m} today={today} empty="" short />}>
+          <Row key={a.id} label={a.name} more={<ActivityList list={list} m={m} today={today} empty="" short chat={chat} />}>
             <span className="flex gap-2"><span className="font-medium tabular-nums" style={{ color: "#ffd479" }}>{list.length}</span><span className="truncate" style={ink2}>{list[0].ask || list[0].title}</span></span>
           </Row>
         ))}

@@ -278,8 +278,12 @@ and the privacy rules above apply. The code is `src/lib/plans/tickets.ts` and `s
 - The Kanban board (`board.tsx`) has a column per status, plus Parked. An empty "Dependent on" column is hidden. Moving a card saves the status (or
   `parked`) like any other edit, so it is in the audit history. Dragging works with a mouse, and each card also has a menu.
 - `remind` (`YYYY-MM-DD`, set on the ticket) brings a ticket back, parked ones included. From that day in India it is
-  an alert at the top of every dashboard page and in the evening ticket email, until someone dismisses it (which
+  an alert at the top of every dashboard page and in the evening ticket email, until someone hides it (which
   empties `remind`), picks a later date or closes the ticket.
+- `chat` (a `https://claude.ai/` address) is the Claude chat where the answer is wanted. "Chat" or "Open the chat" on every
+  "Needs you" item and on the ticket opens it (`src/lib/dashboard/chat-links.ts`). Without it, the ticket's app is used:
+  `chat` on its `businesses` record. A marketing activity has the same field, and falls back to the `hub` record, where
+  marketing is reviewed. The addresses are private data: never in this repository.
 - `blockedBy` and `related` hold other tickets' ids (`src/lib/plans/ticket-links.ts`). Only the blocked ticket
   stores the link, and a done blocker no longer blocks. The site refuses loops and unknown numbers.
   `/dashboard/tickets/map` ("What blocks what") draws the chains and lists what to clear first.
