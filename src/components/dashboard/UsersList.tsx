@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { LAST_PAGE_ALL, PAGE_SIZE, SORTS, type Sort, type User, type UsersPage } from "@/lib/dashboard/users-list";
+import { LAST_PAGE_ALL, PAGE_SIZE, SORTS, unnamed, type Sort, type User, type UsersPage } from "@/lib/dashboard/users-list";
 import { Empty } from "./parts";
 import { btn, field, fieldStyle, outline } from "./plans/client";
 
@@ -21,7 +21,7 @@ const COLUMNS = "sm:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_minma
 function Row({ u, app }: { u: User; app?: App }) {
   const facts: [string, string][] = [
     ["App", app?.name ?? u.app],
-    ["Email", u.email ?? "Not known"],
+    ["Email", u.email ?? (u.name ? "Not known" : unnamed(u))],
     ["Joined", moment(u.joined)],
     ["Last seen", moment(u.seen)],
     ["Signs in with", u.signIn ?? "Not known"],
@@ -38,7 +38,7 @@ function Row({ u, app }: { u: User; app?: App }) {
           <span className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
             {app ? <Image src={app.mark} alt={app.name} title={app.name} width={22} height={22} unoptimized className="size-[22px] shrink-0 object-contain" /> : null}
             <span className="min-w-0">
-              <span className="block truncate font-medium">{u.name ?? u.email ?? "No name"}</span>
+              <span className="block truncate font-medium" style={u.name || u.email ? undefined : ink3}>{u.name ?? u.email ?? unnamed(u)}</span>
               {u.name && u.email ? <span className="block truncate text-xs" style={ink3}>{u.email}</span> : null}
             </span>
           </span>

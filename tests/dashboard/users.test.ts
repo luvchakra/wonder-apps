@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Client } from "pg";
-import { inOrder, PAGE_SIZE, toUser, usersRequest } from "../../src/lib/dashboard/users-list";
+import { inOrder, PAGE_SIZE, toUser, unnamed, usersRequest } from "../../src/lib/dashboard/users-list";
 
 let stop: (() => Promise<void>) | undefined;
 
@@ -61,6 +61,11 @@ test("a row keeps plain details only, and nothing that opens an account", () => 
   assert.deepEqual([u.id, u.name, u.joined, u.seen], ["5", null, "2026-12-01T00:00:00.000Z", null]);
   assert.deepEqual(u.details.map((d) => d.label), ["City", "Confirmed", "Tips"]);
   assert.deepEqual(inOrder([{ ...u, id: "b", joined: null }, { ...u, id: "a" }], "joined").map((x) => x.id), ["a", "b"]);
+});
+
+test("an account whose name and address the app holds back says why", () => {
+  assert.equal(unnamed({ signIn: "Google" }), "Hidden, joined with Google");
+  assert.deepEqual([unnamed({ signIn: "Email link" }), unnamed({ signIn: null })], ["No name", "No name"]);
 });
 
 test("a request outside the limits is refused", () => {

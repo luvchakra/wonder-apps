@@ -170,6 +170,8 @@ search, three orders, and every detail of a person when the row is opened. All a
   simple values, shown as written). One row per account. What an app doesn't store is NULL and shows as "Not known".
 - Never in it: passwords, tokens, keys, IP addresses, what people write or keep in the app, or anything about a child (The Ways of
   the Wise: the parent's account only). `toUser()` drops details whose label looks like a secret, as a second guard.
+- An app may hold back the name and address of someone who joined with Google (Google's rules tie their use to what the app's
+  privacy page says). Such a row reads "Hidden, joined with Google".
 - The view must leave out `wonderapps_dashboard.left_out` itself: it runs with its owner's rights, so the script below doesn't
   filter it. Only the role `wonderapps_dashboard` may read it, and it gets no right on the tables behind it.
 - An app without the view, or one that can't be reached, says so by name; it never counts as zero.

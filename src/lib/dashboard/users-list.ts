@@ -70,6 +70,9 @@ export function toUser(app: string, row: Record<string, unknown>): User {
   };
 }
 
+/** What stands where a name would. An account made with Google always has an address, so without one the app is holding it back. */
+export const unnamed = (u: Pick<User, "signIn">) => (/google/i.test(u.signIn ?? "") ? "Hidden, joined with Google" : "No name");
+
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const latest = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : byText(b, a));
 const nameOf = (u: User) => (u.name ?? u.email ?? "").toLowerCase();
