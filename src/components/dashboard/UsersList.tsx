@@ -25,7 +25,8 @@ function Row({ u, app }: { u: User; app?: App }) {
     ["Joined", moment(u.joined)],
     ["Last seen", moment(u.seen)],
     ["Signs in with", u.signIn ?? "Not known"],
-    ["Came from", u.source ?? "Not known"],
+    // An app may hold this back, so an empty one is left out rather than called unknown.
+    ...(u.source ? [["Came from", u.source] as [string, string]] : []),
     ["Plan", u.plan ?? "Not known"],
     ["Status", u.status ?? "Not known"],
     ...u.details.map((d): [string, string] => [d.label, shown(d.value)]),
