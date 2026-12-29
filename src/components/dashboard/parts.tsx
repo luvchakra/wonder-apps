@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Info, Minus, Sparkles } from "lucide-react";
 import { delta, formatExact, formatValue, tone, type Delta } from "@/lib/dashboard/format";
-import type { Format } from "@/lib/dashboard/types";
+import type { Format, TableDef, TableRow } from "@/lib/dashboard/types";
 
 /* Status colours are marks, never text colours: the arrow carries the tone, the words stay in ink. */
 const TONE = { good: "#0ca30c", bad: "#e66767", neutral: "#8c8b84" } as const;
@@ -167,6 +167,42 @@ export function FunnelBars({ steps, color }: { steps: { label: string; value: nu
         );
       })}
     </ol>
+  );
+}
+
+/** A longer table folds what comes after its first rows. */
+const ROWS_SHOWN = 10;
+
+/** Rows with a line of words and a few numbers. A dash is "not known", never zero. */
+export function RowsTable({ columns, rows, empty }: { columns: TableDef["columns"]; rows: TableRow[]; empty?: string }) {
+  if (!rows.length) return <Empty>{empty}</Empty>;
+  const words = (r: TableRow) => (
+    <>
+      <span className="block break-words" style={{ color: "#fff" }}>{r.label}</span>
+      {r.note ? <span className="mt-0.5 block text-xs leading-relaxed" style={{ color: "#8c8b84" }}>{r.note}</span> : null}
+    </>
+  );
+  if (!columns.length) return <ul className="grid grid-cols-1 gap-3 text-sm">{rows.map((r, i) => <li key={i}>{words(r)}</li>)}</ul>;
+  const table = (part: TableRow[]) => (
+    <table className="w-full text-left text-sm">
+      <thead><tr className="text-xs" style={{ color: "#8c8b84" }}><th scope="col"><span className="sr-only">Name</span></th>{columns.map((c) => <th key={c.id} scope="col" className="pb-2 pl-3 text-right align-bottom font-normal sm:pl-6">{c.label}</th>)}</tr></thead>
+      <tbody>
+        {part.map((r, i) => (
+          <tr key={i} className="border-t" style={{ borderColor: "var(--d-line)" }}>
+            <th scope="row" className="py-2.5 font-normal">{words(r)}</th>
+            {columns.map((c, k) => <td key={c.id} className="py-2.5 pl-3 text-right align-top tabular-nums sm:pl-6" style={{ color: r.values[k] == null ? "#8c8b84" : "#c3c2b7" }}>{formatValue(r.values[k], c.format)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  const first = rows.length > ROWS_SHOWN + 2 ? rows.slice(0, ROWS_SHOWN) : rows;
+  const rest = rows.slice(first.length);
+  return (
+    <>
+      {table(first)}
+      {rest.length ? <Fold title={`${rest.length} more`}>{table(rest)}</Fold> : null}
+    </>
   );
 }
 

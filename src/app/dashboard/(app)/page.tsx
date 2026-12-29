@@ -8,6 +8,7 @@ import { PageHead } from "@/components/dashboard/PageHead";
 import { RefreshButton } from "@/components/dashboard/RefreshButton";
 import { Card, Empty, Fold } from "@/components/dashboard/parts";
 import { RangeTabs } from "@/components/dashboard/RangeTabs";
+import { SkillUpFold } from "@/components/dashboard/SkillUpFold";
 import { dashProducts, namesOf } from "@/lib/dashboard/products";
 import { appColor } from "@/lib/dashboard/colors";
 import { loadStored, parseRange } from "@/lib/dashboard/load";
@@ -83,6 +84,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           </div>
         </Fold>
       </section>
+
+      <SkillUpFold snap={snaps.wonderworks} w={w} range={key} />
     </div>
   );
 }

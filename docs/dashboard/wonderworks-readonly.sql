@@ -372,6 +372,19 @@ BEGIN
   END IF;
 END $$;
 
+-- How Skill Up's courses are used: finished totals in eight views, WonderWorks' own too. Never who, never what anyone typed.
+DO $$
+DECLARE v text;
+BEGIN
+  FOREACH v IN ARRAY ARRAY['status', 'periods', 'days', 'funnel', 'courses', 'findings', 'topics', 'wanted'] LOOP
+    IF to_regclass('wonderapps_dashboard.skill_up_' || v) IS NULL THEN
+      RAISE NOTICE 'wonderapps_dashboard.skill_up_% does not exist yet: skipped', v;
+    ELSE
+      EXECUTE format('GRANT SELECT ON wonderapps_dashboard.%I TO wonderapps_dashboard', 'skill_up_' || v);
+    END IF;
+  END LOOP;
+END $$;
+
 -- 5b. Flat tables with no personal data: column-level SELECT on exactly the columns the dashboard
 -- queries read, plus the read policy the role needs because these tables have row-level security
 -- on and the role does not bypass it. A table that does not exist yet (the JobsLake tables come

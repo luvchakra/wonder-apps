@@ -59,10 +59,12 @@ const clean = (m: string) =>
 
 /** Labels and series names must be categories; anything that looks like an email never leaves the server. */
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-const safeLabel = (v: unknown) => {
-  const s = String(v ?? "").trim() || "Unknown";
-  return EMAIL.test(s) ? "(hidden)" : s.length > 48 ? `${s.slice(0, 47)}…` : s;
+const safeText = (v: unknown, max: number) => {
+  const s = String(v ?? "").trim();
+  return EMAIL.test(s) ? "(hidden)" : s.length > max ? `${s.slice(0, max - 1)}…` : s;
 };
+const safeLabel = (v: unknown) => safeText(v, 48) || "Unknown";
+const TABLE_ROWS = 200;
 /** SQL's NULL is "not known", which Number() would turn into 0. */
 const num = (v: unknown) => {
   if (v == null) return null;
@@ -109,6 +111,12 @@ function shape(def: MetricDef, rows: Record<string, unknown>[], w: Window): Metr
       const cohorts = [...by.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).slice(-8).map(([cohort, e]) => ({ cohort, size: e.size, weeks: Array.from(e.weeks, (x) => x ?? null) }));
       return { id: def.id, kind: "cohort", cohorts };
     }
+    case "table":
+      return {
+        id: def.id,
+        kind: "table",
+        rows: rows.slice(0, TABLE_ROWS).map((r) => ({ label: safeText(r.label, 200) || "Unknown", ...(r.note ? { note: safeText(r.note, 300) } : {}), values: def.columns.map((c) => num(r[c.id])) })),
+      };
   }
 }
 
@@ -119,7 +127,7 @@ function paramsFor(sql: string, w: Window) {
 }
 
 /** undefined_table: the view a product was going to add isn't there yet. */
-export const notThereYet = (def: MetricDef, e: unknown) => def.kind === "stat" && !!def.optional && (e as { code?: string } | null)?.code === "42P01";
+export const notThereYet = (def: MetricDef, e: unknown) => !!def.optional && (e as { code?: string } | null)?.code === "42P01";
 
 /** The database's own answers carry a five-character code with a digit in it; a lost ("EPIPE") or silent connection doesn't. */
 const answered = (e: unknown) => /^(?=.*\d)[0-9A-Z]{5}$/.test((e as { code?: string } | null)?.code ?? "") && !/^(08|57P)/.test((e as { code: string }).code);

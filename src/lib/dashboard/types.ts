@@ -19,7 +19,7 @@
 export type Format = "int" | "decimal" | "pct" | "inr" | "usd" | "hours" | "text";
 
 /** Where a metric is drawn on an app page. */
-export type SectionId = "audience" | "engagement" | "product" | "revenue" | "ai" | "health";
+export type SectionId = "audience" | "engagement" | "product" | "revenue" | "ai" | "learning" | "health";
 
 export const SECTION_TITLES: Record<SectionId, { title: string; blurb: string }> = {
   audience: { title: "Audience & growth", blurb: "Who is signing up, who comes back, who stays." },
@@ -27,6 +27,7 @@ export const SECTION_TITLES: Record<SectionId, { title: string; blurb: string }>
   product: { title: "Product depth", blurb: "The features that make this product itself." },
   revenue: { title: "Revenue & plans", blurb: "Plans, paying customers and recurring revenue." },
   ai: { title: "AI usage", blurb: "Runs, volume and cost of the AI behind the product." },
+  learning: { title: "Learning", blurb: "Who learns, what they finish and where they stop." },
   health: { title: "Health & trust", blurb: "Failures, backlog, security and anything that needs you." },
 };
 
@@ -37,6 +38,11 @@ type Base = {
   /** One short sentence: how it is counted. Shown in a tooltip and the newsletter footnotes. */
   hint?: string;
   section: SectionId;
+  /**
+   * The view or table it reads is the product's to add and may not be there yet. Until it is, the
+   * metric is left out; it neither fails nor alerts. Any other error still counts.
+   */
+  optional?: boolean;
 } & Reads;
 
 /** What is counted on this site itself (src/lib/usage/events.ts), as daily totals. */
@@ -58,11 +64,6 @@ export type StatDef = Base & {
   /** Which direction is good news. Defaults to "up". "neutral" suppresses red/green. */
   good?: "up" | "down" | "neutral";
   snapshot?: boolean;
-  /**
-   * The view or table it reads is the product's to add and may not be there yet. Until it is, the
-   * metric is left out; it neither fails nor alerts. Any other error still counts.
-   */
-  optional?: boolean;
   /** Mark the handful of numbers that lead the app page and the newsletter (max 6 per app). */
   headline?: boolean;
 };
@@ -102,7 +103,18 @@ export type CohortDef = Base & {
   kind: "cohort";
 };
 
-export type MetricDef = StatDef | SeriesDef | BreakdownDef | FunnelDef | CohortDef;
+/**
+ * Rows with more than one number, or with words. SQL returns `label text`, optionally `note text` (a line under it), and one
+ * numeric column per entry of `columns`, in the order to show. Never a person, an address or anything a user typed.
+ */
+export type TableDef = Base & {
+  kind: "table";
+  columns: { id: string; label: string; format: Format }[];
+  /** Said instead of an empty table. */
+  empty?: string;
+};
+
+export type MetricDef = StatDef | SeriesDef | BreakdownDef | FunnelDef | CohortDef | TableDef;
 
 export type AppDashboard = {
   slug: string; // matches startups[].slug
@@ -125,12 +137,16 @@ export type AppDashboard = {
 
 export type Point = { day: string; value: number; series?: string };
 
+/** `values` follow the metric's columns; null is "not known". */
+export type TableRow = { label: string; note?: string; values: (number | null)[] };
+
 export type MetricResult =
   | { id: string; kind: "stat"; value: number | null; prev: number | null }
   | { id: string; kind: "series"; points: Point[] }
   | { id: string; kind: "breakdown"; items: { label: string; value: number }[] }
   | { id: string; kind: "funnel"; steps: { label: string; value: number }[] }
   | { id: string; kind: "cohort"; cohorts: { cohort: string; size: number; weeks: (number | null)[] }[] }
+  | { id: string; kind: "table"; rows: TableRow[] }
   | { id: string; kind: "error"; message: string };
 
 export type AppSnapshot = {
