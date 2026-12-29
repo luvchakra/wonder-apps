@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { download, isZip, listFolder, listZip, moveTo, type Access, type Found } from "./drive";
+import { download, isZip, listFolder, listZip, moveTo, ON_HOLD, type Access, type Found } from "./drive";
 import { belongsTo, instant, kindOf, newRow, readTable, readText, sameFile, subtitleLanguage, type Details, type Row } from "./list";
 import { each, itemId, readQueue, saveFolder, saveItem, type Folder, type Item, type Patch } from "./queue";
+import { waiting } from "./plan";
 import { Refused } from "./upload";
 
 /**
@@ -17,21 +18,28 @@ type Group = { files: Found[]; /** A folder or zip of its own, not the linked fo
 const BY = "Google Drive folder";
 const OLD_MS = 86_400_000;
 const fileOf = (id: string) => id.split("!")[0];
+const PASSED = "Its time passed while it was on hold. Choose another time, or don't post it.";
+const UNMOVED = "couldn't be moved to Live.";
 
-export async function readFolder(f: Folder, d: Access, now: number): Promise<{ added: number }> {
+/** It only reads: nothing in Drive or on YouTube is touched. `between`: no run follows that moves files, so what the last one couldn't move stays said. */
+export async function readFolder(f: Folder, d: Access, now: number, between = false): Promise<{ added: number }> {
   const listing = await listFolder(d, f.id);
   // What the founder put into Live himself is public in his eyes, whatever this list knows.
   const live = new Set(f.live ? (await listFolder(d, f.live)).map((x) => x.size) : []);
   const here = new Set(listing.map((x) => x.id));
   const groups = new Map<string, Group>();
   const put = (key: string, place: string, own: boolean, x: Found) => { const g = groups.get(key) ?? { files: [], own, place }; g.files.push(x); groups.set(key, g); };
-  const notes: string[] = [];
+  const notes = between ? f.notes.filter((n) => n.includes(UNMOVED)) : [];
+  const q = await readQueue();
+  const items = q.items.filter((i) => i.channel === f.channel);
+  /** The zip itself hasn't changed, but it went into a hold folder or out of one. */
+  const crossed = (x: Found) => items.some((i) => waiting(i) && i.drive.id.startsWith(`${x.id}!`) && !!i.held !== (!!x.held || ON_HOLD.test(i.drive.id.slice(x.id.length + 1))));
   const zips: string[] = [];
   for (const x of listing) {
     if (!isZip(x)) { put(x.parent, x.parent, x.parent !== f.id, x); continue; }
     if (!x.size || !x.check) continue;
     zips.push(x.check);
-    if (f.zips.includes(x.check)) continue;
+    if (f.zips.includes(x.check) && !crossed(x)) continue;
     try {
       for (const e of await listZip(d, x)) put(e.parent, `${x.parent}/${x.name}!${e.parent.slice(x.id.length + 1)}`, true, e);
     } catch (e) {
@@ -45,8 +53,6 @@ export async function readFolder(f: Folder, d: Access, now: number): Promise<{ a
   // Tables in the linked folder itself are for every video in it.
   const tables = [...groups.values()].filter((g) => !g.own).flatMap((g) => g.files.filter((x) => kind(x) === "table"));
 
-  const q = await readQueue();
-  const items = q.items.filter((i) => i.channel === f.channel);
   const kept = new Set<string>();
   const adopted = new Map<string, Item>();
   const all = [...groups.values()].flatMap((g) => g.files.filter((x) => kind(x) === "video").map((v) => ({ g, v })));
@@ -113,8 +119,8 @@ export async function readFolder(f: Folder, d: Access, now: number): Promise<{ a
     for (const k of i?.own ?? []) Object.assign(row, { [k]: i![k as keyof Row] });
     const at = instant(said.day ?? "", said.time ?? "23:59");
     const problem = unread.length ? `Its file has something that can't be read: ${unread.join(", ")}. Correct it there or here.`
-      : passed ? "Its time passed while it was on hold. Choose another time, or don't post it."
-      : i?.held && i.problem?.startsWith("Its time passed") ? i.problem
+      // Also when the table changes for another video: only a new time of its own, in the file or on the page, settles it.
+      : (passed || i?.problem === PASSED) && (instant(row.day ?? "", row.time ?? "") ?? 0) <= now ? PASSED
       : !i && at !== null && at < now - OLD_MS ? "The date in its file has passed. Choose another time, or don't post it." : undefined;
     saves.push({
       id, version: i?.version ?? q.left.get(id) ?? 0,
@@ -160,5 +166,5 @@ export async function moveLive(f: Folder, d: Access): Promise<void> {
     return !belongsTo(x.name, videos.filter((v) => !done(v)).map((v) => v.name)).length && belongsTo(x.name, names).length > 0;
   });
   const stayed = (await each(moves, async (m) => ((await moveTo(d, m.id, m.parent, f.live)) ? "" : m.name))).filter(Boolean);
-  if (stayed.length) await saveFolder(f.channel, (x) => x ? { ...x, notes: [`${stayed[0]}${stayed.length > 1 ? ` and ${stayed.length - 1} more` : ""} couldn't be moved to Live. Share the folder with the helper's address as Editor. Nothing goes up twice because of it.`, ...x.notes].slice(0, 8) } : null, BY);
+  if (stayed.length) await saveFolder(f.channel, (x) => x ? { ...x, notes: [`${stayed[0]}${stayed.length > 1 ? ` and ${stayed.length - 1} more` : ""} ${UNMOVED} Share the folder with the helper's address as Editor. Nothing goes up twice because of it.`, ...x.notes].slice(0, 8) } : null, BY);
 }

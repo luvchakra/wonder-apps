@@ -57,6 +57,8 @@ export type Folder = z.infer<typeof folder>;
 const run = z.object({
   /** Someone is uploading until then. */
   until: z.number().default(0),
+  /** Only reading the folder, for a page that was opened. */
+  reading: z.boolean().default(false),
   at: z.number().default(0),
   /** Per channel: when it may be tried again, and since how many runs nothing answered. */
   hold: z.record(z.string(), z.number()).default({}),
@@ -168,6 +170,8 @@ export const order = z.discriminatedUnion("action", [
   z.object({ action: z.literal("pause"), channel: channelId, paused: z.boolean() }),
   z.object({ action: z.literal("unlink"), channel: channelId }),
   z.object({ action: z.literal("look"), channel: channelId }),
+  /** The page was opened: only reads the folder, where "look" also starts what is due. */
+  z.object({ action: z.literal("read"), channel: channelId }),
   z.object({ action: z.literal("save"), ...one, patch: patchShape }),
   /** Upload now, whatever the timetable says; or, for one that is on YouTube already and waits there, public now. */
   z.object({ action: z.literal("now"), ...one }),
