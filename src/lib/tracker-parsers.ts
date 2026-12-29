@@ -212,7 +212,7 @@ export function parseWonderCreator(md: string): ParsedTracker {
 
 export const TRACKER_SOURCES: Record<string, { raw: string; parse: (md: string) => ParsedTracker }> = {
   wonderhome: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-home/main/docs/PROGRESS.md", parse: parseWonderHome },
-  wonderworks: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-jobs/main/docs/PROGRESS.md", parse: parseWonderWorks },
+  wonderworks: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-works/main/docs/PROGRESS.md", parse: parseWonderWorks },
   wonderark: { raw: "https://raw.githubusercontent.com/luvchakra/founder-collab/main/docs/PROGRESS-TRACKER.md", parse: parseWonderArk },
   wonderid: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-agent/main/docs/PROGRESS.md", parse: parseWonderID },
   wondercreator: { raw: "https://raw.githubusercontent.com/luvchakra/wonder-creator/main/docs/progress.md", parse: parseWonderCreator },

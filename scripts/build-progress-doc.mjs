@@ -118,7 +118,7 @@ const products = [
     },
   },
   {
-    slug: "wonderworks", name: "WonderWorks", repo: "wonder-jobs", groupLabel: "Area",
+    slug: "wonderworks", name: "WonderWorks", repo: "wonder-works", groupLabel: "Area",
     sources: ["docs/IMPLEMENTATION_TRACKER.md", "docs/PROGRESS.md"],
     async load() {
       const md = await read(this.repo, "docs/IMPLEMENTATION_TRACKER.md");

@@ -445,7 +445,7 @@ Derived from the trackers on every regeneration: nothing here is hand-curated, s
 
 <a id="wonderworks"></a>
 
-**300 of 302 active stories done (99%)** · 2 in progress · 0 not started. Source: [`docs/IMPLEMENTATION_TRACKER.md`](https://github.com/luvchakra/wonder-jobs/blob/main/docs/IMPLEMENTATION_TRACKER.md), [`docs/PROGRESS.md`](https://github.com/luvchakra/wonder-jobs/blob/main/docs/PROGRESS.md) · tracker updated 2026-10-03.
+**300 of 302 active stories done (99%)** · 2 in progress · 0 not started. Source: [`docs/IMPLEMENTATION_TRACKER.md`](https://github.com/luvchakra/wonder-works/blob/main/docs/IMPLEMENTATION_TRACKER.md), [`docs/PROGRESS.md`](https://github.com/luvchakra/wonder-works/blob/main/docs/PROGRESS.md) · tracker updated 2026-10-03.
 
 | Area | Stories | Done | In progress | Not started | Set aside | Active % |
 |---|---:|---:|---:|---:|---:|---:|

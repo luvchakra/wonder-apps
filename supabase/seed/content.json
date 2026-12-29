@@ -2289,7 +2289,7 @@
       "stage": "Live product",
       "accent": "oklch(0.55 0.23 285)",
       "rowLabel": "Epic",
-      "sourceUrl": "https://github.com/luvchakra/wonder-jobs/blob/main/docs/PROGRESS.md",
+      "sourceUrl": "https://github.com/luvchakra/wonder-works/blob/main/docs/PROGRESS.md",
       "methodology": "Every story in the original jobs plan, tracked epic by epic. The open items were rechecked on 24 December 2026; stories already marked done were not. Later work, such as Skill Up and the other kinds of opportunity, is not in this count. “Partial” means shipped but intentionally incomplete.",
       "sourceLabel": "docs/PROGRESS.md",
       "currentFocus": "Résumé coaching, two-way calendar sync and more reliable scheduled searches"

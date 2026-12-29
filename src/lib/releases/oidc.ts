@@ -13,7 +13,7 @@ const OWNER_ID = "5313722";
 export const REPOS: Record<string, AppId> = {
   "wonder-apps": "hub",
   "wonder-home": "home",
-  // The repository's old name, and the one it gets when it is renamed.
+  // Renamed on 2026-12-29; its name before is still accepted, for a run started under it.
   "wonder-jobs": "works",
   "wonder-works": "works",
   "wonder-creator": "creator",
