@@ -1,11 +1,11 @@
 import "server-only";
 import { Pool, types } from "pg";
-import { restRpc } from "@/lib/content/supabase";
+import { readSiteUsage } from "@/lib/usage/read";
 import { dbTls } from "./db-tls";
 import { demoEnabled, demoSnapshot } from "./demo";
 import { OWN_ACCOUNTS } from "./own-accounts";
 import { addDays, daysIn, zonedDate } from "./window";
-import type { AppDashboard, AppSnapshot, MetricDef, MetricResult, SiteUsage, Window } from "./types";
+import type { AppDashboard, AppSnapshot, MetricDef, MetricResult, Window } from "./types";
 
 // Keep DATE as 'YYYY-MM-DD' (the default parser makes a local-midnight Date) and bigint/numeric as numbers.
 types.setTypeParser(1082, (v) => v);
@@ -175,7 +175,7 @@ async function siteSnapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> 
   const fetchedAt = new Date().toISOString();
   const write_key = process.env.PROGRESS_WRITE_KEY;
   if (!write_key) return { slug: app.slug, status: "not_configured", note: `${app.envVar} is not set.`, results: {}, fetchedAt };
-  const usage = await restRpc<SiteUsage>("site_usage", { write_key, p_from: zonedDate(w.prevStart, w.tz), p_to: addDays(zonedDate(w.end, w.tz), -1) });
+  const usage = await readSiteUsage(write_key, zonedDate(w.prevStart, w.tz), addDays(zonedDate(w.end, w.tz), -1));
   const results = Object.fromEntries(app.metrics.map((m) => [m.id, shape(m, m.from?.(usage, w) ?? [], w)]));
   const since = usage.since && new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${usage.since}T00:00:00Z`));
   return { slug: app.slug, status: "ok", note: since ? `Counting began on ${since}.` : "Nothing has been counted yet.", results, fetchedAt };

@@ -281,6 +281,15 @@ test.describe("with a session", () => {
     expect(res.status()).toBe(403);
   });
 
+  test("a link from the Overview opens Users with its filter, and the filter can be changed", async ({ page }) => {
+    await page.goto("/dashboard/users?app=works&show=new&range=7d");
+    const who = page.getByRole("combobox", { name: "Who" });
+    await expect(who).toHaveValue("7d");
+    const asked = page.waitForRequest((r) => r.url().endsWith("/api/dashboard/users") && r.postDataJSON().show === "active");
+    await who.selectOption("active");
+    expect((await asked).postDataJSON()).toMatchObject({ app: "wonderjobs", show: "active", page: 1 });
+  });
+
   test("a marketing change from another site is refused", async ({ request }) => {
     const res = await request.post("/api/dashboard/marketing", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
     expect(res.status()).toBe(403);

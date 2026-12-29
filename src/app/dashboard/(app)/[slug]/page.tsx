@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: appTab(slug)?.name ?? [siteProduct, ...(await dashProducts().catch(() => []))].find((s) => s.slug === slug)?.name ?? "App" };
 }
 
-export default async function AppPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ range?: string }> }) {
+export default async function AppPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ range?: string; open?: string }> }) {
   await requireSession();
   const { slug } = await params;
   const sp = await searchParams;
@@ -69,7 +69,7 @@ export default async function AppPage({ params, searchParams }: { params: Promis
       <div id="numbers" className="contents" />
       <StaleNotice name={startup.name} snap={snap} tz={w.tz} />
       {data.app.source === "site" ? <ToolUses w={w} /> : null}
-      <AppView app={data.app} snap={snap} w={w} />
+      <AppView app={data.app} snap={snap} w={w} open={sp.open} />
       <section className="dash-card px-5 sm:px-6" aria-label="History"><Fold title="Headline numbers over time" value="Day by day"><AppHistory h={history} app={data.app} color={appColor(slug)} /></Fold></section>
     </div>
   );

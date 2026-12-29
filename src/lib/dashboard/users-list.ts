@@ -11,10 +11,16 @@ export const LAST_PAGE_ALL = 40;
 export const SORTS = { joined: "Newest first", seen: "Last seen first", name: "Name, A to Z" } as const;
 export type Sort = keyof typeof SORTS;
 
+/** Who is listed: everyone, those who joined in the chosen days, or those seen in the last 30 (as "Active" on the Overview). */
+export const SHOWS = ["all", "new", "active"] as const;
+export type Show = (typeof SHOWS)[number];
+
 export const usersRequest = z.object({
   app: z.string().max(40).nullable(),
   sort: z.enum(Object.keys(SORTS) as [Sort, ...Sort[]]),
   page: z.number().int().min(1).max(100_000),
+  show: z.enum(SHOWS).default("all"),
+  range: z.enum(["7d", "30d", "90d"]).default("30d"),
   q: z.string().max(120).transform((s) => s.trim()),
 });
 export type UsersRequest = z.infer<typeof usersRequest>;

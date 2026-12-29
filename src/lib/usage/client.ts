@@ -9,8 +9,33 @@ const PRIVATE = /^\/(dashboard|ticket-answer|careers\/status)(\/|$)/;
 /** Automated browsers (our tests, the release checks) are not visitors. */
 const counting = () => !navigator.webdriver && !PRIVATE.test(location.pathname);
 
+const post = (event: Record<string, string>) => navigator.sendBeacon?.("/api/usage", new Blob([JSON.stringify(event)], { type: "application/json" }));
+
+/**
+ * Views wait here until someone touches the screen, moves the mouse, scrolls with it or presses a key. Programs that only
+ * open a link, such as the checks video and mail services run on links people post, never do, so they aren't counted.
+ */
+let waiting: Record<string, string>[] | null = [];
+const SIGNS = ["pointerdown", "pointermove", "touchstart", "wheel", "keydown"];
+
+function person(e?: Event) {
+  if (e && !e.isTrusted) return;
+  for (const s of SIGNS) removeEventListener(s, person, true);
+  const views = waiting ?? [];
+  waiting = null;
+  views.forEach(post);
+}
+
+/** Starts looking for that first sign. Called once, when the first page is shown. */
+export function watchForPerson() {
+  if (waiting) for (const s of SIGNS) addEventListener(s, person, { capture: true, passive: true });
+}
+
 function send(event: Record<string, string>) {
-  if (counting()) navigator.sendBeacon?.("/api/usage", new Blob([JSON.stringify(event)], { type: "application/json" }));
+  if (!counting()) return;
+  if (event.kind !== "view") person(); // a tool step or a click is itself a sign
+  if (waiting) waiting.push(event);
+  else post(event);
 }
 
 const SITES: [RegExp, string][] = [

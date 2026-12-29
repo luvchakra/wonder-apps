@@ -12,7 +12,15 @@ import { appView, versionName, type AppId } from "@/lib/releases/model";
 import type { ReleasesState } from "@/lib/releases/store";
 
 const soft = { color: "var(--d-ink-3)" };
+/** A number that opens the list behind it: underlined lightly, with room for a finger. */
+export const TAP = "-my-2 inline-block py-2 underline decoration-white/30 underline-offset-4 hover:decoration-white";
 const line = { borderColor: "var(--d-line)" };
+
+/** Where the numbers of a row lead: people, new people, active people, open tickets. */
+const linksFor = (plan: string | null, range: string) => {
+  const users = (show?: string) => `/dashboard/users?${new URLSearchParams({ ...(plan ? { app: plan } : {}), ...(show ? { show, range } : {}) })}`.replace(/\?$/, "");
+  return [users(), users("new"), users("active"), `/dashboard/tickets${plan ? `?app=${plan}` : ""}`];
+};
 
 /** Every app in one row: its people, its open tickets and the version that is live. A dash is "not known", never zero. */
 export function AppsTable({ snaps, roll, plans, releases, range }: { snaps: Record<string, AppSnapshot>; roll: Rollup | null; plans: PlansState; releases: ReleasesState; range: string }) {
@@ -24,10 +32,10 @@ export function AppsTable({ snaps, roll, plans, releases, range }: { snaps: Reco
     const live = releases.state === "ok" ? appView(releases.changes, t.plan as AppId).live : undefined;
     return {
       ...t,
+      you: mine.you.length,
       numbers: [stat(keys.users), stat(keys.newUsers), stat(keys.mau), plans.state === "ok" ? mine.open : null],
       notes: [
         t.key === "wonderapps" ? "No accounts here" : "",
-        mine.you.length ? `${mine.you.length} need${mine.you.length === 1 ? "s" : ""} you` : "",
         live ? `${versionName(live)} live` : "",
         snap?.failed || snap?.status === "unreachable" ? "Couldn't be reached" : "",
         countsOwnAccounts(snap) ? OWN_ACCOUNTS_NOTE : "",
@@ -47,15 +55,19 @@ export function AppsTable({ snaps, roll, plans, releases, range }: { snaps: Reco
               <th scope="row" className="py-2.5 font-normal">
                 <Link href={`/dashboard/${r.key}?range=${range}`} className="block">
                   <span className="flex items-center gap-2 font-medium" style={{ color: "#fff" }}><span className="size-2 shrink-0 rounded-full" style={{ background: appColor(r.key) }} aria-hidden />{r.name}</span>
-                  {r.notes.length ? <span className="mt-0.5 block text-xs" style={soft}>{r.notes.join(" · ")}</span> : null}
                 </Link>
+                <span className="mt-0.5 block text-xs" style={soft}>
+                  {r.you ? <Link href={`/dashboard/tickets?app=${r.plan}&owner=you&status=active`} className={TAP}>{r.you} need{r.you === 1 ? "s" : ""} you</Link> : null}
+                  {r.you && r.notes.length ? " · " : ""}
+                  {r.notes.join(" · ")}
+                </span>
               </th>
-              {r.numbers.map((v, i) => <td key={i} className={cell} style={{ color: v == null ? "var(--d-ink-3)" : "var(--d-ink-2)" }}>{v == null ? "—" : i === 3 ? <Link href={`/dashboard/tickets?app=${r.plan}`}>{v}</Link> : formatValue(v, "int")}</td>)}
+              {r.numbers.map((v, i) => <td key={i} className={cell} style={{ color: v == null ? "var(--d-ink-3)" : "var(--d-ink-2)" }}>{v == null ? "—" : <Link href={linksFor(r.plan, range)[i]} className={TAP}>{formatValue(v, "int")}</Link>}</td>)}
             </tr>
           ))}
           <tr className="border-t font-medium" style={{ ...line, color: "#fff" }}>
             <th scope="row" className="py-2.5 font-medium">All</th>
-            {[roll?.users, roll?.newUsers, roll?.mau, open].map((v, i) => <td key={i} className={cell}>{v == null ? "—" : formatValue(v, "int")}</td>)}
+            {[roll?.users, roll?.newUsers, roll?.mau, open].map((v, i) => <td key={i} className={cell}>{v == null ? "—" : <Link href={linksFor(null, range)[i]} className={TAP}>{formatValue(v, "int")}</Link>}</td>)}
           </tr>
         </tbody>
       </table>

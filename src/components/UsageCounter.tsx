@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { countLink, countView } from "@/lib/usage/client";
+import { countLink, countView, watchForPerson } from "@/lib/usage/client";
 
 /** Counts page views and clicks to our apps as daily totals. What is sent: src/lib/usage/client.ts. */
 export function UsageCounter() {
@@ -15,6 +15,7 @@ export function UsageCounter() {
     doc.addEventListener("prerenderingchange", count, { once: true });
     return () => doc.removeEventListener("prerenderingchange", count);
   }, [path]);
+  useEffect(watchForPerson, []);
   useEffect(() => {
     const click = (e: MouseEvent) => {
       if (e.button > 1) return;

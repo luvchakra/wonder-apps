@@ -87,7 +87,8 @@ export function SetupPanel({ app, snap }: { app: AppDashboard; snap: AppSnapshot
 
 const ORDER: SectionId[] = ["audience", "engagement", "product", "revenue", "ai", "health"];
 
-export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot; w: Window }) {
+/** `open`: the section to show unfolded, for links from the Overview. */
+export function AppView({ app, snap, w, open }: { app: AppDashboard; snap: AppSnapshot; w: Window; open?: string }) {
   const color = appColor(app.slug);
   const asOf = asOfLabel(snap.fetchedAt, w.tz);
   if (snap.status === "not_configured" || snap.status === "unreachable") return <SetupPanel app={app} snap={snap} />;
@@ -126,7 +127,7 @@ export function AppView({ app, snap, w }: { app: AppDashboard; snap: AppSnapshot
         const stats = defs.filter((m) => m.kind === "stat");
         const rest = defs.filter((m) => m.kind !== "stat");
         return (
-          <details key={sec} className="fold border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
+          <details key={`${sec}${open === sec}`} id={sec} open={open === sec} className="fold scroll-mt-6 border-t first:border-t-0" style={{ borderColor: "var(--d-line)" }}>
             <summary>
               <span className="min-w-0 flex-1">
                 <h2 className="text-[15px] font-semibold">{title}</h2>
