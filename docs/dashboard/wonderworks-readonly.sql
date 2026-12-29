@@ -364,6 +364,12 @@ BEGIN
   ELSE
     GRANT SELECT ON wonderapps_dashboard.ai_limit_status TO wonderapps_dashboard;
   END IF;
+  -- Searches in Find without an account: day, module, searches, found_nothing. Totals only; WonderWorks' own view too.
+  IF to_regclass('wonderapps_dashboard.visitor_searches') IS NULL THEN
+    RAISE NOTICE 'wonderapps_dashboard.visitor_searches does not exist yet: skipped';
+  ELSE
+    GRANT SELECT ON wonderapps_dashboard.visitor_searches TO wonderapps_dashboard;
+  END IF;
 END $$;
 
 -- 5b. Flat tables with no personal data: column-level SELECT on exactly the columns the dashboard
