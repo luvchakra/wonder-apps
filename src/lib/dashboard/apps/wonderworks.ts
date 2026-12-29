@@ -54,6 +54,17 @@ const SOURCE_LABEL = `CASE WHEN r.source_id IN ('greenhouse','lever','ashby','re
             WHEN r.source_id LIKE 'ats\\_%' THEN 'custom ATS board'
             ELSE 'custom source' END`;
 
+/**
+ * Searches in Find without an account (free until 31 March 2027). The view is WonderWorks' own: finished daily totals per
+ * module, never the words or the visitor. Its first day, 29 December 2026, was its own tests, so the count starts after it.
+ */
+const VISITOR_FROM = `DATE '2026-12-30'`;
+const VISITOR_DAYS = `d AS (
+  -- NOTE: days before the first counted one are unknown, so they give no value rather than zero.
+  SELECT (p.w_start AT TIME ZONE p.tz)::date AS d_start, ((p.w_end - interval '1 second') AT TIME ZONE p.tz)::date AS d_last,
+         (p.p_start AT TIME ZONE p.tz)::date AS d_prev FROM p
+)`;
+
 export const wonderworks: AppDashboard = {
   slug: "wonderworks",
   envVar: "WONDERWORKS_DATABASE_URL",
@@ -209,6 +220,36 @@ SELECT date_trunc('day', r.created_at AT TIME ZONE p.tz)::date AS day,
        CASE r.trigger WHEN 'manual' THEN 'Started by the person' ELSE 'Scheduled' END AS series
 FROM wonderapps_dashboard.run_facts r, p
 WHERE r.created_at >= p.w_start AND r.created_at < p.w_end AND r.trigger IS NOT NULL
+GROUP BY 1, 3 ORDER BY 1, 3`,
+    },
+    {
+      kind: "stat", id: "visitor-searches", section: "engagement", label: "Searches without an account", format: "int", optional: true,
+      hint: "Searches in Find by people who weren't signed in. Counted from 30 December 2026; the words searched for are not kept.",
+      sql: `WITH ${PARAMS}, ${VISITOR_DAYS}
+SELECT CASE WHEN d.d_last >= ${VISITOR_FROM} THEN (SELECT COALESCE(sum(v.searches), 0) FROM wonderapps_dashboard.visitor_searches v
+         WHERE v.day::date >= GREATEST(d.d_start, ${VISITOR_FROM}) AND v.day::date <= d.d_last) END::numeric AS value,
+       CASE WHEN d.d_prev >= ${VISITOR_FROM} THEN (SELECT COALESCE(sum(v.searches), 0) FROM wonderapps_dashboard.visitor_searches v
+         WHERE v.day::date >= d.d_prev AND v.day::date < d.d_start) END::numeric AS prev
+FROM d`,
+    },
+    {
+      kind: "stat", id: "visitor-searches-empty", section: "engagement", label: "Of those, found nothing", format: "pct", good: "down", optional: true,
+      hint: "Share of the searches without an account that found nothing. Counted from 30 December 2026.",
+      sql: `WITH ${PARAMS}, ${VISITOR_DAYS}
+SELECT (SELECT round(100.0 * sum(v.found_nothing) / NULLIF(sum(v.searches), 0), 1) FROM wonderapps_dashboard.visitor_searches v
+         WHERE v.day::date >= GREATEST(d.d_start, ${VISITOR_FROM}) AND v.day::date <= d.d_last)::numeric AS value,
+       CASE WHEN d.d_prev >= ${VISITOR_FROM} THEN (SELECT round(100.0 * sum(v.found_nothing) / NULLIF(sum(v.searches), 0), 1) FROM wonderapps_dashboard.visitor_searches v
+         WHERE v.day::date >= d.d_prev AND v.day::date < d.d_start) END::numeric AS prev
+FROM d`,
+    },
+    {
+      kind: "series", id: "visitor-searches-per-day", section: "engagement", label: "Searches without an account, per day", format: "int", stacked: true, style: "bars", fromFirstPoint: true,
+      hint: "By the part of Find that was searched. Counted from 30 December 2026.",
+      sql: `WITH ${PARAMS}, ${VISITOR_DAYS}
+SELECT v.day::date AS day, sum(v.searches)::numeric AS value,
+       upper(substr(replace(v.module, '_', ' '), 1, 1)) || substr(replace(v.module, '_', ' '), 2) AS series
+FROM wonderapps_dashboard.visitor_searches v, d
+WHERE v.day::date >= GREATEST(d.d_start, ${VISITOR_FROM}) AND v.day::date <= d.d_last
 GROUP BY 1, 3 ORDER BY 1, 3`,
     },
     {

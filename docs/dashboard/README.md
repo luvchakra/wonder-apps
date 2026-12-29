@@ -96,6 +96,10 @@ mark, which clears when an admin changes the limit or a new month (India time) s
 `wonderapps_dashboard.ai_limit_status`, a view WonderWorks adds itself; its metrics are `optional`, so
 until the view exists they are left out rather than failing.
 
+WonderWorks' searches without an account come from its own view `wonderapps_dashboard.visitor_searches` (`day`, `module`,
+`searches`, `found_nothing`): daily totals, never the words or the visitor. The count starts on 30 December 2026, because
+the first day was the app's own tests; before that the page shows no value, not zero.
+
 ## Setup (once per product)
 
 1. Open the product's database SQL editor and run `docs/dashboard/<product>-readonly.sql`
