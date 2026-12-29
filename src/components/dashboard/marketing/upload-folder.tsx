@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, FolderSync, Pause, Play } from "lucide-react";
+import { ExternalLink, FolderSync, Pause, Play, Video as Film } from "lucide-react";
 import { Card, Fold } from "@/components/dashboard/parts";
 import { btn, field, fieldStyle, outline, soft, solid } from "@/components/dashboard/plans/client";
 import { send, wait } from "@/lib/marketing/youtube/keep";
-import { failed, gaps, readTime, rowInstant, sayTime, subtitleLanguage, type Answer, type Row } from "@/lib/marketing/youtube/list";
+import { failed, gaps, lengthKind, readTime, rowInstant, sayKind, sayTime, subtitleLanguage, type Answer, type Row } from "@/lib/marketing/youtube/list";
 import { onOpening } from "@/lib/marketing/youtube/opening";
 import { DAY_FULL, fullDays } from "@/lib/marketing/youtube/plan";
 import type { Shown } from "@/lib/marketing/youtube/run";
@@ -124,6 +124,8 @@ function Link({ channel, data, act, note }: { channel: string; data: Shown; act:
 
 /* One video ------------------------------------------------------------------------------------- */
 const asRow = (r: Item): Row => ({ ...r, subtitles: r.subtitles as Row["subtitles"] });
+/** What the editor is about. A reading that brings only the video's shape or length leaves what is being typed. */
+const content = (r: Item) => JSON.stringify({ ...r, version: 0, shape: null });
 const KEYS = ["title", "description", "tags", "category", "playlist", "day", "time", "hold", "kids", "ai", "again"] as const;
 
 function Editor({ r, channel, lists, act, close }: { r: Item; channel: string; lists: string[]; act: (body: object, done?: string) => Promise<boolean>; close: () => void }) {
@@ -173,6 +175,7 @@ function Editor({ r, channel, lists, act, close }: { r: Item; channel: string; l
   );
   return (
     <form className="grid grid-cols-1 gap-4 pb-5 pt-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <p className="text-sm" style={ink2}>{sayKind(r.shape).why}. <span style={soft}>Read from the video; YouTube decides by itself.</span></p>
       {r.found ? <Again found={r.found} value={draft.again} disabled={busy} onChange={(again) => setDraft({ ...draft, again })} /> : null}
       <Fields r={draft} fixed={busy} lists={lists} playlistFixed={busy} holdable={!up} timeHint={r.slot ? "Given by the timetable. Set your own to fix it." : up ? undefined : "Empty both for the next free time."} change={(p) => setDraft({ ...draft, ...p })} attach={<>
         {choose("Thumbnail", picture, setPicture, r.picture?.name, files?.pictures, busy)}
@@ -201,6 +204,18 @@ function state(r: Item): { text: string; style: { color: string } } | null {
   return null;
 }
 
+/** Short or Long video, in words. */
+const Kind = ({ r }: { r: Item }) => <span className="inline-block whitespace-nowrap rounded border px-1.5 text-xs" style={{ borderColor: "var(--d-line)", ...(lengthKind(r.shape) ? ink2 : soft) }}>{sayKind(r.shape).label}</span>;
+/** A picture in the video's own shape, in a column that is as wide for every row. Without one, a quiet place for it. */
+const Picture = ({ r, src, lost }: { r: Item; src: string | null; lost: () => void }) => (
+  <span className="flex w-20 shrink-0 justify-center">
+    <span className={`flex items-center justify-center overflow-hidden rounded ${lengthKind(r.shape) === "short" ? "aspect-[9/16] h-20" : "aspect-video w-20"}`} style={{ background: "var(--d-card-2)", ...soft }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a private picture from the founder's own folder */}
+      {src ? <img key={src} src={src} alt="" loading="lazy" decoding="async" onError={lost} className="size-full object-contain" /> : <Film className="size-5" aria-hidden />}
+    </span>
+  </span>
+);
+
 function Video({ r, hidden, channel, held, lists, act }: { r: Item; hidden?: boolean; channel: string; held: boolean; lists: string[]; act: (body: object, done?: string) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -208,7 +223,12 @@ function Video({ r, hidden, channel, held, lists, act }: { r: Item; hidden?: boo
   const st = state(r);
   const why = r.videoId ? [] : gaps(asRow(r));
   const name = r.title.trim() || r.file.name;
-  const parts = [r.picture ? null : "no thumbnail", r.subtitles ? "subtitles" : null, r.playlist || null].filter(Boolean);
+  const [lost, setLost] = useState("");
+  // The address changes with the video or its picture, so the browser never shows an old one.
+  const from = `${QUEUE}?channel=${channel}&file=${r.id}`;
+  const src = r.picture ? `${from}&what=picture&n=${encodeURIComponent(r.picture.name)}` : r.preview ? `${from}&what=preview&v=${encodeURIComponent(r.print)}` : null;
+  const seen = !!src && lost !== src;
+  const parts = [r.picture ? (seen ? null : "its thumbnail can't be shown now") : seen ? "preview only, no thumbnail" : "no picture yet, no thumbnail", r.subtitles ? "subtitles" : null, r.playlist || null].filter(Boolean);
   // Someone else may still post what is on hold.
   const can = !r.now && !r.upload && (r.videoId ? !r.hold : !why.length && !r.held);
   async function go() {
@@ -218,22 +238,20 @@ function Video({ r, hidden, channel, held, lists, act }: { r: Item; hidden?: boo
     setBusy(false);
   }
   return (
-    <li id={`planned-${r.id}`} hidden={hidden} className="border-t py-3" style={{ borderColor: "var(--d-line)" }}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="w-20 shrink-0 text-sm tabular-nums" style={{ color: "#fff" }}>{r.now ? "Now" : r.hold ? "Private" : at ? say12(r.time) : "No time"}</span>
-        <span className="aspect-video w-20 shrink-0 overflow-hidden rounded" style={{ background: "var(--d-card-2)" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a private picture from the founder's own folder */}
-          {r.picture ? <img src={`${QUEUE}?channel=${channel}&file=${r.id}&what=picture&n=${encodeURIComponent(r.picture.name)}`} alt="" loading="lazy" className="size-full object-cover" /> : null}
-        </span>
-        <span className="min-w-40 flex-1 basis-60">
-          <span className="block text-sm font-medium" style={{ color: "#fff" }}>{name}</span>
-          <span className="block break-words text-xs" style={soft}>{[r.file.name, ...parts].join(" · ")}</span>
+    <li id={`planned-${r.id}`} hidden={hidden} className="@container border-t py-3" style={{ borderColor: "var(--d-line)" }}>
+      <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 @xl:grid-cols-[5rem_5rem_minmax(0,1fr)_auto]">
+        <span className="col-span-2 text-sm @xl:col-span-1 tabular-nums" style={{ color: "#fff" }}>{r.now ? "Now" : r.hold ? "Private" : at ? say12(r.time) : "No time"}</span>
+        {/* Only for rows on the open page: the others don't ask for theirs. */}
+        <Picture r={r} src={seen && !hidden ? src : null} lost={() => setLost(src!)} />
+        <span className="min-w-0">
+          <span className="block break-words text-sm font-medium" style={{ color: "#fff" }}>{name}</span>
+          <span className="block break-words text-xs" style={soft}><Kind r={r} /> {[r.file.name, ...parts].join(" · ")}</span>
           {st ? <span className="block text-xs" style={st.style}>{st.text}</span> : null}
         </span>
-        <span className="flex gap-2">
-          {!r.upload || r.videoId ? <button type="button" aria-expanded={open} className={btn} style={outline} onClick={() => setOpen(!open)}>Edit</button> : null}
-          {can ? <button type="button" disabled={busy || held} className={btn} style={outline} onClick={() => void go()}>{r.videoId ? "Publish now" : "Upload now"}</button> : null}
-          {r.now && !r.upload ? <button type="button" className={btn} style={outline} onClick={() => void act({ action: "wait", id: r.id, version: r.version }, "Back on the timetable.")}>Not now</button> : null}
+        <span className="col-span-2 flex flex-wrap gap-2 empty:hidden @xl:col-span-1">
+          {!r.upload || r.videoId ? <button type="button" aria-expanded={open} className={`${btn} !min-h-11`} style={outline} onClick={() => setOpen(!open)}>Edit</button> : null}
+          {can ? <button type="button" disabled={busy || held} className={`${btn} !min-h-11`} style={outline} onClick={() => void go()}>{r.videoId ? "Publish now" : "Upload now"}</button> : null}
+          {r.now && !r.upload ? <button type="button" className={`${btn} !min-h-11`} style={outline} onClick={() => void act({ action: "wait", id: r.id, version: r.version }, "Back on the timetable.")}>Not now</button> : null}
         </span>
       </div>
       {r.problem || why.length || failed(asRow(r)).length ? (
@@ -244,7 +262,7 @@ function Video({ r, hidden, channel, held, lists, act }: { r: Item; hidden?: boo
           {r.videoId ? <p><Out href={studio(r.videoId)}>Open in YouTube Studio</Out></p> : null}
         </div>
       ) : null}
-      {open ? <Editor key={r.version} r={r} channel={channel} lists={lists} act={act} close={() => setOpen(false)} /> : null}
+      {open ? <Editor key={content(r)} r={r} channel={channel} lists={lists} act={act} close={() => setOpen(false)} /> : null}
     </li>
   );
 }
@@ -404,7 +422,7 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
         <Fold title="Published" value={posted.length || "None yet"}>
           <ul className="grid gap-3 text-sm">{posted.slice(0, 100).map((r) => (
             <li key={r.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0 break-words"><Out href={r.hold ? studio(r.videoId!) : watch(r.videoId!)}>{r.title || r.file.name}</Out>{r.problem || failed(asRow(r)).length ? <span className="block text-xs" style={amber}>{[r.problem, ...failed(asRow(r))].filter(Boolean).join(". ")}</span> : null}</span>
+              <span className="min-w-0 break-words"><Out href={r.hold ? studio(r.videoId!) : watch(r.videoId!)}>{r.title || r.file.name}</Out>{lengthKind(r.shape) ? <> <Kind r={r} /></> : null}{r.problem || failed(asRow(r)).length ? <span className="block text-xs" style={amber}>{[r.problem, ...failed(asRow(r))].filter(Boolean).join(". ")}</span> : null}</span>
               <span className="shrink-0" style={soft}>{r.hold ? "Private" : sayTime(rowInstant(asRow(r))!)}</span>
             </li>
           ))}</ul>

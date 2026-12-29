@@ -11,7 +11,9 @@ export class FakeStore {
   before: ((id: string, patch: Record<string, unknown>) => void) | null = null;
   tokenError: string | null = null;
   down = false;
-  files = new Map<string, { name: string; mimeType: string; bytes: Buffer; md5: string; parent: string }>();
+  files = new Map<string, { name: string; mimeType: string; bytes: Buffer; md5: string; parent: string; /** What Drive read in a video, and the link to its preview. */ video?: object; preview?: string }>();
+  /** Drive's previews by their address. */
+  previews = new Map<string, { status?: number; bytes?: Buffer; to?: string }>();
   /** What the reader was asked: folders listed and parts of files. */
   asked: string[] = [];
   /** Shared as Viewer only: nothing can be moved. */
@@ -41,9 +43,14 @@ export class FakeStore {
 
   net = (yt: FakeYouTube) => async (c: Call): Promise<Answered> => {
     const u = new URL(c.url);
-    if (!u.pathname.startsWith("/drive/")) return yt.answer(c);
     const no = (status: number): Answered => ({ status, text: "", header: () => null });
-    const meta = (id: string) => { const f = this.files.get(id)!; return { id, name: f.name, mimeType: f.mimeType, parents: [f.parent], ...(f.md5 ? { size: String(f.bytes.length), md5Checksum: f.md5 } : {}) }; };
+    const p = this.previews.get(c.url);
+    if (p) {
+      this.asked.push(`preview ${u.hostname} ${c.headers?.Authorization}`);
+      return { status: p.status ?? 200, text: "", header: (h) => (h === "Location" ? p.to ?? null : null), blob: p.bytes && new Blob([new Uint8Array(p.bytes)]) };
+    }
+    if (!u.pathname.startsWith("/drive/")) return yt.answer(c);
+    const meta = (id: string) => { const f = this.files.get(id)!; return { id, name: f.name, mimeType: f.mimeType, parents: [f.parent], ...(f.md5 ? { size: String(f.bytes.length), md5Checksum: f.md5 } : {}), ...(f.video ? { videoMediaMetadata: f.video } : {}), hasThumbnail: !!f.preview, ...(f.preview ? { thumbnailLink: f.preview } : {}) }; };
     if (u.pathname.endsWith("/files")) {
       const parents = [...u.searchParams.get("q")!.matchAll(/'([^']+)' in parents/g)].map((x) => x[1]);
       this.asked.push(`list ${parents.join()}`);

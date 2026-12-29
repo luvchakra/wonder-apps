@@ -1,6 +1,7 @@
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createInflateRaw, inflateRawSync } from "node:zlib";
+import type { Shape } from "./list";
 import { Halt, Refused, type Net, type Source } from "./upload";
 
 /**
@@ -14,7 +15,7 @@ const at = (id: string, query: string) => `${FILES}/${encodeURIComponent(id)}?su
 export const PART = 8 * 1024 * 1024;
 export type Access = { net: Net; token: (fresh?: boolean) => Promise<string> };
 /** `check` is Drive's checksum, or for a file in a zip the zip's own. */
-export type Found = { id: string; name: string; mimeType: string; size: number; check: string; /** The folder it is in. */ parent: string; /** It, or a folder around it, says "on hold". */ held?: boolean };
+export type Found = { id: string; name: string; mimeType: string; size: number; check: string; /** The folder it is in. */ parent: string; /** It, or a folder around it, says "on hold". */ held?: boolean; /** Of a video, once Drive has worked it out. Never for one in a zip. */ shape?: Shape };
 
 async function get(d: Access, url: string, headers: Record<string, string> = {}, signal?: AbortSignal) {
   for (let tries = 0; ; tries++) {
@@ -40,8 +41,17 @@ const FOLDER = "application/vnd.google-apps.folder";
 const NOT = /not for posting|do not post|don.?t post/i;
 /** A video whose own name, or a folder or zip around it, says this is shown but not sent. In other files' names it means nothing. */
 export const ON_HOLD = /\bon hold\b/i;
-type Raw = { id: string; name: string; mimeType: string; size?: string; md5Checksum?: string; trashed?: boolean; parents?: string[] };
-const found = (f: Raw): Found => ({ id: f.id, name: f.name.slice(0, 200), mimeType: f.mimeType, size: Number(f.size ?? 0), check: f.md5Checksum ?? "", parent: f.parents?.[0] ?? "" });
+type Raw = { id: string; name: string; mimeType: string; size?: string; md5Checksum?: string; trashed?: boolean; parents?: string[]; videoMediaMetadata?: { width?: number; height?: number; durationMillis?: string } };
+/**
+ * Google doesn't say whether width and height already count the turn of a phone's video. They are taken as it is seen: Drive
+ * has a field for a picture's rotation and none for a video's. A zero is "not known yet".
+ */
+function shapeOf(v: Raw["videoMediaMetadata"]): Shape | undefined {
+  const n = (x: unknown) => (Number(x) > 0 && Number.isFinite(Number(x)) ? Number(x) : undefined);
+  const s = { width: n(v?.width), height: n(v?.height), ms: n(v?.durationMillis) };
+  return s.width || s.height || s.ms ? s : undefined;
+}
+const found = (f: Raw): Found => ({ id: f.id, name: f.name.slice(0, 200), mimeType: f.mimeType, size: Number(f.size ?? 0), check: f.md5Checksum ?? "", parent: f.parents?.[0] ?? "", shape: shapeOf(f.videoMediaMetadata) });
 
 type Dir = { id: string; name: string; parent: string };
 /** A folder the helper can open, or why it can't. */
@@ -88,7 +98,7 @@ export async function listFolder(d: Access, root: string): Promise<Found[]> {
     let page = "";
     do {
       const q = encodeURIComponent(`(${some.map((p) => `'${p}' in parents`).join(" or ")}) and trashed = false`);
-      const r = JSON.parse((await get(d, `${FILES}?q=${q}&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,mimeType,size,md5Checksum,parents)${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`)).text) as { files?: Raw[]; nextPageToken?: string };
+      const r = JSON.parse((await get(d, `${FILES}?q=${q}&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,mimeType,size,md5Checksum,parents,videoMediaMetadata(width,height,durationMillis))${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`)).text) as { files?: Raw[]; nextPageToken?: string };
       for (const f of r.files ?? []) {
         if (NOT.test(f.name)) continue;
         const held = !!seen.get(f.parents?.[0] ?? "") || ON_HOLD.test(f.name);
@@ -171,6 +181,35 @@ export async function download(d: Access, place: string, signal?: AbortSignal): 
   const from = await begins(d, { ...f, entry: f.entry }, signal);
   const raw = await bytes(d, f.file, from, from + f.entry.packed - 1, signal);
   return new Blob([new Uint8Array(f.entry.method ? inflateRawSync(raw, { maxOutputLength: SMALL }) : raw)], { type: f.mimeType });
+}
+
+/* Drive's own preview of a video, for the page only --------------------------------------------- */
+/** Google's hosts for these pictures. Not all of googleusercontent.com: customers' own machines have names there too. */
+const PICTURES = /^(lh\d{1,2}(-[a-z]{1,4})?\.googleusercontent\.com|(docs|drive)\.google\.com)$/;
+const trusted = (link: string) => { const u = URL.canParse(link) ? new URL(link) : null; return !!u && u.protocol === "https:" && !u.port && !u.username && !u.password && PICTURES.test(u.hostname); };
+export const PREVIEW = { most: 2_000_000, ms: 10_000 };
+/** The picture Drive made of a video, or null when it has none. Its link is short-lived: asked for each time, never kept or given out. */
+export async function preview(d: Access, place: string): Promise<Blob | null> {
+  if (place.includes("!")) return null;
+  const signal = AbortSignal.timeout(PREVIEW.ms);
+  const f = JSON.parse((await get(d, at(place, "fields=trashed,hasThumbnail,thumbnailLink"), {}, signal)).text) as { trashed?: boolean; hasThumbnail?: boolean; thumbnailLink?: string };
+  if (f.trashed || !f.hasThumbnail || !f.thumbnailLink) return null;
+  let url = f.thumbnailLink;
+  for (let hops = 0; hops < 3; hops++) {
+    // The key goes along, so every address is checked before it is asked, also one it is sent on to.
+    if (!trusted(url)) { console.error("[uploads] a preview wasn't fetched: its host isn't one of Google's known ones"); return null; }
+    const a = await d.net({ method: "GET", url, headers: { Authorization: `Bearer ${await d.token()}` }, signal, bytes: true, most: PREVIEW.most });
+    const to = a.status >= 300 && a.status < 400 ? a.header("Location") : null;
+    if (!to) return a.status === 200 && a.blob && a.blob.size <= PREVIEW.most ? a.blob : null;
+    if (!URL.canParse(to, url)) return null;
+    url = new URL(to, url).href;
+  }
+  return null;
+}
+/** What a picture is, by its first bytes and never by its name. */
+export function pictureType(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+  const is = (at: number, ...x: number[]) => x.every((v, n) => b[at + n] === v);
+  return is(0, 0xff, 0xd8) ? "image/jpeg" : is(0, 0x89, 0x50) ? "image/png" : is(0, 0x52, 0x49, 0x46, 0x46) && is(8, 0x57, 0x45, 0x42, 0x50) ? "image/webp" : null;
 }
 
 /** A video's bytes for the upload, a part at a time. */

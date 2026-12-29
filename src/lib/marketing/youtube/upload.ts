@@ -5,7 +5,7 @@ import { allowanceBack, CUTOFF_MS, LEAD_MS, metadata, rowInstant, sayTime, type 
  * server in parts it reads from Google Drive (run.ts). No file is kept on our side. An upload that breaks off goes on from where YouTube has it, and the
  * answer to "did it arrive?" always comes from YouTube, never from a guess, so nothing goes up twice.
  */
-export type Call = { method: "GET" | "POST" | "PUT" | "PATCH"; url: string; headers?: Record<string, string>; body?: Blob | string; onProgress?: (sent: number) => void; signal?: AbortSignal; /** The answer is a file: give its bytes too. */ bytes?: boolean };
+export type Call = { method: "GET" | "POST" | "PUT" | "PATCH"; url: string; headers?: Record<string, string>; body?: Blob | string; onProgress?: (sent: number) => void; signal?: AbortSignal; /** The answer is a file: give its bytes too. */ bytes?: boolean; /** With `bytes`: an answer larger than this counts as none. */ most?: number };
 /** Status 0: no answer came, whatever the reason. */
 export type Answered = { status: number; text: string; header: (name: string) => string | null; blob?: Blob };
 export type Net = (c: Call) => Promise<Answered>;
