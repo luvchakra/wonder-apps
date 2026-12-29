@@ -13,7 +13,7 @@ const COOKIE = "__Host-wa_session"; // next start runs in production mode
 
 test.describe("without a session", () => {
   test("every dashboard page sends you to sign in", async ({ page }) => {
-    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/more", "/dashboard/waysofwise", "/dashboard/print/any/deck"]) {
+    for (const path of ["/dashboard", "/dashboard/development", "/dashboard/wonderid", "/dashboard/newsletter", "/dashboard/plans", "/dashboard/plans/market", "/dashboard/plans/documents/any", "/dashboard/users", "/dashboard/tickets", "/dashboard/tickets/map", "/dashboard/tickets/board", "/dashboard/tickets/APP-1", "/dashboard/tickets/changes", "/dashboard/tickets/changes/1", "/dashboard/cicd", "/dashboard/connections", "/dashboard/emails", "/dashboard/promotions", "/dashboard/marketing", "/dashboard/marketing/youtube", "/dashboard/pitch", "/dashboard/pitch/any", "/dashboard/more", "/dashboard/waysofwise", "/dashboard/print/any/deck"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/dashboard\/login/);
     }
@@ -95,6 +95,11 @@ test.describe("without a session", () => {
 
   test("connections can't be read or changed anonymously", async ({ request }) => {
     const res = await request.post("/api/dashboard/connections/entries", { data: { action: "open" }, maxRedirects: 0 });
+    expect(res.status()).toBe(401);
+  });
+
+  test("the users of the apps can't be read anonymously", async ({ request }) => {
+    const res = await request.post("/api/dashboard/users", { data: { app: null, sort: "joined", page: 1, q: "" }, maxRedirects: 0 });
     expect(res.status()).toBe(401);
   });
 
@@ -263,6 +268,17 @@ test.describe("with a session", () => {
         await expect(page.getByRole("heading", { name: "Marketing isn't available on this deployment" })).toBeVisible();
       }
     expect((await page.request.get("/dashboard/marketing/unknown")).status()).toBe(404);
+  });
+
+  test("Users says why an app's users can't be shown, for all apps and for one", async ({ page, request }) => {
+    await page.goto("/dashboard/users");
+    await expect(page.getByText("WonderWorks: Not connected")).toBeVisible();
+    await page.getByRole("list", { name: "Users per app" }).getByRole("link", { name: "WonderWorks" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/users\?app=works$/);
+    await expect(page.getByText("WonderWorks: Not connected")).toBeVisible();
+    await expect(page.getByText("WonderHome: Not connected")).toHaveCount(0);
+    const res = await request.post("/api/dashboard/users", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
   });
 
   test("a marketing change from another site is refused", async ({ request }) => {
