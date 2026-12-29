@@ -43,7 +43,7 @@ function poolFor(app: Pick<AppDashboard, "slug" | "envVar">): Pool | null {
   const existing = pools.get(app.slug);
   if (existing) return existing;
   const { url, ssl } = dbTls(connection, setting(`${app.envVar.replace(/_DATABASE_URL$/, "")}_DATABASE_CA`));
-  const pool = new Pool({ connectionString: url, max: CONCURRENCY, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 6_000, query_timeout: QUERY_TIMEOUT_MS, keepAlive: true, ssl, application_name: "wonderapps-dashboard" });
+  const pool = new Pool({ connectionString: url, max: CONCURRENCY, idleTimeoutMillis: 2_000, connectionTimeoutMillis: 6_000, query_timeout: QUERY_TIMEOUT_MS, keepAlive: true, ssl, application_name: "wonderapps-dashboard" });
   pool.on("error", () => {
     /* idle client errors must not crash the function */
   });
@@ -124,12 +124,27 @@ export const notThereYet = (def: MetricDef, e: unknown) => def.kind === "stat" &
 /** The database's own answers carry a five-character code with a digit in it; a lost ("EPIPE") or silent connection doesn't. */
 const answered = (e: unknown) => /^(?=.*\d)[0-9A-Z]{5}$/.test((e as { code?: string } | null)?.code ?? "") && !/^(08|57P)/.test((e as { code: string }).code);
 
+/** Each app gives this login only a few connections. When two readings overlap, the later one waits its turn. */
+const BUSY_WAITS_MS = [300, 600, 1000, 1500, 2000, 2500];
+const busy = (e: unknown) => (e as { code?: string } | null)?.code === "53300" || /too many connections/i.test(e instanceof Error ? e.message : "");
+async function connection(pool: Pool) {
+  for (const wait of BUSY_WAITS_MS) {
+    try {
+      return await pool.connect();
+    } catch (e) {
+      if (!busy(e)) throw e;
+      await new Promise((r) => setTimeout(r, wait * (0.75 + Math.random() / 2)));
+    }
+  }
+  return pool.connect();
+}
+
 /**
  * One query in a read-only transaction. When the connection is lost or goes silent it is thrown away, never put back
  * for the next query, and the query is tried once more on a new one.
  */
 async function readOnly(pool: Pool, sql: string, params: unknown[] = [], again = true): Promise<Record<string, unknown>[]> {
-  const client = await pool.connect();
+  const client = await connection(pool);
   let lost = false;
   try {
     await client.query(`BEGIN READ ONLY; ${SETTINGS}`);
@@ -191,7 +206,8 @@ async function snapshot(app: AppDashboard, w: Window): Promise<AppSnapshot> {
 
   // One cheap probe first, so an unreachable database costs one timeout, not thirty.
   try {
-    await pool.query("SELECT 1");
+    const client = await connection(pool);
+    await client.query("SELECT 1").finally(() => client.release());
   } catch (e) {
     return { slug: app.slug, status: "unreachable", note: clean(e instanceof Error ? e.message : "could not connect"), results: {}, fetchedAt };
   }

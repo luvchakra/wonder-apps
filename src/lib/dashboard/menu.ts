@@ -88,7 +88,7 @@ function within(tab: Tab, path: string): Place | null {
 export function whereIs(path: string, app?: string | null): Place {
   const settings = SHARED.modules.at(-1)!;
   if (MORE.some((x) => x.href === path)) return { tab: SHARED, module: settings, view: settings.views.at(-1) };
-  const own = path.match(/^\/dashboard\/tickets\/([a-z]+)-\d+$/i) ?? path.match(/^\/dashboard\/(?:pitch|development)\/([\w-]+)$/) ?? path.match(/^\/dashboard\/([\w-]+)$/);
+  const own = path.match(/^\/dashboard\/tickets\/([a-z]+)-\d+$/i) ?? path.match(/^\/dashboard\/(?:pitch|development)\/([\w-]+)$/) ?? path.match(/^\/dashboard\/([\w-]+)(?:\/[\w-]+)?$/);
   const tab = appTab(own?.[1].toLowerCase()) ?? appTab(app) ?? SHARED;
   // Careers belongs to one app only, so its address needs no app.
   return within(tab, path) ?? (tab === SHARED ? APP_TABS.map((t) => within(t, path)).find((p) => p) : null) ?? { tab };

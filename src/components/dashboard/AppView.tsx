@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, DatabaseZap, PlugZap } from "lucide-react";
-import { appColor } from "@/lib/dashboard/colors";
+import { appColor, SERIES_COLORS } from "@/lib/dashboard/colors";
 import { result } from "@/lib/dashboard/load";
 import { countsOwnAccounts, OWN_ACCOUNTS_NOTE } from "@/lib/dashboard/own-accounts";
-import { SECTION_TITLES, type AppDashboard, type AppSnapshot, type SectionId, type SeriesDef, type Window } from "@/lib/dashboard/types";
+import { SECTION_TITLES, type AppDashboard, type AppSnapshot, type MetricDef, type SectionId, type SeriesDef, type Window } from "@/lib/dashboard/types";
+import { statHref } from "@/lib/dashboard/stat-links";
 import { daysIn } from "@/lib/dashboard/window";
 import { CohortGrid, TimeChart, type ChartSeries } from "./charts";
 import { asOfLabel } from "./StoreNotice";
 import { BreakdownBars, Card, Empty, Fold, FunnelBars, StatTile, StatusPill } from "./parts";
 
-/** Fixed categorical order (dark-surface steps) for stacked series inside one app. */
-const SLOTS = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#9085e9", "#008300", "#e66767"];
 const OTHER = "#6b6a65";
 
 export function toChart(def: SeriesDef, snap: AppSnapshot, w: Window, color: string): { days: string[]; series: ChartSeries[] } | null {
@@ -34,7 +33,7 @@ export function toChart(def: SeriesDef, snap: AppSnapshot, w: Window, color: str
     const rest = entries.slice(7);
     entries = [...entries.slice(0, 7), ["Other", days.map((_, i) => rest.reduce((s, [, v]) => s + v[i], 0))]];
   }
-  const series = entries.map(([name, values], k) => ({ name, values, color: entries.length === 1 ? color : name === "Other" ? OTHER : SLOTS[k % SLOTS.length] }));
+  const series = entries.map(([name, values], k) => ({ name, values, color: entries.length === 1 ? color : name === "Other" ? OTHER : SERIES_COLORS[k % SERIES_COLORS.length] }));
   return { days, series };
 }
 
@@ -85,10 +84,26 @@ export function SetupPanel({ app, snap }: { app: AppDashboard; snap: AppSnapshot
   );
 }
 
+/** One metric that isn't a single number: its chart, bars, steps or grid. */
+export function MetricBody({ m, app, snap, w }: { m: MetricDef; app: AppDashboard; snap: AppSnapshot; w: Window }) {
+  const color = appColor(app.slug);
+  const r = snap.results[m.id];
+  if (!r) return <Empty />;
+  if (r.kind === "error") return <Unavailable message={r.message} />;
+  if (m.kind === "series") {
+    const c = toChart(m, snap, w, color);
+    return c ? <TimeChart days={c.days} series={c.series} format={m.format} kind={m.style ?? "bars"} stacked={m.stacked} label={`${app.slug}-${m.id}`} height={200} /> : <Empty />;
+  }
+  if (m.kind === "breakdown" && r.kind === "breakdown") return <BreakdownBars items={r.items} color={color} format={m.format} />;
+  if (m.kind === "funnel" && r.kind === "funnel") return <FunnelBars steps={r.steps} color={color} />;
+  if (m.kind === "cohort" && r.kind === "cohort" && r.cohorts.length) return <CohortGrid cohorts={r.cohorts} color={color} label={m.label} />;
+  return <Empty />;
+}
+
 const ORDER: SectionId[] = ["audience", "engagement", "product", "revenue", "ai", "health"];
 
 /** `open`: the section to show unfolded, for links from the Overview. */
-export function AppView({ app, snap, w, open }: { app: AppDashboard; snap: AppSnapshot; w: Window; open?: string }) {
+export function AppView({ app, snap, w, range, open }: { app: AppDashboard; snap: AppSnapshot; w: Window; range: string; open?: string }) {
   const color = appColor(app.slug);
   const asOf = asOfLabel(snap.fetchedAt, w.tz);
   if (snap.status === "not_configured" || snap.status === "unreachable") return <SetupPanel app={app} snap={snap} />;
@@ -104,7 +119,7 @@ export function AppView({ app, snap, w, open }: { app: AppDashboard; snap: AppSn
         {headline.map((m) => {
           if (m.kind !== "stat") return null;
           const r = result(snap, m.id, "stat");
-          return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} asOf={asOf} color={color} big /> : <Unavailable key={m.id} message={`${m.label} is unavailable.`} />;
+          return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} asOf={asOf} color={color} big href={statHref(app.slug, m.id, range)} /> : <Unavailable key={m.id} message={`${m.label} is unavailable.`} />;
         })}
       </div>
 
@@ -140,7 +155,7 @@ export function AppView({ app, snap, w, open }: { app: AppDashboard; snap: AppSn
                 {stats.map((m) => {
                   if (m.kind !== "stat") return null;
                   const r = result(snap, m.id, "stat");
-                  return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} asOf={asOf} color={color} /> : null;
+                  return r ? <StatTile key={m.id} label={m.label} value={r.value} prev={r.prev} format={m.format} good={m.good} hint={m.hint} snapshot={m.snapshot} asOf={asOf} color={color} href={statHref(app.slug, m.id, range)} /> : null;
                 })}
               </div>
             ) : null}
@@ -152,24 +167,9 @@ export function AppView({ app, snap, w, open }: { app: AppDashboard; snap: AppSn
                 const lastNarrow = narrow.length % 2 === 1 && narrow[narrow.length - 1]?.id === m.id;
                 const wide = m.kind === "cohort" || (m.kind === "series" && (m.stacked || false)) || lastNarrow;
                 void idx;
-                const body =
-                  r.kind === "error" ? (
-                    <Unavailable message={r.message} />
-                  ) : m.kind === "series" ? (
-                    (() => {
-                      const c = toChart(m, snap, w, color);
-                      return c ? <TimeChart days={c.days} series={c.series} format={m.format} kind={m.style ?? "bars"} stacked={m.stacked} label={`${app.slug}-${m.id}`} height={200} /> : <Empty />;
-                    })()
-                  ) : m.kind === "breakdown" && r.kind === "breakdown" ? (
-                    <BreakdownBars items={r.items} color={color} format={m.format} />
-                  ) : m.kind === "funnel" && r.kind === "funnel" ? (
-                    <FunnelBars steps={r.steps} color={color} />
-                  ) : m.kind === "cohort" && r.kind === "cohort" ? (
-                    r.cohorts.length ? <CohortGrid cohorts={r.cohorts} color={color} label={m.label} /> : <Empty />
-                  ) : null;
                 return (
                   <Card key={m.id} title={m.label} hint={m.hint} className={wide ? "lg:col-span-2" : ""}>
-                    {body}
+                    <MetricBody m={m} app={app} snap={snap} w={w} />
                   </Card>
                 );
               })}

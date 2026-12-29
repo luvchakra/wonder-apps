@@ -276,7 +276,7 @@ GROUP BY f.status ORDER BY 2 DESC LIMIT 12`,
     },
     {
       kind: "stat", id: "applications-submitted", section: "product", label: "Applications submitted", format: "int", headline: true,
-      hint: "Applications the candidate confirmed they submitted on the employer's site, in the window. Wonder never submits for them.",
+      hint: "Applications the candidate confirmed they submitted on the employer's site, in the window.",
       sql: `WITH ${PARAMS}
 -- NOTE: applied_at is set only when the candidate marks an application submitted.
 SELECT count(*) FILTER (WHERE f.applied_at >= p.w_start AND f.applied_at < p.w_end)::numeric AS value,

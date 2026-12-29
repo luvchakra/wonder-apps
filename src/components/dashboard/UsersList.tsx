@@ -105,9 +105,10 @@ export function UsersList({ apps, only, start }: { apps: App[]; only: string | n
     <section aria-label="Users" aria-busy={busy} className="dash-card p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input type="search" aria-label="Search users" placeholder="Search by name, email or detail" maxLength={120} value={typed} onChange={(e) => setTyped(e.target.value)} className={`${field} sm:max-w-xs`} style={fieldStyle} />
-        <select aria-label="Who" value={show === "new" ? range : show} onChange={(e) => { const v = e.target.value; setWho(v === "all" || v === "active" ? { show: v, range } : { show: "new", range: v as RangeKey }); setPage(1); }} className={`${field} !w-auto`} style={fieldStyle}>
+        <select aria-label="Who" value={show === "new" ? range : show} onChange={(e) => { const v = e.target.value; setWho(v === "all" || v === "active" || v === "week" ? { show: v, range } : { show: "new", range: v as RangeKey }); setPage(1); }} className={`${field} !w-auto`} style={fieldStyle}>
           <option value="all">Everyone</option>
           {Object.entries(RANGES).map(([k, r]) => <option key={k} value={k}>Joined in the last {r.days} days</option>)}
+          <option value="week">Seen in the last 7 days</option>
           <option value="active">Seen in the last 30 days</option>
         </select>
         <select aria-label="Order" value={sort} onChange={(e) => { setSort(e.target.value as Sort); setPage(1); }} className={`${field} !w-auto`} style={fieldStyle}>

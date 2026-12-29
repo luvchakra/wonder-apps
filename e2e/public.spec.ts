@@ -107,6 +107,10 @@ test("the old WonderJobs address and deck go to WonderWorks", async ({ page, req
   const deck = await request.get("/decks/wonderjobs-investor-deck.pdf");
   expect(deck.status()).toBe(200);
   expect(new URL(deck.url()).pathname).toBe("/decks/wonderworks-investor-deck.pdf");
+  for (const at of ["", "/wau?range=30d"]) {
+    const old = await request.get(`/dashboard/wonderjobs${at}`, { maxRedirects: 0 });
+    expect(old.headers().location.endsWith(`/dashboard/wonderworks${at}`), old.headers().location).toBe(true);
+  }
   await page.goto("/contact?interest=wonderjobs");
   await expect(page.getByRole("button", { name: "WonderWorks" })).toHaveAttribute("aria-pressed", "true");
 });

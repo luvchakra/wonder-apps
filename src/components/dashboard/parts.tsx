@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, Info, Minus, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Info, Minus, Sparkles } from "lucide-react";
 import { delta, formatExact, formatValue, tone, type Delta } from "@/lib/dashboard/format";
 import type { Format } from "@/lib/dashboard/types";
 
@@ -54,6 +55,7 @@ export function StatTile({
   color,
   spark,
   big = false,
+  href,
 }: {
   label: string;
   value: number | null;
@@ -67,13 +69,17 @@ export function StatTile({
   color: string;
   spark?: number[];
   big?: boolean;
+  /** The list or details behind the number; the whole card opens it. */
+  href?: string;
 }) {
   const d = snapshot ? null : delta(value, prev);
   return (
-    <div className="dash-card flex flex-col p-4 sm:p-5" title={value != null ? formatExact(value, format) : undefined}>
+    <div className={`dash-card relative flex flex-col p-4 sm:p-5 ${href ? "transition-colors hover:bg-white/5" : ""}`} title={value != null ? formatExact(value, format) : undefined}>
       <div className="flex items-start justify-between gap-2">
-        <p className="dash-eyebrow">{label}</p>
-        {hint ? (
+        <p className="dash-eyebrow">{href ? <Link href={href} className="outline-offset-4 after:absolute after:inset-0 after:rounded-[inherit]">{label}</Link> : label}</p>
+        {href ? (
+          <ChevronRight className="size-4 shrink-0" style={{ color: "#8c8b84" }} aria-hidden />
+        ) : hint ? (
           <span title={hint} aria-label={hint} className="shrink-0 cursor-help" style={{ color: "#8c8b84" }}>
             <Info className="size-3.5" />
           </span>
