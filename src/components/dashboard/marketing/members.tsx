@@ -23,7 +23,7 @@ export function AllMembers({ m, today, days }: { m: Marketing; today: string; da
   return (
     <>
       <PeriodTabs href="/dashboard/marketing/members?" days={days} />
-      <Card title="All apps" hint={`New members in the last ${days} days. Totals only: the portal never sees who they are.`}>
+      <Card title="All apps" hint={`New members in the last ${days} days. Totals only; who they are is under Overview, Users.`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left text-sm">
             <Head cells={["App", "New members", "Most came from"]} right={1} />

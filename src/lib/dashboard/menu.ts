@@ -19,7 +19,7 @@ export const SHARED: Tab = {
   short: "Shared",
   mark: "/brands/wonderapps/mark.webp",
   modules: [
-    one("Overview", D),
+    { label: "Overview", views: [{ label: "Summary", href: D }, { label: "Users", href: `${D}/users` }] },
     { label: "Tickets", views: [{ label: "List", href: `${D}/tickets` }, { label: "Board", href: `${D}/tickets/board` }] },
     { label: "Releases", views: [{ label: "Apps", href: `${D}/cicd` }, { label: "Change requests", href: `${D}/tickets/changes` }] },
     { label: "Marketing", views: [{ label: "Now", href: `${D}/marketing`, at: [`${D}/marketing/activities`] }, { label: "New members", href: `${D}/marketing/members`, at: [`${D}/marketing/analysis`] }, { label: "Promotions", href: `${D}/promotions` }, { label: "Plan and rules", href: `${D}/marketing/controls`, at: [`${D}/marketing/plan`] }] },
@@ -44,7 +44,7 @@ function app(slug: string, plan: string, marketing: string, name: string, short:
   return {
     key: slug, slug, plan, marketing, name, short, mark, connections, aka: [slug, plan, marketing],
     modules: [
-      one("Overview", `${D}/${slug}`),
+      { label: "Overview", views: [{ label: "Summary", href: `${D}/${slug}` }, { label: "Users", href: `${D}/users${q}` }] },
       { label: "Tickets", views: [{ label: "List", href: `${D}/tickets${q}` }, { label: "Board", href: `${D}/tickets/board${q}` }] },
       one("Releases", `${D}/cicd${q}`, [`${D}/tickets/changes`]),
       ...(has.marketing === false ? [] : [{ label: "Marketing", views: [{ label: "Now", href: `${D}/marketing${m}`, at: [`${D}/marketing/activities`] }, { label: "YouTube", href: `${D}/marketing/youtube${m}` }, { label: "Instagram", href: `${D}/marketing/instagram${m}` }, { label: "Results", href: `${D}/marketing/analysis${m}`, at: [`${D}/marketing/members`] }, { label: "Promotions", href: `${D}/promotions${m}` }] }]),

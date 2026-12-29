@@ -157,15 +157,15 @@ async function runMetric(pool: Pool, def: MetricDef, w: Window, onTimeout: () =>
 }
 
 /**
- * One read-only query outside the metrics: the marketing pages' members per source. Its rows, or why there are none:
+ * One read-only query outside the metrics: the marketing pages' members per source, and the users list. Its rows, or why there are none:
  * "not_connected", "not_recorded" (the app's view isn't there yet) or the database's reason. Never throws.
  */
-export async function readTotals(app: Pick<AppDashboard, "slug" | "envVar">, sql: string): Promise<Record<string, unknown>[] | string> {
+export async function readTotals(app: Pick<AppDashboard, "slug" | "envVar">, sql: string, params: unknown[] = []): Promise<Record<string, unknown>[] | string> {
   assertReadOnlySql(sql, `${app.slug}/totals`);
   const pool = poolFor(app);
   if (!pool) return "not_connected";
   try {
-    return await readOnly(pool, sql);
+    return await readOnly(pool, sql, params);
   } catch (e) {
     return (e as { code?: string } | null)?.code === "42P01" ? "not_recorded" : clean(e instanceof Error ? e.message : "query failed");
   }

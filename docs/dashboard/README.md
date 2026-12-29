@@ -4,7 +4,7 @@ One private page at `/dashboard` that shows activity across all five products, p
 and monthly emailed briefing. **WonderApps collects each product's numbers into its own
 database every four hours and the dashboard reads them from there** (founder's decision, 2026-10-18).
 Collection reads each product through a read-only connection you control and stores only the
-finished aggregates, never anything about a person. The public engineering tracker history
+finished aggregates, never anything about a person. Only the Users page shows people, and it stores nothing. The public engineering tracker history
 (`progress_snapshots`) is kept too and drives the development trends and the newsletter's
 build-progress section.
 
@@ -12,6 +12,7 @@ build-progress section.
 /dashboard                 Home: what needs the founder first, then totals and product cards; trends folded
 /dashboard/wonderapps      this site itself: visits, sources, pages, free tools, clicks to the apps
 /dashboard/<product>       one product: headline KPIs, trends, funnel, retention, revenue, AI, health
+/dashboard/users           who has an account in each app, page by page (`?app=` for one app)
 /dashboard/plans           go-live and go-to-market plans, drafts, prices, shortlist, documents, backlog
 /dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
 /dashboard/tickets/board   the Kanban board: one column per status
@@ -47,7 +48,7 @@ one row per app (`AppsTable.tsx`) and an app one tile per module (`AppGlance.tsx
 
 1. Each product keeps its data in its own Postgres (Supabase). You create a role there,
    `wonderapps_dashboard`, with `docs/dashboard/<product>-readonly.sql`. The role can only
-   `SELECT`, only the columns the metrics need (never emails, names or content), and every
+   `SELECT`, only the columns the metrics need (never emails, names or content; the one exception is the view behind Users), and every
    session is read-only with an 8-second statement limit.
 2. You put that role's **pooled** connection string in Vercel as `<PRODUCT>_DATABASE_URL`.
 3. Collection (`src/lib/dashboard/store.ts`) runs the fixed queries in
@@ -155,6 +156,25 @@ The portal asks each app how many tables still need such a decision (`left_out_c
 say "Includes test accounts", also in the newsletter. From the first day that is none, earlier days are no longer drawn in
 the trends, because they were counted with those accounts (`src/lib/dashboard/own-accounts.ts`); the stored rows stay.
 WonderWorks' monthly AI limit stays the whole bill. YouTube and Instagram count views themselves; ours can't be told apart.
+
+## Users
+
+Founder's decision, 2026-12-29: the portal lists who has an account, with everything useful an app knows about them.
+`/dashboard/users` is a view of Overview, in Shared (all apps together) and in each app's tab. It has 25 people a page, a
+search, three orders, and every detail of a person when the row is opened. All apps together ends at page 40; one app doesn't.
+
+- It is read live (`src/lib/dashboard/users.ts`, `POST /api/dashboard/users`) and kept nowhere: not stored, logged, emailed or
+  exported, so an account deleted in an app is gone here too. The search travels in the request's body, never in an address.
+- Each app makes one view in its own migration, `wonderapps_dashboard.users_list`: `id`, `name`, `email`, `sign_in_method`, `source`,
+  `plan`, `status` (text), `joined_at`, `last_seen_at` (timestamptz) and `details` (jsonb, a flat object of plain labels and
+  simple values, shown as written). One row per account. What an app doesn't store is NULL and shows as "Not known".
+- Never in it: passwords, tokens, keys, IP addresses, what people write or keep in the app, or anything about a child (The Ways of
+  the Wise: the parent's account only). `toUser()` drops details whose label looks like a secret, as a second guard.
+- An app may hold back the name and address of someone who joined with Google (Google's rules tie their use to what the app's
+  privacy page says). Such a row reads "Hidden, joined with Google".
+- The view must leave out `wonderapps_dashboard.left_out` itself: it runs with its owner's rights, so the script below doesn't
+  filter it. Only the role `wonderapps_dashboard` may read it, and it gets no right on the tables behind it.
+- An app without the view, or one that can't be reached, says so by name; it never counts as zero.
 
 ## Access
 
@@ -524,7 +544,7 @@ account or a free tool was used. `NOTICE_EMAIL_TO` is the starting value; unset,
 - It compares the last seven days' totals with those of the check before (`private.notices_seen`, migration `0022`).
   Everything since that check goes in one email per app, and one for the tools. The first check of an app only notes
   where it stands.
-- An email says how many and from where, never who: the portal can't read names or addresses.
+- An email says how many and from where, never who. Names and addresses are only on the Users page.
 - The totals are noted after the email has left, so a failed send is tried again. An app that can't be read is tried
   again too; nothing is lost if it comes back within a week.
 - It uses the site's own mailbox, never the promotions one.
