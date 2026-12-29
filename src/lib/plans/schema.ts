@@ -11,7 +11,11 @@ const status = z.enum(["todo", "doing", "waiting", "done"]);
 const ticketStatus = z.enum(["todo", "doing", "waiting", "you", "lawyer", "accountant", "company", "customer", "check", "done"]);
 const focus = z.enum(["live", "market", ""]);
 const owner = z.enum(["you", "claude", "pro", "both"]);
-const type = z.enum(["bug", "feature", "task"]);
+const type = z.enum(["bug", "feature", "task", "customer"]);
+/** What a customer sent. The message itself is never in the ticket (migration 0026). */
+export const CUSTOMER_KIND = ["feedback", "complaint", "problem", "idea", "question", "other"] as const;
+export type CustomerKind = (typeof CUSTOMER_KIND)[number];
+const customer = z.object({ kind: z.enum(CUSTOMER_KIND), ref: text(100), at: text(40) });
 const pri = z.number().int().min(0).max(2);
 const severity = z.number().int().min(0).max(2);
 const activity = z.array(z.object({ at: text(40), by: text(200), kind: z.enum(["comment", "change"]), text: text(4000), file: z.object({ id: z.uuid(), name: text(120) }).optional() }));
@@ -32,7 +36,7 @@ const gtm = z.object({ who: text(1000), offer: text(1000), channel: text(1000), 
 export const COLLECTIONS = {
   businesses: z.looseObject({ name: text(80), order: z.number(), golive: golive.optional(), gtm: gtm.optional(), stages: stages.optional(), holds: holds.optional() }),
   tasks: z.looseObject({ title: text(300), biz: text(40), owner, status, due: date.optional(), how: text(4000).optional(), focus: focus.optional(), start: date.optional(), after: after.optional(), removed: z.boolean().optional() }),
-  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status: ticketStatus, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), remind: date.optional(), area: text(80).optional(), blockedBy: links.optional(), start: date.optional(), after: after.optional(), related: links.optional(), activity: activity.optional() }),
+  issues: z.looseObject({ title: text(300), app: text(40), who: owner, status: ticketStatus, fix: text(4000).optional(), why: text(4000).optional(), pri: z.number().optional(), focus: focus.optional(), type: type.optional(), severity: severity.optional(), next: text(1000).optional(), waits: text(300).optional(), ask: text(500).optional(), parked: z.boolean().optional(), due: date.optional(), remind: date.optional(), area: text(80).optional(), blockedBy: links.optional(), start: date.optional(), after: after.optional(), related: links.optional(), customer: customer.optional(), activity: activity.optional() }),
   decisions: z.looseObject({ q: text(500), why: text(2000).optional(), options: z.array(text(300)), answer: text(300), note: text(4000), order: z.number().optional(), focus: focus.optional(), start: date.optional(), due: date.optional(), after: after.optional() }),
   drafts: z.looseObject({ title: text(200), subject: text(300), body: text(20_000), status: approval, note: text(4000), order: z.number() }),
   prices: z.looseObject({ title: text(200), amount: text(100), detail: text(2000), status: approval, note: text(4000), order: z.number() }),

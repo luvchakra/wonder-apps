@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { Card } from "@/components/dashboard/parts";
 import { PlansPage } from "@/components/dashboard/plans/PlansPage";
 import { TicketComments, TicketHistory, TicketLinks, TicketView } from "@/components/dashboard/tickets/client";
+import { requireSession } from "@/lib/dashboard/session";
+import { readMessage } from "@/lib/plans/customer";
 import { ticketPrompt } from "@/lib/plans/ticket-prompt";
-import { commentsOf, ticketNumber } from "@/lib/plans/tickets";
+import { commentsOf, isCustomer, ticketNumber } from "@/lib/plans/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await requireSession();
+  const message = await readMessage(id.toLowerCase());
   return (
     <PlansPage title={ticketNumber(id)}>
       {(plans) => {
@@ -24,7 +28,17 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         const app = t.app === "hub" ? "Shared" : (plans.businesses.find((b) => b.id === t.app)?.name ?? t.app);
         return (
           <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
-            <Card title={t.title} hint={app} right={all}><TicketView key={t.id} ticket={t} prompt={ticketPrompt(t, app, plans.issues)} /></Card>
+            <Card title={t.title} hint={app} right={all}>
+              {t.customer ? (
+                <section aria-label="What the customer wrote" className="mb-5 rounded-2xl p-4 text-sm" style={{ background: "var(--d-card-2)" }}>
+                  <h3 className="font-medium" style={{ color: "#fff" }}>What the customer wrote</h3>
+                  <p className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]" style={{ color: "var(--d-ink-2)" }}>
+                    {message ? (message.text ?? "Removed: the person asked for that, or it was older than 12 months.") : "The message couldn't be read. Reload in a minute."}
+                  </p>
+                  {message?.link ? <a href={message.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block underline underline-offset-2">Open it in {app} to answer</a> : null}
+                </section>
+              ) : null}
+              <TicketView key={t.id} ticket={t} prompt={ticketPrompt(t, app, plans.issues, isCustomer(t) ? message?.text : undefined)} /></Card>
             <div className="grid grid-cols-1 gap-6">
               <Card title="Links"><TicketLinks key={t.id} ticket={t} tickets={plans.issues} /></Card>
               <Card title={`Comments (${commentsOf(t).length})`}><TicketComments key={t.id} ticket={t} /></Card>
