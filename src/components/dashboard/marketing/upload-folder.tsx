@@ -191,10 +191,10 @@ function Editor({ r, channel, lists, act, close }: { r: Item; channel: string; l
 }
 
 function state(r: Item): { text: string; style: { color: string } } | null {
+  if (r.held && !r.videoId && !r.upload) return { text: "On hold", style: amber };
   if (r.now) return { text: r.upload ? "Uploading now" : "Goes up now", style: good };
   if (r.videoId) return failed(r).length || r.problem ? { text: "On YouTube, check it", style: amber } : { text: r.hold ? "On YouTube, private" : `On YouTube, public at its time${r.late ? `. Moved from ${sayTime(r.late)}` : ""}`, style: good };
   if (r.upload) return { text: "Uploading", style: ink2 };
-  if (r.held) return { text: "On hold", style: amber };
   if (r.late) return { text: `Moved from ${sayTime(r.late)}`, style: amber };
   return null;
 }
@@ -207,7 +207,8 @@ function Video({ r, channel, held, lists, act }: { r: Item; channel: string; hel
   const why = r.videoId ? [] : gaps(asRow(r));
   const name = r.title.trim() || r.file.name;
   const parts = [r.picture ? null : "no thumbnail", r.subtitles ? "subtitles" : null, r.playlist || null].filter(Boolean);
-  const can = !r.now && !r.upload && (r.videoId ? !r.hold : !why.length);
+  // Someone else may still post what is on hold.
+  const can = !r.now && !r.upload && (r.videoId ? !r.hold : !why.length && !r.held);
   async function go() {
     if (!window.confirm(r.videoId ? `Make "${name}" public now?` : `Upload "${name}" and make it public now? It then leaves the timetable.`)) return;
     setBusy(true);
@@ -324,7 +325,7 @@ export function FolderList({ channel, title, held, hours }: { channel: string; t
   const { stuck, plan, days, posted, skipped } = groups;
   const full = fullDays(plan.map(asRow));
   const outside = plan.filter((r) => !r.videoId && !r.hold && !r.now && (r.time < hours.from || r.time > hours.to)).length;
-  const onHold = plan.filter((r) => r.held && !r.now).length;
+  const onHold = plan.filter((r) => r.held && !r.videoId && !r.upload).length;
   const next = plan.find((r) => !r.now && !r.hold && !r.held && r.time);
   const v = rules ?? { times: f.times.join(", "), kids: f.kids, ai: f.ai };
   const press = async (body: object, done?: string) => { setBusy(true); await act(body, done); setBusy(false); };

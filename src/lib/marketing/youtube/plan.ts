@@ -19,7 +19,7 @@ export const planned = (r: Row) => waiting(r) && !r.held && !r.problem && !gaps(
 /** Whether the server should send it now. */
 export function due(r: Row, now: number): boolean {
   if (r.skip || r.problem || r.upload) return !!r.upload && !r.skip && !r.problem;
-  if (gaps(r).length || (r.held && !r.now)) return false;
+  if (gaps(r).length || r.held) return false;
   const at = rowInstant(r);
   return at === null ? !!(r.hold || r.now) : at >= now + LEAD_MS && at <= now + AHEAD_MS;
 }

@@ -261,6 +261,7 @@ export async function obey(o: Order, actor: string, browser: Kept, { net = serve
     if (o.action === "save" || o.action === "now") {
       const q = await readQueue();
       const i = q.items.find((x) => x.id === o.id);
+      if (o.action === "now" && i?.held && !i.videoId) return no(409, "This video is on hold. Take it out of the folder On hold in Google Drive first.");
       // On YouTube, and private until its time: the change is made there first.
       if (i?.videoId && i.version === o.version) {
         const p: Patch = o.action === "now" ? { now: true, problem: null } : edited(i, o.patch);

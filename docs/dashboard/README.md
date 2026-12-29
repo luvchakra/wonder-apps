@@ -518,7 +518,7 @@ what he presses, `run.ts` reads it, brings the timetable up to date and uploads 
   no other video there needs (`moveLive()`). A move that fails is said on the page and tried again. A folder without these two names works too; then nothing is moved.
 - Files (`folder.ts`): a video takes its details from the files beside it that carry its name: `.txt` (Title, Date, Time, Tags, Category, Playlist, Made for kids, AI, then an empty line and the
   description), `.jpg`/`.png`, `.srt`/`.vtt` ending in `en` or `hi`. A folder or `.zip` per video needs no matching names; a `.csv` with a File column serves many. The page shows the format with an example.
-  Names with "not for posting" are left alone. Videos in a folder with "on hold" in its name are shown with their time but never due; one whose time passes there waits for a new one, since someone else may have posted it.
+  Names with "not for posting" are left alone. Videos in a folder with "on hold" in its name are shown with their time but never due, and can't be sent with "Upload now"; one whose time passes there waits for a new one, since someone else may have posted it.
 - Our own timetable (`plan.ts`): a video goes up at most 6 hours before its time (`AHEAD_MS`), private with `publishAt`, so it is public to the minute; until then everything stays editable here,
   and what the founder changed (`own`) wins over the files for good. One without a time gets the next free posting time. One that misses its time, after a daily limit, gets the next free one and says so.
 - "Upload now" sends one at once as public and gives its place to the next video without a time of its own. "Pause everything" stops the folder; a video already on YouTube still goes public.
