@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { clientIp, limited, noStore, sameOrigin } from "@/lib/dashboard/request-guards";
 import { getSession } from "@/lib/dashboard/session";
+import { askForSkillUpCount } from "@/lib/dashboard/fresh-count";
 import { recordDocuments } from "@/lib/dashboard/development";
 import { collectMembers } from "@/lib/marketing/members-store";
 import { collectAndStore } from "@/lib/dashboard/store";
@@ -20,7 +21,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "That's a lot of refreshes. Try again in a few minutes." }, { status: 429, headers: noStore });
 
   const key = process.env.PROGRESS_WRITE_KEY;
-  const [r, trackers, documents] = await Promise.all([collectAndStore(), key ? recordAll(key) : [], key ? recordDocuments(key) : [], collectMembers()]);
+  // WonderWorks works Skill Up's totals out first, then its numbers are read; the other products don't wait for it.
+  const count = askForSkillUpCount().catch(() => "failed" as const);
+  const [skillUp, r, trackers, documents] = await Promise.all([count, collectAndStore(undefined, { first: { wonderworks: count } }), key ? recordAll(key) : [], key ? recordDocuments(key) : [], collectMembers()]);
   if (trackers.some((t) => t.ok)) revalidateTag("progress", { expire: 0 });
   // Copy edited in the database shows on the site right away instead of within the hour.
   revalidateTag("content", { expire: 0 });
@@ -28,7 +31,7 @@ export async function POST(req: Request) {
   if (unread.length) console.error(`[progress] refresh couldn't read: ${unread.join(", ")}`);
   console.log(`[dashboard] refresh: stored ${r.stored} rows in ${r.ms} ms; ${r.products.map((p) => `${p.slug}=${p.status}`).join(", ")}`);
   return NextResponse.json(
-    { ok: r.ok, stored: r.stored, ms: r.ms, products: r.products, unread: unread.length, error: r.storeError },
+    { ok: r.ok, stored: r.stored, ms: r.ms, products: r.products, unread: unread.length, skillUp, error: r.storeError },
     { status: r.ok ? 200 : 502, headers: noStore },
   );
 }

@@ -143,9 +143,10 @@ const APP_BUDGET_MS = 100_000;
  * today's rows (a later collection on the same day overwrites them). Products run in parallel,
  * each on its own small pool; periods run one after another within a product. Each product is stored
  * as soon as it has been read, and one that is too slow counts as not reached: it keeps its last
- * numbers and never costs the others theirs.
+ * numbers and never costs the others theirs. A product named in `first` is read once that has finished, however it ended;
+ * the wait comes out of its own time.
  */
-export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS, { collect = collectSnapshot, budgetMs = APP_BUDGET_MS } = {}): Promise<CollectResult> {
+export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS, { collect = collectSnapshot, budgetMs = APP_BUDGET_MS, first = {} as Record<string, Promise<unknown>> } = {}): Promise<CollectResult> {
   const t0 = Date.now();
   const now = new Date();
   const tz = dashboardConfig.timeZone();
@@ -157,6 +158,7 @@ export async function collectAndStore(periods: StoredPeriod[] = STORED_PERIODS, 
   const perApp = await Promise.all(
     reported.map(async (a) => {
       const out: [StoredPeriod, AppSnapshot][] = [];
+      await first[a.slug]?.catch(() => {});
       for (const p of periods) {
         const snap = await inTime(collect(a, windows[p]), t0 + budgetMs - Date.now(), a.slug);
         out.push([p, snap]);

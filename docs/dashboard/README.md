@@ -103,11 +103,17 @@ the first day was the app's own tests; before that the page shows no value, not 
 How members use Skill Up, WonderWorks' courses, is a folded section at the foot of the Overview (`SkillUpFold.tsx`) and a
 section of WonderWorks' page. The metrics are in `src/lib/dashboard/apps/wonderworks-skillup.ts` and read eight views that
 WonderWorks adds itself, `wonderapps_dashboard.skill_up_status`, `_periods`, `_days`, `_funnel`, `_courses`, `_findings`,
-`_topics` and `_wanted`. They hold finished totals that its server works out every few hours with the same code as its own
+`_topics` and `_wanted`. They hold finished totals that its server works out every four hours with the same code as its own
 admin page, Courses → Analytics, so change a definition there, not here. Never who, and never what anyone typed. The
 period totals exist for 7, 30 and 90 days ending today, so the newsletters' weeks and months get no number. Daily records
 began in late December 2026: the page says from which day a period is counted, and shows the time before only when all of
 it was recorded. All are `optional`: until a view exists its numbers are left out, and the section says so.
+
+**Refresh** also has WonderWorks work them out at that moment (`src/lib/dashboard/fresh-count.ts`): it reads a key from
+`wonderapps_dashboard.skill_up_ask`, calls `POST /api/skill-up/totals`, and only then reads WonderWorks' numbers. The key
+allows that count and nothing else; it is read each time and never stored, logged or shown. When the count fails the last
+totals stay, the message beside the button says so, and the section always gives the time they were counted. The timed
+reading never asks.
 
 A metric of the kind `table` gives rows of words with any number of numeric columns; like every label, a row never holds a
 person or an address.

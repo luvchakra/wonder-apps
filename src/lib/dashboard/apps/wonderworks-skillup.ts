@@ -42,8 +42,8 @@ export const skillUp: MetricDef[] = [
   },
   {
     ...base, kind: "stat", id: "skillup-age", label: "Age of these totals", format: "hours", snapshot: true, good: "neutral",
-    hint: "How long before this reading WonderWorks last worked them out. It does so every few hours.",
-    sql: `SELECT round(GREATEST(0, extract(epoch FROM now() - s.updated_at)) / 3600.0, 1)::numeric AS value FROM wonderapps_dashboard.skill_up_status s LIMIT 1`,
+    hint: "How long before this reading WonderWorks last worked them out. It does so every four hours, and when you press Refresh.",
+    sql: `SELECT round(GREATEST(0, extract(epoch FROM now() - s.updated_at)) / 3600.0, 4)::numeric AS value FROM wonderapps_dashboard.skill_up_status s LIMIT 1`,
   },
   {
     ...base, kind: "table", id: "skillup-improve", label: "What to improve", columns: [], empty: "Nothing to fix from what is recorded so far.",
