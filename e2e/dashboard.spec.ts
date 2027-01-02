@@ -108,6 +108,10 @@ test.describe("without a session", () => {
     expect(res.status()).toBe(401);
   });
 
+  test("finances can't be read or changed anonymously", async ({ request }) => {
+    for (const res of [await request.get("/api/dashboard/finances", { maxRedirects: 0 }), await request.get("/api/dashboard/finances/file/11111111-1111-4111-8111-111111111111", { maxRedirects: 0 }), await request.post("/api/dashboard/finances", { data: { action: "close", day: null }, maxRedirects: 0 })]) expect(res.status()).toBe(401);
+  });
+
   test("masking stored sheets again refuses anonymous calls", async ({ request }) => {
     expect([401, 503]).toContain((await request.post("/api/cron/connections")).status());
   });
@@ -246,6 +250,15 @@ test.describe("with a session", () => {
     await expect(page).toHaveURL(/\/dashboard\/emails$/);
     await expect(page.getByRole("heading", { name: "Emails aren't available on this deployment" })).toBeVisible();
     const res = await request.post("/api/dashboard/emails", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
+    expect(res.status()).toBe(403);
+  });
+
+  test("Finances opens and says why there is nothing to show", async ({ page, request }) => {
+    for (const path of ["", "?app=ark", "/audit", "/audit?app=ark", "/new", "/1"]) {
+      await page.goto(`/dashboard/finances${path}`);
+      await expect(page.getByRole("heading", { name: "Finances aren't available on this deployment" })).toBeVisible();
+    }
+    const res = await request.post("/api/dashboard/finances", { data: {}, headers: { cookie: `${COOKIE}=${makeSessionToken("e2e@example.invalid")}`, "Sec-Fetch-Site": "cross-site" } });
     expect(res.status()).toBe(403);
   });
 

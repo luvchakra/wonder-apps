@@ -26,6 +26,7 @@ export const SHARED: Tab = {
     { label: "Releases", views: [{ label: "Apps", href: `${D}/cicd` }, { label: "Change requests", href: `${D}/tickets/changes` }] },
     { label: "Marketing", views: [{ label: "Now", href: `${D}/marketing`, at: [`${D}/marketing/activities`] }, { label: "Upload", href: `${D}/marketing/upload` }, { label: "New members", href: `${D}/marketing/members`, at: [`${D}/marketing/analysis`] }, { label: "Promotions", href: `${D}/promotions` }, { label: "Plan and rules", href: `${D}/marketing/controls`, at: [`${D}/marketing/plan`] }] },
     { label: "Plans", views: [{ label: "Go live", href: `${D}/plans` }, { label: "Go to market", href: `${D}/plans/market` }, { label: "Decks", href: `${D}/pitch` }, { label: "Documents", href: `${D}/plans/documents` }] },
+    { label: "Finances", views: [{ label: "All apps", href: `${D}/finances` }, { label: "GST and audit", href: `${D}/finances/audit` }] },
     one("Website", `${D}/wonderapps`),
     { label: "Settings", views: [{ label: "Connections", href: `${D}/connections` }, { label: "Emails", href: `${D}/emails` }, { label: "Newsletter", href: `${D}/newsletter` }, { label: "More pages", href: `${D}/more` }] },
   ],
@@ -51,6 +52,7 @@ function app(slug: string, plan: string, marketing: string, name: string, short:
       one("Releases", `${D}/cicd${q}`, [`${D}/tickets/changes`]),
       ...(has.marketing === false ? [] : [{ label: "Marketing", views: [{ label: "Now", href: `${D}/marketing${m}`, at: [`${D}/marketing/activities`] }, { label: "YouTube", href: `${D}/marketing/youtube${m}` }, { label: "Instagram", href: `${D}/marketing/instagram${m}` }, { label: "Results", href: `${D}/marketing/analysis${m}`, at: [`${D}/marketing/members`] }, { label: "Promotions", href: `${D}/promotions${m}` }] }]),
       { label: "Plan", views: [{ label: "Plan", href: `${D}/plans${q}`, at: [`${D}/plans/market`] }, { label: "Pitch deck", href: `${D}/pitch/${plan}` }, ...(has.progress === false ? [] : [{ label: "Build progress", href: `${D}/development/${slug}` }])] },
+      { label: "Finances", views: [{ label: "Money", href: `${D}/finances${q}` }, { label: "GST and audit", href: `${D}/finances/audit${q}` }] },
       { label: "Settings", views: [{ label: "Connections", href: `${D}/connections${q}` }, { label: "Emails", href: `${D}/emails${q}` }, ...(has.careers ? [{ label: "Careers", href: `${D}/careers` }] : [])] },
     ],
   };
