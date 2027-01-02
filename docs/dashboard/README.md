@@ -17,6 +17,7 @@ build-progress section.
 /dashboard/tickets         bugs and feature requests, each with a ticket number (/dashboard/tickets/<number>)
 /dashboard/tickets/board   the Kanban board: one column per status
 /dashboard/tickets/map     what blocks what, and what to clear first
+/dashboard/finances        money paid, received and expected, per app and together; /audit has GST and the accountant's file
 /dashboard/emails          every kind of email the apps send the founder, and the address each goes to
 /dashboard/newsletter      preview any period, send a test, send to the list, see the schedule
 ```
@@ -27,8 +28,8 @@ Founder's decision, 2026-12-28: one Shared tab, then one tab per app (`src/lib/d
 The tabs are a row of marks on a phone and a sidebar on a computer. An open tab shows its modules, and a module with
 more than one view switches them at the top of the page (`PageSwitch`).
 
-- Shared: Overview, Tickets, Releases, Marketing, Plans, Website (this site's own use) and Settings, across every app.
-- An app: Overview, Tickets, Releases, Marketing, Plan and Settings, about that app alone, and only what it uses
+- Shared: Overview, Tickets, Releases, Marketing, Plans, Finances, Website (this site's own use) and Settings, across every app.
+- An app: Overview, Tickets, Releases, Marketing, Plan, Finances and Settings, about that app alone, and only what it uses
   (`APP_TABS`): Careers is WonderWorks', WonderID has no Marketing while that is on hold, The Ways of the Wise has no
   Build progress.
 - The same page serves both: `?app=` chooses the app (`/dashboard/tickets?app=works`), by any of its names
@@ -539,6 +540,31 @@ what he presses, `run.ts` reads it, brings the timetable up to date and uploads 
 - A channel's daily limit holds it for three hours, used-up allowance until it starts again; the rest goes up by itself, soonest first.
 - Never twice: a video is known by its content, its place and its file, so renaming, moving, copying, zipping or replacing it sends nothing again, and where it lies is never what decides. A file that is in `Live` already
   isn't posted. The PC's list claims a file (channel and size) before it begins and is refused when the server has it, and the server looks at the claims first. A claim ends with the upload, when the file is taken off that list, or after 7 days.
+
+## Finances
+
+`/dashboard/finances` (Shared: every app and the total; `?app=` one app) and `/dashboard/finances/audit`. Code:
+`src/lib/finances/` (`schema.ts` the record, `sums.ts` every sum, `store.ts` the only reader and writer, `workbook.ts` the
+Excel file), tables `private.finance_*` (migration `0027`).
+
+- One record per payment, receipt or expected cost. Status: `planned` (upcoming), `paid` (done) or `cancelled`. `hub` is
+  what all apps share; it has its own line and is never divided over the apps.
+- Amounts are whole paise or cents. `amount` is the whole bill in its own currency; `inr` is what the bank took. Without
+  `inr` a foreign bill is shown in its currency and left out of rupee totals, by name. Nothing converts at an estimated rate.
+- Marking a repeating cost as done plans the next one in the same database step, on the same day of the month.
+- GST: none, on the bill, or reverse charge (a supplier abroad: the tax isn't on the bill and we may have to pay it). The
+  parts must add up to the bill within a rupee. GST by month uses the bill's date. A refund takes its GST off purchases.
+  Entries not checked, or without rupees, are counted as "not counted yet". What applies and what can be claimed is the
+  accountant's decision.
+- The same bill number from the same supplier can't be entered twice.
+- Audit: numbers (F-0001) are given by the database and never used twice; nothing is deleted; every version is in
+  `finance_revisions`; removed bills are hidden, not erased. Closing a period stops changes to payments dated in it, and
+  every closing and opening is kept. An upcoming cost isn't a transaction, so it is never closed.
+- Bills: PDF or picture, up to 3 MB each, in the database, served only to a signed-in admin.
+- The accountant's file is put together in the browser: Transactions, GST by month, By app, Upcoming, Missing, Changes,
+  and the bills in a folder. It is also the only copy outside the database, so download it regularly.
+- Adding entries by SQL: call `finance_save` with the write key, or insert into `finance_entries` with `no` = highest + 1
+  and every field of `schema.ts`; an entry that doesn't fit is named on the page and is in no total.
 
 ## Newsletters
 

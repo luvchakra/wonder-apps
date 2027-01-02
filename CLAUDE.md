@@ -49,7 +49,7 @@ Full map: `docs/architecture.md`. Copy lives in Supabase `content_documents`, re
 
 Founder's decision, 2026-10-15: copy and tracker history live here.
 
-- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans, encrypted Connections own email addresses, and what customers wrote as feedback or a complaint (Tickets, below).
+- Holds site copy and progress snapshots. **Never** anything about a person: no contact messages, rows about a visitor or product users' data. Product KPIs are read live by the dashboard, never copied here. Exceptions: the founder's private plans, Finances, encrypted Connections own email addresses, and what customers wrote as feedback or a complaint (Tickets, below).
 - Reads use the publishable key in `src/lib/content/supabase.ts` (override: `WONDERAPPS_SUPABASE_URL`, `WONDERAPPS_SUPABASE_PUBLISHABLE_KEY`). Row-level security allows reads of public tables and no writes.
 - Copy: one JSON document per (kind, slug), validated by `schema.ts` on every read. The owner edits it in the table editor; changes are kept in `private.content_revisions`. A document that fails its schema breaks the build, not the page.
 - Snapshots are written only by `record_progress_snapshot(write_key, payload)`. `PROGRESS_WRITE_KEY` is in Vercel; only its SHA-256 is in `private.write_keys`. The last live reading of a day wins (every four hours); a backfill never changes an existing day.
@@ -128,6 +128,12 @@ Full guide: `docs/releases.md`.
 - Upload (`src/lib/marketing/youtube/`) is the one exception (founder's request, 2026-12-29): on the founder's press, videos go from their browser to YouTube, always private with a publish time; those in the one Google Drive folder he linked go by themselves on our own timetable, with the PC off (founder's decision, 2026-12-29). Where a file lies never decides whether it goes up: the record of what was posted does. Google's keys and tokens are kept only encrypted, in that browser's cookie or in the `sealed` field of the server's record: never log or return one. Never default "made for kids" or the AI label. Guide: Marketing, Upload.
 - New members per source: totals from each app's `wonderapps_dashboard.new_members_by_source` view, never a person. Tag every link we place outside an app, except on wonderapps.biz, whose links stay clean and keep the referrer (the apps read it) (`utm_source`, `utm_medium`, `utm_campaign` = the activity's id).
 - Numbers are public counts, never people. Not known is a dash, never zero. Guide: `docs/dashboard/README.md`, Marketing.
+
+## Finances (/dashboard/finances): private
+
+- Money paid, received and expected per app, with bills, GST parts and an Excel file for the accountant (founder's request, 2027-01-02). Code: `src/lib/finances/`, tables `private.finance_*` (migration `0027`). Never commit or log an amount, supplier or bill.
+- Nothing is erased: a wrong entry is cancelled with a reason, every version is kept, and a closed period can't be changed. Keep it so.
+- **Never guess an amount.** An entry comes from a bill or the founder. Without the rupee amount the bank took, it stays in its own currency and out of the rupee totals. The page records and adds up; what GST applies is the accountant's answer. Guide: `docs/dashboard/README.md`, Finances.
 
 ## Careers (/careers): run by WonderWorks
 
